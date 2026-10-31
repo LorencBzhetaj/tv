@@ -7,6 +7,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
+    "test:public": "node --test tests/m1.test.mjs tests/m2.test.mjs tests/remote-input.test.mjs tests/focus-manager.test.mjs tests/navigation-stack.test.mjs",
+    "test:prerequisites": "node --test tests/security-fixtures.test.mjs",
+    "test:security": "node --test tests/uri-security.test.mjs",
     "build": "node scripts/build.mjs",
     "verify:stage": "node scripts/verify.mjs stage",
     "preview": "node scripts/preview.mjs",

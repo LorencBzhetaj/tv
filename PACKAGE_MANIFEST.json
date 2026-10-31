@@ -2,7 +2,7 @@
   "version": "3.5",
   "package_version": "3.5",
   "edition": "Multi-Agent Ready — documentation corrections 2026-10-26",
-  "status": "m4_architecture_ready_for_review_implementation_not_started",
+  "status": "test_reproducibility_ready_for_review",
   "repository_url": "https://github.com/LorencBzhetaj/tv.git",
   "development_started": true,
   "generated_date": "2026-10-31",
@@ -40,8 +40,8 @@
     },
     {
       "path": "docs/ACCEPTANCE_TESTS.md",
-      "bytes": 39008,
-      "sha256": "d577534fda08a62d326be7fb6f03e1170a53ee1a46e998bb268cc1b925bead99"
+      "bytes": 40856,
+      "sha256": "6ec6c39a9eba87a89cb553ff319bd054d3a0bf19146cca533e3b3912301ed754"
     },
     {
       "path": "docs/ARCHITECTURE_DECISIONS.md",
@@ -60,8 +60,8 @@
     },
     {
       "path": "docs/HANDOFF.md",
-      "bytes": 102014,
-      "sha256": "10e2837eac3003468ac13e429b186846c24330dbb55d47f435114f168bc36a25"
+      "bytes": 105080,
+      "sha256": "a2bd832692e9ba3c4b956c253420e0a13ce112d70735212238913a6150f4d6d5"
     },
     {
       "path": "docs/HOW_TO_START_SQ.md",
@@ -95,8 +95,8 @@
     },
     {
       "path": "docs/PHASE_TRACKER.md",
-      "bytes": 45112,
-      "sha256": "29159b6052995853f0274046dbfca2e0a06dcb06d30dd66c3c9b655d3aadd6d8"
+      "bytes": 45879,
+      "sha256": "1c600ea13a1ee7734048dbc4dc8857fb80b3422162d4dac93283af978f6f7358"
     },
     {
       "path": "docs/ROADMAP.md",

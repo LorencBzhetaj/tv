@@ -3,12 +3,22 @@
 **Project:** LORI TV (Samsung Tizen + Remote PWA + Manager)  
 **Canonical remote:** https://github.com/LorencBzhetaj/tv.git  
 **Package:** v3.5 baseline; Phase00 diagnostic and Phase01.5 browser preview checkpoints preserved
-**Current agent:** Codex (M4 architecture specification)
+**Current agent:** Codex (test reproducibility improvement)
 **Next agent:** Codex or Claude after user review; inspect current files first  
-**Current phase:** M3 accepted documentation published7009b81ab23874fc8c7bba0517e1d3c8ddb84af8; M4 architecture READY_FOR_REVIEW; M4 implementation NOT STARTED.23 local M2/M3 source paths preserved pending separate source checkpoint; Content Engine NOT IMPLEMENTED.
-**Approved scope:** M4 architecture documentation only: GLOBAL, FREE-FIRST/PAID-IF-JUSTIFIED, BROAD. No source/package/workflow/provider/hosting/account/TV/build/sign/stage/commit/push changes. Older records historical.
+**Current phase:** Accepted M2/M3 source published5164e0bbffb4159205a06185e164c557b54ec75d; test reproducibility improvement READY_FOR_REVIEW. M4 architecture documentation published5e3649f; M4 implementation/Phase03A/Content Engine NOT STARTED.
+**Approved scope:** Test commands/wrapper/preflight/reporting tests, README and necessary existing documentation/manifest only. No production behavior, Java verifier/assertion, dependency, signing, TV, infrastructure, staging, commit or push changes. Older records historical.
 
-## M4 architecture specification handoff — 2026-10-31
+## Test reproducibility improvement — 2026-10-31
+
+- Entry main/HEAD5164e0bbffb4159205a06185e164c557b54ec75d, clean index/tree. Fresh GitHub verification previously reproduced runtime but had45 PASS/1 missing-fixture failure. User approved explicit public/security separation with unchanged Java coverage and fixed private fixture trust.
+- Commands: test:public runs the45 existing public tests; test:prerequisites runs6 setup-negative/reporting cases; test:security runs the strict private fixture harness; npm test remains strict wildcard complete suite52 Node cases, not a permissive skip. Missing prerequisites report SECURITY ASSERTIONS: NOT EXECUTED with environment guidance and nonzero full-suite result.
+- Preflight: original M1 hash8382afd1b3266330ee6fbe45723fea574e71dc5600a521075abe78d18f63b2ee and R8 hash526030eeb6c890682af3f84538ab7f321f57ca47b01e68e5c4bca79c9e00ea11 pinned in test helper; environment chooses absolute paths only, cannot replace trusted hashes. Java/Javac checked. Verified bytes copied into unique OS-temporary workspace; Java classes/negative ZIPs remain there, removed afterward; originals rehashed/read-only. No substitute downloads or new certificates.
+- Positive VerifyWgt baseline validates M1 author/distributor signatures,6+7 reference digests, certificate continuity to hash-pinned R8 and validity dates before unchanged VerifyWgtSecurity22 assertions. R8 is a certificate reference, not a claim of complete R8-package cryptographic verification. Full PKI chain trust/revocation not validated. Existing scripts/VerifyWgt.java and tests/VerifyWgtSecurity.java preserved byte-for-byte.
+- Isolated clone at approved SHA with reviewed test-only overlays: typecheck PASS; public45/45 PASS; prerequisite6/6 PASS. Missing-fixture npm test:51 PASS/1 expected prerequisite failure, exit1, NOT EXECUTED. Real mismatched M3-as-M1 fixture: exit1 before Java. Trusted original external paths: complete52/52 PASS, zero skips,22/22 Java assertions and positive baseline PASS. Source-controlled runtime untouched; no historical WGT rebuild/sign, TV commands or dependency installation/upgrades in this task.
+- README documents private backup/absolute environment paths LORI_TEST_WGT,LORI_SIGNING_REFERENCE,LORI_TIZEN_SDK, fixed pins and result interpretation. No WGT/key/password/signing-profile publication; .gitignore remains unchanged. Setup-negative test bytes are deliberately invalid rejection cases, never alternate signing fixtures.
+- Current task files: apps/tv/package.json,README.md,tests/uri-security.test.mjs,tests/security-fixtures.mjs,tests/security-fixtures.test.mjs; docs/HANDOFF.md,PHASE_TRACKER.md,ACCEPTANCE_TESTS.md; PACKAGE_MANIFEST.json. Lockfile/runtime/config/signing untouched. Final76-entry manifest/privacy/scope/hash/whitespace results returned in task report. No staging/commit/push; READY_FOR_REVIEW. Private fixtures/SDK remain required for complete verification; public clone-only results are explicitly partial until provisioned. Phase03A NOT STARTED.
+
+## Historical M4 architecture specification handoff — 2026-10-31
 
 - Preflight main/HEAD7009b81ab23874fc8c7bba0517e1d3c8ddb84af8, empty index;23 known local paths (8 tracked modified,15 untracked) match prior-review hashes and remain byte-preserved. Published M3 checkpoint is documentation only; source checkpoint separately approved before future development.
 - Approved GLOBAL, FREE-FIRST/PAID-IF-JUSTIFIED and BROAD policies are specified in ARCHITECTURE section15, the canonical detailed refinement of section13.13 record schemas, stable IDs/aliases, provider contracts, Live/VOD/EPG, eight evidence dimensions, single AVPlay controller/UX, publication/cache/revocation, cost estimates, threats, permissions and phase ownership are covered. No blanket worldwide rights, fake playable entries or guaranteed counts.

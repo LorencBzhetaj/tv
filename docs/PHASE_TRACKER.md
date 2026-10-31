@@ -1,6 +1,6 @@
 # LORI TV — Phase tracker
 
-**As of2026-10-31: M3 accepted documentation checkpoint7009b81ab23874fc8c7bba0517e1d3c8ddb84af8 published;23 M2/M3 source paths preserved locally pending separate source checkpoint. M4 architecture READY_FOR_REVIEW with GLOBAL / FREE-FIRST, PAID-IF-JUSTIFIED / BROAD policies approved. M4 implementation NOT STARTED; M5/M6 NOT STARTED; Content Engine NOT IMPLEMENTED. No source/TV/hosting/workflow/stage/commit/push authorization. Older records historical.**
+**As of2026-10-31: M2/M3 source checkpoint5164e0bbffb4159205a06185e164c557b54ec75d published. Test reproducibility improvement READY_FOR_REVIEW:45 public tests,6 prerequisite tests, strict52-case complete suite with trusted private fixtures. M4 architecture checkpoint5e3649f published; M4 implementation/Phase03A/Content Engine NOT STARTED. No production behavior/Java/signing/TV/Git publication changes authorized. Older records historical.**
 
 | Phase | Status | Evidence | Approved by user? |
 |---|---|---|---|
@@ -269,3 +269,8 @@ This entry supersedes earlier preparation/deployment/pending summaries for the t
 ## M4 architecture-only gate — 2026-10-31
 
 GLOBAL country-aware rights, FREE-FIRST/PAID-IF-JUSTIFIED and BROAD approved-provider expansion documented in ARCHITECTURE section15 with existing ADR refinements. CE-01..16 and specification refinements remain PENDING execution. No named provider, signature scheme or host selected; phase ownership unchanged.23 known local source paths verified/preserved byte-for-byte; separate source checkpoint precedes development. Documentation/manifest edits only, no app/package/workflow/account/TV/build/stage/commit/push. M4 ARCHITECTURE REVIEW READY_FOR_REVIEW; M4 IMPLEMENTATION NOT STARTED.
+
+
+## Test reproducibility review gate — 2026-10-31
+
+Existing45 public tests independently PASS;6 new prerequisite tests PASS. Strict npm test requires private hash-pinned M1/R8 WGTs plus SDK Java/Javac: missing fixtures explicitly NOT EXECUTED/exit1 (51 PASS/1 expected prerequisite failure), wrong hash rejected before Java. Original trusted external fixture paths give52/52 PASS plus positive signature baseline and unchanged22 Java assertions, zero skips. Unique temporary copies protect originals; no fake fixture, assertion removal or crypto bypass. Runtime/signing identity/lockfile unchanged. README provisioning/result semantics updated;76-entry planning manifest refreshed. Full PKI trust/revocation not claimed. READY_FOR_REVIEW; no stage/commit/push or Phase03A work.

@@ -297,3 +297,22 @@ Approved product policies do not constitute implementation/provider/device PASS.
 | Migration/permissions | CE-01/06/16 |Stable IDs/schema/tombstones across approved host change; explicit trust/CSP/rights/budget permissions and independent signer; PENDING |
 
 Paid-if-justified authorizes evaluation of measured benefit, not purchases or relaxation of initial free-first CE-01. Existing budgets/refresh/revocation values remain proposed acceptance targets, not guaranteed scale/freshness. M4 ARCHITECTURE REVIEW READY_FOR_REVIEW; M4 IMPLEMENTATION NOT STARTED. No phase reassignment, provider integration or TV testing authorized.
+
+
+## Test reproducibility acceptance evidence — 2026-10-31
+
+Test-only improvement on source checkpoint5164e0b, validated in isolated GitHub clone with proposed test overlays. No production behavior or original Java verifier/assertions changed. Private-fixture security checks remain strict, not skipped. Documentation status READY_FOR_REVIEW, not Git publication approval.
+
+| Check | Actual result |
+|---|---|
+| Strict typecheck | PASS |
+| Public fixture-independent tests |45/45 PASS via test:public after static staging exists |
+| Prerequisite resolution/reporting cases |6/6 PASS: defaults,external paths,empty/relative refusal,missing tools/fixtures,directory refusal,hash pins not overridden |
+| Missing private fixtures/full suite |Expected exit1;51 PASS/1 prerequisite failure; SECURITY ASSERTIONS: NOT EXECUTED; zero skips |
+| Incorrect real fixture hash/security command |Expected exit1; M3 supplied as M1 rejected before Java |
+| Original trusted fixtures provisioned externally |52/52 Node cases PASS, including unchanged22/22 Java assertions |
+| Positive baseline before negative cases |M1 author/distributor RSA-SHA512 signatures and6/6+7/7 digests PASS; certificate continuity/dates PASS against hash-pinned R8 |
+| Java coverage |Original VerifyWgt.java and VerifyWgtSecurity.java unchanged; no weak/fabricated signing fixture |
+| Original artifact protection |Preflight reads originals, validated copies/temp compilation/ZIPs isolated, originals rehashed after cleanup; no signing keys needed |
+
+Remaining limit: a fresh clone without trusted fixtures can pass public tests but cannot claim complete security PASS. Certificate expiry remains a genuine blocker, never bypassed; no full PKI-chain or revocation validation. Runtime/artifact/manifest/privacy results are separate checks. M4 implementation/Phase03A remain NOT STARTED.
