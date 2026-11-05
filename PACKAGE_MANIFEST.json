@@ -2,10 +2,10 @@
   "version": "3.5",
   "package_version": "3.5",
   "edition": "Multi-Agent Ready — documentation corrections 2026-10-26",
-  "status": "test_reproducibility_ready_for_review",
+  "status": "phase_03a_targeted_correction_ready_for_independent_review",
   "repository_url": "https://github.com/LorencBzhetaj/tv.git",
   "development_started": true,
-  "generated_date": "2026-10-31",
+  "generated_date": "2026-11-01",
   "scope": "Planning and branding assets only, excluding this manifest, .git metadata, application sources, generated output and ignored private machine configuration. Diagnostic source status is recorded in existing phase documents.",
   "files": [
     {
@@ -40,18 +40,18 @@
     },
     {
       "path": "docs/ACCEPTANCE_TESTS.md",
-      "bytes": 40856,
-      "sha256": "6ec6c39a9eba87a89cb553ff319bd054d3a0bf19146cca533e3b3912301ed754"
+      "bytes": 49222,
+      "sha256": "2e4af6f67b446f99cfc6f1c6ef6f0d714e9465b9995212f1df2480b53eca4841"
     },
     {
       "path": "docs/ARCHITECTURE_DECISIONS.md",
-      "bytes": 15003,
-      "sha256": "2b5718d8af1172fb580ab5d7cf9d8483d101f69d7e27c04379d05a12faabd266"
+      "bytes": 18071,
+      "sha256": "9023489b54f806a5920847fa13120e89608036f3156a622a0ffe40aa4c4888e1"
     },
     {
       "path": "docs/ARCHITECTURE.md",
-      "bytes": 48474,
-      "sha256": "560a3fcf250f5ccf7fb87bdd019554cf5e6d6b6ee0366b6daee0a0d170bffe5c"
+      "bytes": 58497,
+      "sha256": "91150237ac450f7923e895a8da5960503daa6bfbf4a66186eaf086300d39c952"
     },
     {
       "path": "docs/DOCUMENTATION_REVIEW_2026-10-26.md",
@@ -60,8 +60,8 @@
     },
     {
       "path": "docs/HANDOFF.md",
-      "bytes": 105080,
-      "sha256": "a2bd832692e9ba3c4b956c253420e0a13ce112d70735212238913a6150f4d6d5"
+      "bytes": 123779,
+      "sha256": "9e9bd390547eda20b4a7bfb23f6e8febb4b6f3ab286109b6e45f3a108d7f4a59"
     },
     {
       "path": "docs/HOW_TO_START_SQ.md",
@@ -95,13 +95,13 @@
     },
     {
       "path": "docs/PHASE_TRACKER.md",
-      "bytes": 45879,
-      "sha256": "1c600ea13a1ee7734048dbc4dc8857fb80b3422162d4dac93283af978f6f7358"
+      "bytes": 46756,
+      "sha256": "a8cd2b961d24ba2fdd49b4e2657ccbdd1cd2a92f33a2d8c73209a6a529d21e0a"
     },
     {
       "path": "docs/ROADMAP.md",
-      "bytes": 13787,
-      "sha256": "5176e1cd29d4a404797dfa806c583435d37eb940f325e5fcf52274c2bd36b5bd"
+      "bytes": 22972,
+      "sha256": "dde3166d076f75b7dd6c462496ba39fc9c90575bfb73672b98f82a0100136aa8"
     },
     {
       "path": "docs/TV_ENHANCEMENTS_SPEC.md",

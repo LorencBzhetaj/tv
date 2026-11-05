@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>LORI TV Trusted State Probe</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main>
+    <h1>Trusted State Probe</h1>
+    <p>Local synthetic data only. Record results before leaving this page.</p>
+    <button id="runtime" autofocus>Check runtime</button>
+    <button id="storage">Write marker and abort update</button>
+    <button id="restart">Read marker after restart</button>
+    <button id="clock">Sample clock</button>
+    <button id="cleanup">Delete probe data</button>
+    <a href="index.html">Return to diagnostics</a>
+    <pre id="results" role="log" aria-live="polite"></pre>
+  </main>
+  <script src="trusted-state.js"></script>
+</body>
+</html>

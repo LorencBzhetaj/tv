@@ -1,6 +1,10 @@
 # LORI TV — Phase tracker
 
-**As of2026-10-31: M2/M3 source checkpoint5164e0bbffb4159205a06185e164c557b54ec75d published. Test reproducibility improvement READY_FOR_REVIEW:45 public tests,6 prerequisite tests, strict52-case complete suite with trusted private fixtures. M4 architecture checkpoint5e3649f published; M4 implementation/Phase03A/Content Engine NOT STARTED. No production behavior/Java/signing/TV/Git publication changes authorized. Older records historical.**
+## Master roadmap review gate — 2026-11-05
+
+**READY_FOR_REVIEW (documentation only).** The [master delivery sequence](ROADMAP.md#master-delivery-sequence--2026-11-05) adds AutoStream, unified Movies and Series, LORI Home and safe Samsung optimization while retaining canonical phase ownership and acceptance criteria. Implementations 01–05 have scoped fixture evidence (strict typecheck and 132/132 tests). Implementation 06 is a design specification and 07 is a prepared probe. 07B packaged the probe. 07C passed ZIP/CRC, both RSA-SHA512 signatures and 7/7 author plus 8/8 distributor digests in isolation. Samsung chain trust, applicable revocation status and target DUID remain open. The next separate gate is 07D. The existing phase table and dated records below preserve their original scope and historical evidence.
+
+**As of 2026-11-01: Phase03A final targeted revocation-evidence correction source READY_FOR_INDEPENDENT_REVIEW; execution acceptance BLOCKED pending approved sandbox. Thirteen new cases;145 intended Node cases /93 core cases, NOT EXECUTED for current source. Original22 Java assertions protected. All24 entry dirty paths retained; no staging/commit/push. Phase03 Live TV and Phase04 VOD NOT STARTED. Older evidence is historical.**
 
 | Phase | Status | Evidence | Approved by user? |
 |---|---|---|---|
@@ -9,7 +13,7 @@
 | 01.5 Interactive design preview | COMPLETED (accepted/published) | Checkpoint 170540900012a0bf67a1aa5e1a7d1c4dad125d46; Full View/direct immersive OK/Back restoration; simulated only | Yes; no production/native evidence inferred |
 | 02 Tizen shell | M1/M2 accepted; M3 COMPLETED; M4 architecture READY_FOR_REVIEW; M4–M6 implementation NOT STARTED | M3 evidence preserved; M4 contracts/security/cost specification only | Product policy/documentation approved; source checkpoint and implementation need separate approval |
 | 03 Live TV/EPG | PENDING | None | No |
-| 03A Content Engine foundation (within 03) | PENDING implementation; architecture checkpoint READY_FOR_REVIEW | Free-first/product policy approved; ADR-004/005/008 and CE-01..16 specified, not executed | Documentation only; no workflow/hosting/code approval |
+| 03A Content Engine foundation (within 03) | Final targeted source READY_FOR_INDEPENDENT_REVIEW; execution BLOCKED | Updated authenticated revoked evidence, sticky rollback, explicit exported-artwork deferral and13 new cases;145 intended cases NOT EXECUTED | Targeted correction approved; no hosting/provider/TV approval |
 | 04 Movies/Series/Search | PENDING | None | No |
 | 05 Profiles | PENDING | None | No |
 | 06 Sports/Player | PENDING | None | No |

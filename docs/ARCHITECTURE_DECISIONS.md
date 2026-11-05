@@ -101,3 +101,19 @@ Dated refinement of004/005/008, not ADR renumbering. Earlier dated statuses rema
 - ADR-007: M3 graph/scopes/history and accepted physical navigation preserved; no focus framework or route/player rewrite. Dated local-only evidence is superseded by accepted M3 records, not erased.
 - Evidence: user M4 final decisions; existing project acceptance. New provider/hosting/crypto-runtime claims UNVERIFIED. Risks: limited permitted coverage, unknown territory, stale schedules, native redirect constraints, public exposure and reset/clock replay.
 - Status: product policies APPROVED; detailed architecture READY_FOR_REVIEW; M4 IMPLEMENTATION NOT STARTED. Phase02 fixtures and03A/03/04/06/08 ownership unchanged.23 source paths need separate checkpoint before future development.
+
+
+## ADR-004/008 refinement: online freshness authority — 2026-11-06
+
+Dated refinement, not ADR renumbering. Earlier entries remain historical where this section narrows them.
+
+- **Context:** Independent Technical Audit 01 finding N2. ADR-004 requires static hosting with no permanent backend, and CE-10 allowed LKG during a hosting outage. The [trusted state specification](CONTENT_ENGINE_TRUSTED_STATE_SPEC.md) finds that static artifacts alone cannot detect restoration of the whole TV database after a revocation. AutoStream depends on reliable revocation and freshness.
+- **Options:** static-only with the rollback risk formally accepted; a minimal online authority (selected); an approved hardware-backed monotonic store with a trusted clock, which remains a possible replacement only after target evidence.
+- **Decision:** the user allows a minimal online freshness authority as a narrow exception to ADR-004's no-backend policy. It answers a TV nonce with an authenticated statement binding namespace, trust epoch, current sequence and control digest, key-policy generation, UTC time, audience and short validity, and it retains its own monotonic policy state.
+- **Boundary (approved by the user on 2026-11-06):** the static publisher remains the catalog delivery path. The authority does not stream, proxy or transcode media, serve the catalog, hold provider credentials, issue provider tokens, manage accounts or process profiles, watch history or personal data. Any wider role needs its own approval.
+- **Cold-start and LKG rules (approved by the user on 2026-11-06, not implemented):** a cold start without a verified authority response stays locked and disables Play. During a running session, bounded LKG use is allowed only with known current policy, trusted elapsed time and unexpired leases. Unreachable authority never extends a lease.
+- **Not approved:** host, account, signing algorithm, statement wire format, key custody, territory source, deployment or any spending. ADR-004 paid-if-justified rules and CE-01 still apply; a paid authority needs measured benefit, a free-alternative comparison, a monthly cap and separate approval. Free-plan viability for this signed, stateful endpoint is unverified.
+- **Evidence:** user decision in chat on 2026-11-06, the trusted state specification and Audit 01. No service exists and nothing was tested on the TV.
+- **Risks:** availability becomes a cold-start dependency for playback, an operating cost may appear, and the authority's signing key and state become high-value targets. TV TLS and network behavior are unverified. The production package currently has no `internet` privilege and `connect-src 'none'`, and its verifier enforces this; changing them needs a separate reviewed gate that does not weaken unrelated controls.
+- **Date / approver:** 2026-11-06 / user for the online-authority direction, its boundary and the cold-start and LKG rules.
+- **Status:** direction, authority boundary and cold-start/LKG rules APPROVED; implementation NOT STARTED. AutoStream prerequisites are unchanged.

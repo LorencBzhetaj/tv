@@ -1,6 +1,8 @@
 # LORI TV — Execution Roadmap v3.5
 
-**Current authorization (2026-10-31): M4 architecture documentation only; GLOBAL / FREE-FIRST, PAID-IF-JUSTIFIED / BROAD product policies approved.** Specification READY_FOR_REVIEW; M4 implementation NOT STARTED. No source/provider/workflow/hosting/TV/Git changes authorized. M3 documentation checkpoint7009b81 published;23 local M2/M3 implementation paths preserved pending separate source checkpoint. Phase boundaries unchanged.
+**2026-11-05 planning update:** See the master delivery sequence at the end of this document for current progress and the next approval gate. Earlier dated authorization and status entries are historical.
+
+**Current authorization (2026-11-01): Phase03A final targeted revocation-evidence correction, exported-artwork deferral and focused regression coverage only, entry a9c80f7. Source READY_FOR_INDEPENDENT_REVIEW; execution acceptance BLOCKED until approved sandbox validation. No current test PASS. Approved policies/phase ownership preserved. Phase03 Live TV and Phase04 VOD NOT STARTED; no provider/hosting/TV/Git publication authorized.**
 
 | Phase | Goal | Deliverables | Exit gate |
 |---|---|---|---|
@@ -89,3 +91,55 @@ Next permissible milestone is a separate M4 architecture and requirements review
 ## M4 architecture review workstream — 2026-10-31
 
 ARCHITECTURE section15 owns detailed system/contracts/flows/security/cost specification; ADR-004/005/008 dated refinements record approved policies versus open gates. Sequence: review contracts and unresolved provider/territory/signing/cache/host decisions -> separately checkpoint existing M2/M3 source -> obtain exact implementation authorization. No extra numbered phase. Phase02 interfaces/fixtures ->03A publisher/Content Engine ->03 Live/EPG ->04 VOD ->06 sports/reliability ->08 Manager. GLOBAL/BROAD imply neither worldwide rights nor promised content counts. Paid-if-justified needs measured benefit and separate spend/deployment approval. M4 ARCHITECTURE REVIEW READY_FOR_REVIEW; M4 IMPLEMENTATION NOT STARTED.
+
+## Master delivery sequence — 2026-11-05
+
+LORI TV is a Samsung Tizen streaming app for authorized Live TV, Movies and Series, Sports Center, TV Guide and EPG. The planned experience includes global and category search, recommendations and filters, Continue Watching, Watchlist, Favorites, family profiles, parental controls, subtitles and audio selection, supported voice search, smart quality selection, details and trailers. LORI Remote, Send to TV, LORI Cast and compatible media sharing, and LORI Manager retain their approved scope. LORI Home and safe TV optimization follow a working authorized streaming experience. The existing sleep timer, zapping, stream health, conditional mini-player/PiP and Cast feasibility gates still apply.
+
+### LORI AutoStream Engine — NOT IMPLEMENTED
+
+The standard flow is select a movie or episode, press Play, and resolve an available, authorized, Samsung-compatible source without manual provider setup. Keep six boundaries: catalog/metadata, provider registry, provider adapters, source resolver, playback authorization/evidence, and the Samsung AVPlay engine. Reuse the Content Engine, ADR-004/005/008 and the [trusted state specification](CONTENT_ENGINE_TRUSTED_STATE_SPEC.md).
+
+- Discover only approved integrations from the registry and accept configuration updates through verified, scoped and revocable policy. Adapter interfaces isolate provider failures and untrusted data. Match titles and episodes by stable identifiers and reviewed mappings.
+- Check availability and rank only eligible sources. Recheck rights, territory, expiry, revocation and device evidence at Play, after authorized URL refresh and before fallback. Use bounded retries and provider health monitoring. Mark media available, unavailable or unverified according to evidence. A metadata match or HTTP success alone cannot enable Play.
+- Validate Samsung media and track compatibility. Select supported audio/subtitle tracks and quality levels. On failure, close the current session before switching to another eligible source. Preserve the approved immersive playback and remote behavior.
+- Stream directly, with no automatic downloads or permanent movie-file storage. Jellyfin and manual M3U/Xtream are optional advanced features. Exclude unauthorized scraping, mirror tracking, DRM bypass and promises of free commercial catalogs. Preserve independent rights pins, credential separation, bounded transport, SSRF controls and signed catalog/revocation gates.
+
+Acceptance requires a default flow without manual setup, deterministic matching and selection, authorized URL renewal and fallback, explicit failure and unverified states, and physical Samsung evidence for the approved source and tracks. Exercise tampered config, revoked rights, expired URLs and provider outage. A fallback cannot revive a denied source.
+
+### Movies and Series integration — NOT IMPLEMENTED
+
+Unify posters, descriptions, genres, cast, ratings, seasons, episodes, details and trailers with search, recommendations, filters, Watchlist and Continue Watching. Attach available source, quality and subtitle information only when independently supported. TMDB is a metadata candidate subject to terms and attribution. Video access requires separate provider authorization. Evaluate authorized streaming integrations and compatible addon protocols, including the architectural approaches of Stremio and Nuvio. Do not auto-trust addons or execute their code on the TV. Acceptance requires correct episode identity, authorized metadata/artwork use and clear unavailable states without fabricated playback.
+
+### LORI Home — NOT IMPLEMENTED
+
+Plan a personalized custom launcher app inspired by the user reference images: glass-style presentation, dynamic wallpaper, app shortcuts, time/weather, music and live sports scores, quick access to LORI TV, D-pad navigation and performance-conscious animation. Native Samsung Home replacement, Home-button interception and automatic startup require separate platform feasibility evidence. Acceptance requires responsive remote navigation, approved shortcut behavior and measured animation performance on the target.
+
+### Samsung safe debloat and optimization — NOT IMPLEMENTED
+
+Inventory installed apps, record a performance baseline, and propose removal only of unused removable apps, supported Home customization and supported background-activity reductions. Measure before and after, document reversibility and rollback, and obtain approval before device changes. Root, firmware, service-menu and system-level changes require separate risk assessment and explicit authorization. Acceptance requires measured impact and confirmed rollback paths.
+
+### Planning labels and dependencies
+
+The labels below identify delivery groupings. The canonical phases above and their specifications, acceptance IDs and release gates retain ownership. In particular, existing Phase 07 is Remote, 07B is Cast, 08 is Manager and 09 is Release. Implementation 07B–07D of the Trusted State Probe is separate from Cast. Planning 08, 09 and 16 refer to the work below. Each grouping needs its own execution approval.
+
+| Planning label | Scope and exit gate | Existing ownership or dependency |
+|---|---|---|
+| 07D | Samsung certificate trust and device authorization. Establish applicable trust anchors, chain and revocation policy, and privately confirm target DUID authorization. **PENDING**, next review. | Probe 07C cryptographic PASS. Installation approval remains separate. |
+| 08 | Real-device trusted-state testing. Record widget WebCrypto, nonce, UTF-8, clone, IndexedDB transaction/restart and clock evidence. **PENDING**. | 07D and separately approved device procedure. Supports ADR-008 and Phase 03A. |
+| 09 | First authorized playback integration. Prove one approved source from rights and eligibility through AVPlay, including Stop/Close and error handling. **NOT IMPLEMENTED**. | Target evidence, provider approval and approved production trust design. Phase 02/03/04 boundaries apply. |
+| 10 | LORI AutoStream Engine. Prove policy-controlled discovery, matching, refresh, ranking and bounded eligible fallback. **NOT IMPLEMENTED**. | Planning 09, ADR-004/005/008 and existing CE acceptance. |
+| 11 | Automatic Movies and Series catalog. Verify metadata rights, episode mapping, search and playable-source linkage. **NOT IMPLEMENTED**. | Planning 10 and canonical Phase 04. Profile-dependent features retain Phase 05 gates. |
+| 12 | Live TV, EPG and Sports Center. Verify authorized channels, guide timing, sports rights, switching and health. **NOT IMPLEMENTED**. | Planning 10 and canonical Phases 03/06. |
+| 13 | Profiles, Watchlist, subtitles, playback UX and remaining approved features. Verify profile isolation, PIN enforcement, tracks and remote behavior. **NOT IMPLEMENTED**. | Canonical Phases 05/06/07/07B and conditional Phase 08 Manager dependencies. |
+| 14 | LORI Home. Verify launcher feasibility, focus and performance. **NOT IMPLEMENTED**. | Accepted streaming experience and separate platform review. |
+| 15 | Samsung safe debloat and optimization. Verify removable scope, measurement and rollback. **NOT IMPLEMENTED**. | Stable streaming baseline and separate approval for changes. |
+| 16 | End-to-end testing, acceptance and release. Preserve physical, regression, security, signing, rollback and user release gates. **PENDING**. | Canonical Phase 09 and all applicable scope dependencies. |
+
+### Verified progress and next task
+
+- Accepted Phase 00 scope includes R6 local MP4, R8 HTTPS HLS and remote navigation. Phase 01 and 01.5 are complete for their approved scopes. Phase 02 M1/M2/M3 are accepted within their documented boundaries.
+- Phase 03A has a validated fixture foundation. Implementations 01–05 added bounded transport, M3U parsing, fixture adapter, media evidence and active-catalog revocation/rollback coverage. Latest scoped run: strict TypeScript and 132/132 tests PASS in isolated Docker. Production trust, hosting, providers and playback remain incomplete. The pending Windows/Java suite is a separate gate from probe verification.
+- Implementation 06 produced the proposed trusted state specification. Implementation 07 prepared the [probe procedure](TRUSTED_STATE_TV_PROBE.md). 07B produced the separate probe package `c3Wvtu8t9D` with SHA-256 `02b0ec061cc7efadebaeb0ed3d0a17cc6e3df32179c0257d50f540c2e9dd73a3`.
+- 07C cryptographic verification **PASS** in isolated Temurin 21: exact ZIP inventory and CRCs, author and distributor RSA-SHA512 signatures, and 7/7 author plus 8/8 distributor reference digests. Certificate continuity and dates do not establish Samsung platform trust or target device authorization. Chain, applicable revocation policy, DUID and installation authorization remain open.
+- **Next recommended action: Phase 07D**, after separate approval. Establish Samsung certificate trust and target authorization before asking for installation and physical testing approval.

@@ -10,6 +10,7 @@
     "test:public": "node --test tests/m1.test.mjs tests/m2.test.mjs tests/remote-input.test.mjs tests/focus-manager.test.mjs tests/navigation-stack.test.mjs",
     "test:prerequisites": "node --test tests/security-fixtures.test.mjs",
     "test:security": "node --test tests/uri-security.test.mjs",
+    "test:content": "node --test tests/content-model.test.mjs tests/content-eligibility.test.mjs tests/content-publication.test.mjs tests/content-corrections.test.mjs tests/content-second-corrections.test.mjs",
     "build": "node scripts/build.mjs",
     "verify:stage": "node scripts/verify.mjs stage",
     "preview": "node scripts/preview.mjs",

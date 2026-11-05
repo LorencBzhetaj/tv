@@ -330,3 +330,62 @@ Phase02 shell/controller/catalog contracts use fixtures only;03A Content Engine/
 CE-01..CE-16 remain PENDING execution. Tests progress through schema/identity/dedup/eligibility units, hostile URL/parser/crypto/replay/clock negatives, mocked adapter/quota/outage fixtures, publication corruption/cache transactions, approved host budget/TLS/CORS/timing measurement, provider rights review and separately approved real-TV playback/release. No HTTP200/browser evidence becomes DEVICE PASS.
 
 Open approvals: named providers and per-use rights; territory acquisition/proof; actual host/account budgets; signer algorithm/exact bytes/bootstrap/rotation/time/reset replay; mandatory/lazy shards and total disk/peak memory; per-provider evidence threshold; source checkpoint and implementation scope. M4 ARCHITECTURE REVIEW READY_FOR_REVIEW; M4 IMPLEMENTATION NOT STARTED.
+
+## 16. Phase 03A core implementation evidence — 2026-10-31
+
+Section15 remains the canonical design; this section records its approved implementation subset, not new production decisions.
+
+| Section15 responsibility | Core module | Implementation boundary |
+|---|---|---|
+| 13 canonical records and relationships | apps/tv/src/content/model.ts, validation.ts | Strict TypeScript contracts and bounded unknown-input validation |
+| Provider/rights approval and adapters | registry.ts, model.ts | Operator-pinned grants and device evidence; test adapters only |
+| IDs, aliases and deduplication | normalization.ts, serialization.ts | Provider-stable IDs, exact duplicate collapse, conflicting aliases rejected |
+| Eligibility and playability | eligibility.ts | Rights/use/country/time/provenance/revocation and independent observation states |
+| Revisions, activation and rollback | publisher.ts | Canonical SHA-256 integrity; test-only signing port; atomic in-memory LKG and monotonic revocation |
+| Refresh/quota/error isolation | refresh.ts | Bounded discovery batches, timeouts, two retries/concurrency and per-provider partial failure |
+
+No production signature algorithm or host was selected. Test publisher refuses production mode; test signer is deliberately not cryptographic authentication. Production key trust/bootstrap/rotation, clock/reset/replay persistence, mandatory/lazy shard layout and storage remain approval gates. In-memory tombstones cannot establish restart-persistent revocation guarantees. Rights/device-evidence references are separately operator-provisioned test inputs, never proof that a real source is authorized or tested.
+
+The production entry point does not import these modules. Existing UI/focus/navigation/AVPlay boundaries are unchanged. No real provider requests, parser integrations, EPG service, publishing job, host, TV cache or streaming integration exists. Canonical Programme supports explicit UTC timestamps/channel mapping and bounded48h output; real XMLTV/DST ingestion belongs to Phase03. Safe URL acceptance is deliberately narrow; future provider-specific query/auth/redirect handling needs approval and tests.
+
+Local guards cover1000 channels/500 VOD-episodes,2MiB shards/responses,256KiB control,2 concurrent providers,2 retries and10-minute runs. They do not prove50MiB deployment/20MiB TV cache totals, actual peak memory, publication/polling/revocation latency or provider capacity. Free-first costs remain an unmeasured planning target. CE-01..16 remain PENDING at end-to-end/provider/host/device level despite core automated evidence. Phase03 Live TV and Phase04 VOD NOT STARTED.
+
+## 17. Phase 03A correction implementation boundary — 2026-11-01
+
+CE-CORR-01..08 amend the section16 test-only reference implementation without selecting a production signer, clock authority, host or persistence engine. Source implementation is pending sandbox execution and independent re-review; previous automated PASS evidence does not apply to edited code.
+
+Publication, activation and reads share the per-use authorization projection. Metadata, EPG, artwork and playback grants remain independent; hierarchy/reference pruning follows each change. The authorization state includes operator pin/membership/provenance checks. Trusted local EvaluationContext revocations merge with authenticated policy tombstones and persist in memory with deny precedence; adapter output cannot set this context. Restart durability remains a future gate.
+
+Accepted control/policy sequence is separate from pending, verified and active revisions. Exact accepted control bytes may resume a pending transfer only after fresh signature/time/content checks; completed activation and altered same-sequence controls remain replay. Monotonic observed time is never lowered, inputs are snapshotted and policy/data commits recheck it after asynchronous work. Latest accepted control lease bounds retained LKG.
+
+Before serialization, JSON traversal bounds aggregate escaped UTF-8 bytes, individual strings, properties, arrays, depth and nodes. Dense own indexed arrays and alias/canonical-ID disjointness are required. Network/decompression caps remain mandatory for future adapters. Individual-source evidence binds the tested URL and media representation, separately from profile evidence; URL rotation needs renewed individual evidence. No real provider/device evidence is fabricated.
+
+Narrow per-use revocations are retained as existing RightsRecord tombstones in the verified catalog and kept in memory for read/activation/rollback filtering. They do not globally revoke the provider or unrelated playback grants. A previously unseen grant tombstone requires complete authenticated catalog delivery; it is not carried by the existing provider/source-only control schema. No durable persistence or new wire schema is implied.
+
+Nineteen focused tests are authored, not executed. Existing102 tests and22 Java assertions remain unchanged. Production runtime, identities, signing and historical artifacts remain outside this correction scope. Phase03A acceptance BLOCKED pending validation; Phase03 Live TV and Phase04 VOD NOT STARTED.
+
+## 18. Phase03A second correction contract — 2026-11-01
+
+CE-CORR-09..13 source is ready for independent static review; execution acceptance remains blocked. All13 record types and existing production boundaries are retained. SourceObservation's unreleased draft schema now requires representationFingerprint. Deterministic SHA-256 correlation covers version1 fixed-order UTF-8 representation fields (exact URL, format, sorted codecs, container, profile, auth/DRM/headers policies). All technical observations must match current representation and have observedAt >= resolvedAt. Operator individual playback evidence remains independent. Fingerprint algorithm/vector tests are unexecuted; it is not a signing/trust decision or secret-anonymization mechanism.
+
+Artwork intersects provider and artwork-grant territory restrictions; missing/unknown denies. Shared validation now enforces global canonical-ID uniqueness across all ten domain record collections and id=canonicalId(provenance). Provider registry keys, content-addressed revision hashes and policy sequences are established separate namespaces; no generic ID is invented for CatalogControl. Native provider IDs overlapping across record kinds require an approved stable namespacing rule in the provider contract.
+
+Frozen shared budget caps:1000 channels,500 ContentItem records across movies/episodes,1500 combined. Wrappers do not double-count episode content; all existing node/byte/depth/array limits continue to apply. Direct validation/generation/activation and multi-provider merging use the same predicate, not independently relaxed consumer limits.
+
+Supported ingestion contract: trusted adapters/transport supply bounded plain test data or canonical raw JSON bytes. Untrusted network bytes must be received/decompressed under a transport cap before any parser. Byte checks precede UTF-8 decoding/JSON.parse; semantic checks follow parsing. Object reflection and parser allocation do not establish hard heap ceilings or sandbox malicious JavaScript/Proxies. Remaining hidden/symbol enumeration allocation is explicitly a limitation, not claimed solved by post-allocation ownKeys checks. No production provider/parser/transport is implemented here.
+
+Prior monotonic-time, per-use rights, sticky revocation, exact pending-transfer resume and alias checks remain required.11 new test cases and improved prior tests12/18/19 are authored; no execution PASS. Production signing, trust bootstrap, persistent state, actual provider/host/device evidence remain separate gates.
+
+## 19. Targeted revocation-evidence consistency and artwork policy — 2026-11-01
+
+No new production trust mechanism is selected. A grant's revoked state is irreversible within CatalogState lifetime. New authenticated candidate data may replace its revocation evidence reference only while status remains revoked and the complete grant still matches the registry's narrow pinned contract. Candidate acceptance remains subject to signature/digests/schema/bindings/eligibility/attribution/time; only the final successful commit learns updated evidence. Failed or interrupted updates keep previously known evidence and deny state.
+
+Read projections and rollback prefer latest committed tombstones/evidence over older snapshots. Rollback validates its unmodified source snapshot before overlay, preventing malformed or widened grants from being silently repaired. Exact accepted-control resumption preserves existing replay/time checks. Evidence ordering follows verified policy commits, not lexicographic or inferred chronology of reference IDs. Restart persistence remains unimplemented.
+
+Artwork exportedPath is an accepted schema variant but deliberately not eligible for current publication; URL origin and independent rights/territory checks remain mandatory. Safe local exported-asset delivery requires a separate approved design and is not implemented in this core.
+
+Thirteen focused regression cases extend evidence/rollback, suspended digests, parser/Unicode and fingerprint boundaries. Current execution remains NOT EXECUTED; prior historical PASS does not validate edited code. Source is ready for independent review, executable acceptance blocked.
+
+## 20. Online freshness authority boundary — 2026-11-06
+
+The [ADR-004/008 refinement](ARCHITECTURE_DECISIONS.md#adr-004008-refinement-online-freshness-authority--2026-11-06) owns this decision and narrows the "no permanent backend" wording in sections 13 and 15 for one purpose: a minimal authority that gives the TV a nonce-bound freshness, policy and time statement. Catalog delivery stays on the static publisher, and media still flows directly from TV to provider. The user approved this boundary and the cold-start and LKG rules on 2026-11-06; they are not implemented. No service, host, key, wire format or TV permission is selected or implemented by this section.

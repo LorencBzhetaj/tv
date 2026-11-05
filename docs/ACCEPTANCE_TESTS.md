@@ -46,7 +46,7 @@ All CE tests below are PENDING implementation/execution. Policy approval is not 
 | CE-07 | 03A/03 | Selected source rights/URL/control lease enforced before playback and while active; generated lease <=24h; known revocation disables/removes source and stops active session; unreliable/rolled-back clock cannot extend authorization | AUTOMATED boundary/time tests + DEVICE controller stop; offline discovery latency explicitly recorded |
 | CE-08 | 03A | Online TV applies a valid published revocation within 30 minutes with observed host cache <=10min; old catalog/site rollback cannot undo tombstones or policy high-watermark | AUTOMATED replay/rollback tests + deployed CDN/poll measurement; host choice blocked if target cannot be met |
 | CE-09 | 03A | Bad signature/schema/digest, partial upload, mixed revisions and failed refresh leave active LKG unchanged; rollback uses higher policy sequence and current revocation/expiry filtering | AUTOMATED corruption/transaction/replay tests; catalog signing separate from Tizen keys |
-| CE-10 | 03A/03 | Hosting timeout/404/429/offline: still-valid authorized LKG may be used; expired/revoked or no-cache state disables Play and shows unavailable/Retry; recovery swaps one complete revision without losing saved IDs/focus | AUTOMATED outage tests + DEVICE cold/resume tests; never claim offline media playback or indefinite stale authorization |
+| CE-10 | 03A/03 | (2026-11-06 refinement approved, execution PENDING; see ADR-004/008 refinement) Hosting or authority timeout/404/429/offline during a running session: still-valid authorized LKG may be used only with known current policy, trusted elapsed time and unexpired leases. Cold start without a verified authority response stays locked and disables Play. Expired/revoked or no-cache state disables Play and shows unavailable/Retry; recovery swaps one complete revision without losing saved IDs/focus | AUTOMATED outage and whole-database restore tests + DEVICE cold/resume tests; never claim offline media playback or indefinite stale authorization |
 | CE-11 | 03A | Scheduled jobs need no generated Git commits; changed/static-control snapshots only; one publisher; <=10min/run, <=2 upstream concurrency, <=2 transient retries, lower provider quotas and Retry-After respected | AUTOMATED controlled publish/429/overlap/failure tests + hosting usage report; no billable fallback |
 | CE-12 | 03A/04 | EPG rolling 48h with six-hour refresh, stale/DST/overlap/missing handled; daily metadata and IDs/attribution consistent; <=256KiB control, <=2MiB shard, <=50MiB deploy and <=20MiB active TV cache enforced | AUTOMATED size/time/mapping tests + DEVICE memory evidence; lower provider limits win; budgets are caps, not required catalog counts |
 | CE-13 | 02/03/04 | Zero LORI ad injections/pop-ups/ad-player iframes/ad-page navigation/unapproved tracker scripts; original provider ads and attribution preserved/disclosed | AUTOMATED UI/network inventory + PROVIDER terms + DEVICE observation; no ad-removal promises |
@@ -316,3 +316,78 @@ Test-only improvement on source checkpoint5164e0b, validated in isolated GitHub 
 | Original artifact protection |Preflight reads originals, validated copies/temp compilation/ZIPs isolated, originals rehashed after cleanup; no signing keys needed |
 
 Remaining limit: a fresh clone without trusted fixtures can pass public tests but cannot claim complete security PASS. Certificate expiry remains a genuine blocker, never bypassed; no full PKI-chain or revocation validation. Runtime/artifact/manifest/privacy results are separate checks. M4 implementation/Phase03A remain NOT STARTED.
+
+## Phase 03A core evidence — 2026-10-31
+
+AUTOMATED only:50 new Content Engine cases plus existing45 public,6 prerequisite and1 strict Java harness =102/102 Node tests PASS. The harness retains22/22 original assertions and positive trusted-fixture verification. These are controlled test-only adapters and evidence, not real catalog or physical playback certification.
+
+| Core coverage | Observed result | Remaining gate |
+|---|---|---|
+| All13 schemas, relationships, unsafe fields/paths/URLs, normalization and dedup | PASS automated | Approved real provider contracts/parsers |
+| Per-use pinned rights, country/expiry, revocation and artwork/EPG eligibility | PASS automated | Actual rights review and territory proof |
+| Distinct reachability/format/profile/individual/current playback states | PASS automated | Per-source physical evidence; no fake PASS |
+| Deterministic revisions, tamper/missing shard and atomic LKG | PASS automated | Production signature envelope/trust and durable storage |
+| Monotonic controls, expiry, clock rollback and revocation-safe rollback | PASS automated in-memory | Restart-persistent sequence/tombstones and approved time/reset policy |
+| Timeout, quota, Retry-After, non-transient error and partial-provider failure | PASS automated | Real API transport, DNS/redirect safety and scheduler |
+| Unchanged production runtime and SDK package/schema checks | PASS local | No new device validation performed or needed for unintegrated core |
+
+CE-01 through CE-16 retain PENDING end-to-end status. No hosted publisher, real provider availability/rights, refresh SLA, total cache budget or Samsung Content Engine integration is marked PASS. Phase03A core READY_FOR_REVIEW; Phase03 Live TV and Phase04 VOD NOT STARTED.
+
+## Phase 03A correction gate — 2026-11-01
+
+Previous102/102 and22/22 PASS results are pre-correction history. Current correction tests and typecheck: NOT EXECUTED because compliant OS-enforced sandbox is unavailable. No current runtime/security PASS is inferred from static inspection.
+
+| Correction | Authored adversarial coverage | Current execution |
+|---|---|---|
+| CE-CORR-01 | Metadata/EPG grants expire/revoke independently; hierarchy and publication/read consistency | NOT EXECUTED |
+| CE-CORR-02 | Suspended verification, observed expiry, monotonic high-watermark and mutable context snapshot | NOT EXECUTED |
+| CE-CORR-03 | Widened pin, missing membership and source impersonation state flags | NOT EXECUTED |
+| CE-CORR-04 | Caller revocation after generation/during verification persists on failure and later reads | NOT EXECUTED |
+| CE-CORR-05 | Aggregate UTF-8/escaping, string/property/depth/array/node bounds and pre-copy package limits | NOT EXECUTED |
+| CE-CORR-06 | Holes plus extra property, symbols, hidden fields, accessors and alternate array prototype | NOT EXECUTED |
+| CE-CORR-07 | Empty/corrupt transfer, exact resume, changed-control replay and sticky tombstones | NOT EXECUTED |
+| CE-CORR-08 | Alias/canonical-ID collisions in both input orders | NOT EXECUTED |
+| Additional evidence/isolation | Late adapter completion and individual evidence after URL change | NOT EXECUTED |
+
+All102 original cases are retained;19 new cases yield121 intended Node tests, including69 core cases. Original22 Java assertions remain unchanged inside the strict security harness. Require these, strict TypeScript, manifest76/76, privacy/dependency/runtime checks and original M1/M3/R8 hashes in an approved sandbox before acceptance. Source is ready for independent static re-review; execution acceptance BLOCKED. CE-01..16 end-to-end, Phase03 Live TV and Phase04 VOD remain unstarted/pending.
+
+## Phase03A second correction gate — 2026-11-01
+
+Source READY_FOR_INDEPENDENT_REVIEW; current typecheck/test execution NOT EXECUTED. Existing22 Java security assertions remain unchanged. Intended suite132 Node cases /80 core cases; counts are source inventory, not PASS evidence.
+
+| Correction | Authored coverage | Execution |
+|---|---|---|
+| CE-CORR-09 | US/worldwide/AL intersections; missing provider/grant/country; unknown country; exclusions | NOT EXECUTED |
+| CE-CORR-10 | SHA-256 vectors/padding/Unicode/WebCrypto; exact URL/format/codec/container/profile; older/equal probes; renewed technical versus physical evidence | NOT EXECUTED |
+| CE-CORR-11 | Provenance/canonical-ID mismatch; global cross-kind duplicates in both key orders; direct generation and freshly test-signed activation rejection | NOT EXECUTED |
+| CE-CORR-12 | Exact/max+1 count gates; movie+episode aggregate; correctly test-signed oversized data; multi-provider merge isolation | NOT EXECUTED |
+| CE-CORR-13 | Raw byte cap before parsing; invalid UTF-8/prototype pollution; canonical byte ingress/duplicate-key rejection; explicit non-hard-heap contract | NOT EXECUTED |
+| Prior test12 | Stringify spy verifies rejection before raw-response serialization; restored in finally | NOT EXECUTED |
+| Prior test18 | Actual system deadline, unresolved adapter, real timeout, abort and post-timeout completion isolation | NOT EXECUTED |
+| Prior test19 | Replacement denies technical/individual flags; digest alone cannot renew earlier probe; fresh probe and separately renewed individual evidence | NOT EXECUTED |
+
+All19 prior adversarial cases were statically revisited; unaffected assertions remain. Literal old-code comparison requires compatible fixtures because schema/helper APIs evolved; focused correction mutants should reach intended assertions rather than fail only in fixture setup. New SHA-256 and byte-boundary tests must execute before accepting source claims. No provider/native-device PASS is inferred.
+
+Final executable gate remains strict TypeScript, all intended tests and22 original Java assertions in a compliant sandbox, plus schema/package/runtime/hash/manifest/privacy checks. Do not rebuild/sign historical WGTs or run the ordinary build over preserved staging. All Phase03 Live TV/Phase04 VOD and CE-01..16 end-to-end integration gates remain NOT STARTED/PENDING.
+
+## Phase03A final targeted correction gate — 2026-11-01
+
+Current source execution: NOT EXECUTED. Intended total145 Node cases /93 core cases, including13 added cases. Original22 Java assertions unchanged. Native hash/manifest/diff checks are separate from executable test evidence.
+
+| Added case | Required observation | Execution |
+|---|---|---|
+| Evidence A to B | Valid revoked evidence updates without restoring rights | NOT EXECUTED |
+| Evidence plus unrelated title | Legitimate metadata update activates while EPG denial persists | NOT EXECUTED |
+| Attempted unrevocation | Active snapshot/B evidence retained, Programme remains absent | NOT EXECUTED |
+| Rollback after B | Older approved and revoked-A snapshots retain revoked-B | NOT EXECUTED |
+| Interrupted update/exact resume | A remains until complete valid B; completed replay rejected | NOT EXECUTED |
+| Invalid signature/tampered bytes | No new grant evidence learned | NOT EXECUTED |
+| Invalid grant fields/rollback | Binding validation rejects without laundering through tombstones | NOT EXECUTED |
+| Exported artwork | Schema accepts path, projection/publication exclude asset and dangling references | NOT EXECUTED |
+| Suspended digest expiry | Revision, revision-body and catalog awaits cannot restore earlier time | NOT EXECUTED |
+| Suspended digest revocation | Caller revocation remains sticky; previous active bytes preserved | NOT EXECUTED |
+| Raw JSON boundaries | Empty/extra values fail; exact bytes pass; cap-1 fails; legal whitespace distinguished | NOT EXECUTED |
+| Unicode handling | Invalid UTF-8 within otherwise-valid JSON fails; invalid escapes fail; escaped surrogate digest agrees with WebCrypto | NOT EXECUTED |
+| Fingerprint maximum |1MiB input agrees with WebCrypto; max+1 and overlong URL reject | NOT EXECUTED |
+
+No new production providers, TV validation, signing or infrastructure. Phase03 Live TV and Phase04 VOD NOT STARTED. Independent static review plus compliant-sandbox typecheck/full-suite/Java/vector validation remain acceptance gates.
