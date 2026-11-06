@@ -1,10 +1,14 @@
 # LORI TV — Phase tracker
 
+## Technical audit 01 gate — 2026-11-06
+
+**READY_FOR_REVIEW; no phase completed or started.** Audit verdict: NO-GO for Phase 10 AutoStream implementation, design work only. On local unpushed commit `c33b3132492f8dc7c10ddda2fb4bea2a7bab1074`, Node 24.11.1 on the Windows host passed 193/193 tests with 0 skipped, including 22/22 Java security assertions, and `tsc --noEmit` exited 0. This was not the isolated sandbox earlier records require; the user decides whether it satisfies that gate. All player and provider results are mock or fixture evidence, and no physical Samsung test has run on this code. Development playback modules exist, but no document records Phases 09A–09C or their authorization. Open findings and next steps are in [HANDOFF](HANDOFF.md#current-handoff--technical-audit-01-checkpoint-2026-11-06). The online freshness authority direction, boundary and cold-start/LKG rules are approved and unimplemented.
+
 ## Master roadmap review gate — 2026-11-05
 
 **READY_FOR_REVIEW (documentation only).** The [master delivery sequence](ROADMAP.md#master-delivery-sequence--2026-11-05) adds AutoStream, unified Movies and Series, LORI Home and safe Samsung optimization while retaining canonical phase ownership and acceptance criteria. Implementations 01–05 have scoped fixture evidence (strict typecheck and 132/132 tests). Implementation 06 is a design specification and 07 is a prepared probe. 07B packaged the probe. 07C passed ZIP/CRC, both RSA-SHA512 signatures and 7/7 author plus 8/8 distributor digests in isolation. Samsung chain trust, applicable revocation status and target DUID remain open. The next separate gate is 07D. The existing phase table and dated records below preserve their original scope and historical evidence.
 
-**As of 2026-11-01: Phase03A final targeted revocation-evidence correction source READY_FOR_INDEPENDENT_REVIEW; execution acceptance BLOCKED pending approved sandbox. Thirteen new cases;145 intended Node cases /93 core cases, NOT EXECUTED for current source. Original22 Java assertions protected. All24 entry dirty paths retained; no staging/commit/push. Phase03 Live TV and Phase04 VOD NOT STARTED. Older evidence is historical.**
+**Historical, as of 2026-11-01: Phase03A final targeted revocation-evidence correction source READY_FOR_INDEPENDENT_REVIEW; execution acceptance BLOCKED pending approved sandbox. Thirteen new cases;145 intended Node cases /93 core cases, NOT EXECUTED for current source. Original22 Java assertions protected. All24 entry dirty paths retained; no staging/commit/push. Phase03 Live TV and Phase04 VOD NOT STARTED. Older evidence is historical.**
 
 | Phase | Status | Evidence | Approved by user? |
 |---|---|---|---|
@@ -13,7 +17,7 @@
 | 01.5 Interactive design preview | COMPLETED (accepted/published) | Checkpoint 170540900012a0bf67a1aa5e1a7d1c4dad125d46; Full View/direct immersive OK/Back restoration; simulated only | Yes; no production/native evidence inferred |
 | 02 Tizen shell | M1/M2 accepted; M3 COMPLETED; M4 architecture READY_FOR_REVIEW; M4–M6 implementation NOT STARTED | M3 evidence preserved; M4 contracts/security/cost specification only | Product policy/documentation approved; source checkpoint and implementation need separate approval |
 | 03 Live TV/EPG | PENDING | None | No |
-| 03A Content Engine foundation (within 03) | Final targeted source READY_FOR_INDEPENDENT_REVIEW; execution BLOCKED | Updated authenticated revoked evidence, sticky rollback, explicit exported-artwork deferral and13 new cases;145 intended cases NOT EXECUTED | Targeted correction approved; no hosting/provider/TV approval |
+| 03A Content Engine foundation (within 03) | Source READY_FOR_REVIEW; not accepted | Fixture foundation only. Host run of 193/193 tests and 22/22 Java assertions on 2026-11-06; audit findings open; production trust, persistence, hosting and providers absent | Targeted correction approved; online freshness direction approved; no hosting/provider/TV approval |
 | 04 Movies/Series/Search | PENDING | None | No |
 | 05 Profiles | PENDING | None | No |
 | 06 Sports/Player | PENDING | None | No |

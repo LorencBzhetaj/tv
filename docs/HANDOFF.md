@@ -1,16 +1,60 @@
 # LORI TV — Agent handoff
 
-## Current handoff — master roadmap update, 2026-11-05
+## Current handoff — technical audit 01 checkpoint, 2026-11-06
+
+**State:** work is on local branch `checkpoint/audit-01-working-tree`, commit `c33b3132492f8dc7c10ddda2fb4bea2a7bab1074`, not pushed. `main` remains at `a9c80f7`. This handoff update follows that commit. The checkpoint is not phase acceptance.
+
+**Executed on that commit, 2026-11-06:** Windows host, Node 24.11.1. `node --test tests/*.test.mjs` passed 193/193 with 0 skipped, including the Java harness with 22/22 security assertions. `tsc --noEmit` exited 0. This ran directly on the host with temporary files redirected, not in the isolated sandbox earlier records require; whether it satisfies that gate is the user's decision. All player and provider results are mock or fixture evidence. No physical Samsung test has run on `dev-*`, Content Engine or probe code. Full PKI-chain trust and revocation were not validated.
+
+**Audit verdict:** NO-GO for Phase 10 AutoStream implementation; design work only. No confirmed CRITICAL defect. The full report exists only in the audit chat, so the open findings are recorded here.
+
+| ID | Severity | Location | Finding |
+|---|---|---|---|
+| R2 | HIGH | Repository records | The audit request calls this state "Post-Phase 09C", but no document records Phases 09A–09C or the origin and authorization of `dev-avplay.ts`, `dev-playback.ts`, `dev-movies.ts` and `build-playback-preview.mjs`. This entry records their existence, not an approval |
+| A1 | HIGH | `dev-movies.ts:108-110` | No `visibilitychange` cleanup, unlike `LORITVDiagnostic/video.js:323-326` |
+| A2 | HIGH | `build-playback-preview.mjs:18-22`, `dev-movies.ts:17` | Preview page does not load `webapis.js`, and native mode is chosen from `tizen` alone |
+| A3 | HIGH | `dev-avplay.ts:91` | If `prepareAsync` never settles, `close()` never runs; needs a device test |
+| S1 | HIGH | `publisher.ts:55-58` | Sequence and revocations are in memory only, which blocks production |
+| N1 | HIGH | `validation.ts:84-87`, `registry.ts:45-47` | Non-canonical URLs pass validation and `sourceDecision`, so origin pinning checks a different form than the stored text. AVPlay parsing is unverified |
+| A4, A5 | MEDIUM | `dev-avplay.ts:6,53,66-68` | Error detail is discarded; stream completion does not call `stop()` |
+| A6 | MEDIUM | `dev-movies.ts:87`, `remote-input.ts:44` | Keys are lost if focus falls outside `host` |
+| A7 | MEDIUM | `apps/tv/config.xml:6`, `apps/tv/index.html:6` | AVPlay under the strict production CSP is unverified |
+| N3 | MEDIUM | `validation.ts:8,136`, `publisher.ts:125` | 1000 channels plus 500 items do not fit one 2 MiB shard; minimal records reach about 1,100–1,150 |
+| N4 | MEDIUM | `publisher.ts:95`, `eligibility.ts:55-85` | Each read reprojects the catalog: 949 ms for 752 records in one PC run; not measured on TV |
+| N5 | MEDIUM | `navigation-stack.ts:7,15-17` | Synchronous Back guard does not fit asynchronous player release |
+| N6 | MEDIUM | `verify.mjs:12-14,19` | Environment variables can replace the signing reference and still record PASS |
+| T1 | MEDIUM | `dev-avplay.test.mjs:11-22`, `dev-playback.test.mjs:82-84` | AVPlay mock accepts any state; the native `dev-movies.ts` branch is never run |
+| L1 | LOW | `dev-avplay.ts:92-99` | Reports failure if `stop()` throws even when `close()` succeeds |
+| L2 | LOW | `provider-transport.ts:121-135` | Body iterator is not explicitly closed on early exit |
+| L3 | LOW | `live-m3u.ts:41-42` | Parsing does not check provider revocation status; output is discovery data only |
+| L4 | LOW | `dev-movies.ts:97-98` | Media keys are never registered, so these branches may not run on TV |
+| U1 | Unverified | `dev-avplay.ts:41` | App timeout equals Samsung's reported 20s default, so errors may race the timer |
+| N7 | LOW | `publisher.ts:12-14`, `validation.ts:19` | A leading BOM passes the canonical JSON check |
+| N8 | LOW | `trusted-state.js:35-47` | Probe does not check `subtle.digest`, which `publisher.ts:8` needs |
+| N9 | LOW | `trusted-state.js:24,212` | Work continues after timeout, and Back can leave during a transaction |
+| N10 | LOW | `model.ts:67-75`, `refresh.ts:40` | Only `discover` is called; other adapter methods are unused |
+| N11 | LOW | `m1.test.mjs:12`, `dom-helper.mjs:35`, `lib.mjs:50` | Weak test title, no guard against dev code in the bundle, tests use built `app.js` without comparing it to source |
+| N12 | LOW | `remote-input.ts:14`, `frame.ts:55`, `pc-navigation.ts` | PC shortcut, PC help and an unused file remain |
+
+**Open decision:** Audit S2 is not a defect, because architecture section 15 lists items on profile evidence. The evidence AutoStream must require at Play is still undecided.
+
+**Decisions approved by the user on 2026-11-06:** a minimal online freshness authority, its boundary, and the cold-start and LKG rules. See the [ADR-004/008 refinement](ARCHITECTURE_DECISIONS.md#adr-004008-refinement-online-freshness-authority--2026-11-06). None is implemented. Host, account, cost, algorithm, wire format and key custody remain unapproved.
+
+**Known stale record:** `ROADMAP.md` section "Verified progress and next task" still cites 132/132 and was outside this update. The LAN address at the M3 deployment record below is already in Git history; review it before any publication.
+
+**Next, each needing separate approval:** fix N1 and N7; fix A1, A2, A4, A5, A6, L1 and N5 with stronger tests; then 07D and approved device tests, including A3. No fix, push, TV operation or phase start is authorized by this entry.
+
+## Previous handoff — master roadmap update, 2026-11-05
 
 Documentation only, **READY_FOR_REVIEW**. See the [master delivery sequence](ROADMAP.md#master-delivery-sequence--2026-11-05) for the planning labels and their crosswalk to existing phases. The earlier handoff entries below remain historical. Implementation 05 validated strict typecheck and 132 fixture tests. The trusted-state probe package `c3Wvtu8t9D` is pinned to SHA-256 `02b0ec061cc7efadebaeb0ed3d0a17cc6e3df32179c0257d50f540c2e9dd73a3`. Isolated 07C verification passed ZIP integrity, both RSA-SHA512 signatures and all 15 reference digests. **Next recommended task is 07D, subject to separate approval:** establish applicable Samsung trust anchors, chain and revocation policy, and target DUID authorization. Physical installation and the [device probe](TRUSTED_STATE_TV_PROBE.md) remain separately gated. New product workstreams remain planned.
 
 **Project:** LORI TV (Samsung Tizen + Remote PWA + Manager)  
 **Canonical remote:** https://github.com/LorencBzhetaj/tv.git  
 **Package:** v3.5 baseline; Phase00 diagnostic and Phase01.5 browser preview checkpoints preserved
-**Current agent:** Codex (Phase03A final targeted correction)
+**Current agent:** Claude (technical audit 01 and documentation updates)
 **Next agent:** Codex or Claude after user review; inspect current files first  
-**Current phase:** Phase03A final targeted source READY_FOR_INDEPENDENT_REVIEW; execution acceptance BLOCKED pending approved sandbox. Entry main/a9c80f7ef5119330a78a06e8692d5957ffbf0db6; all24 entry dirty paths retained. Phase03 Live TV and Phase04 VOD NOT STARTED.
-**Approved scope:** Phase 03A canonical core, provider contracts, eligibility, test-only publication/state and bounded refresh with controlled adapters; tests and existing documentation. No UI/input/navigation integration, real providers, workflows/hosting, TV, WGT rebuild/sign or staging/commit/push. Older records historical.
+**Current phase:** Phase03A source READY_FOR_REVIEW, not accepted. Phase03 Live TV and Phase04 VOD NOT STARTED.
+**Approved scope:** No implementation phase is currently authorized. Older records historical.
 
 ## Phase03A final targeted correction — 2026-11-01
 
