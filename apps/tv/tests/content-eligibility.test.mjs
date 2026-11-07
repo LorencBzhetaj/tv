@@ -2,6 +2,30 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {deviceEvidence,core,fixture,withSeries,context,now} from './content-fixtures.mjs';
 const assess=(f,ctx=context())=>core.sourceDecision(f.data.PlaybackSource[0],f.data,new core.ProviderRegistry([f.provider],fixture(f.provider.id).data.RightsRecord,deviceEvidence(f)),ctx);
+test('N1 rejects noncanonical sources even with matching representation evidence', () => {
+  const urls = [
+    ' HTTPS://MEDIA.EXAMPLE.ORG:443/a/../test.mp4 ',
+    'https://media.example.org/a/%2e%2e/test.mp4',
+    'https://media.example.org:443/test.mp4',
+    'https://@media.example.org/test.mp4',
+    'https://media.example.org/test.mp4?',
+    'https://media.example.org/test.mp4#',
+    'https://media.example.org\\test.mp4',
+    'https://media.example.org',
+  ];
+  for (const url of urls) {
+    const f = fixture();
+    const source = f.data.PlaybackSource[0];
+    source.url = url;
+    f.data.SourceObservation[0].representationFingerprint = core.sourceFingerprint(source);
+    assert.equal(core.validateRecord('PlaybackSource', source).ok, false, url);
+    assert.ok(assess(f).reasons.includes('UNAPPROVED_ORIGIN'), url);
+  }
+  const f = fixture();
+  f.data.PlaybackSource[0].url = 'https://media.example.org/replacement.mp4';
+  assert.equal(core.validateRecord('PlaybackSource', f.data.PlaybackSource[0]).ok, true);
+  assert.ok(assess(f).reasons.includes('MISSING_FRESH_OBSERVATION'));
+});
 test('CE test fixture eligibility keeps device-profile, individual test and current playback separate',()=>{
   const result=assess(fixture());assert.equal(result.eligible,true);assert.equal(result.states.samsungCompatibilityAssessed,true);assert.equal(result.states.individualPlaybackTested,false);assert.equal(result.states.currentlyPlaying,false);
   assert.equal(assess(fixture(),{...context(),testOnly:false}).eligible,false);

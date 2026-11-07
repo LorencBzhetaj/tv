@@ -45,8 +45,8 @@
     },
     {
       "path": "docs/ARCHITECTURE_DECISIONS.md",
-      "bytes": 18071,
-      "sha256": "9023489b54f806a5920847fa13120e89608036f3156a622a0ffe40aa4c4888e1"
+      "bytes": 19101,
+      "sha256": "59794131107fc5450a1ea29d14f1495e09fa058768915e9173a61183c0513b75"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -60,8 +60,8 @@
     },
     {
       "path": "docs/HANDOFF.md",
-      "bytes": 128917,
-      "sha256": "a998cd5bef7dad5f2d8dd672ee8e8bbd57b07ea195ffbc474b9204f07adf31cd"
+      "bytes": 131169,
+      "sha256": "ac0f3d42e5272d67f829b8a15b630be18d1cf3a3dd422e00ace90e581653114e"
     },
     {
       "path": "docs/HOW_TO_START_SQ.md",

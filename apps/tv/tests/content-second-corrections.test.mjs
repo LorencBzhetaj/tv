@@ -4,6 +4,207 @@ import {core,fixture,publicationSetup,deviceEvidence,context,until,virtualPorts}
 
 const country=(countries,worldwide=false)=>({worldwide,countries,excludedCountries:[]});
 const bytes=value=>new TextEncoder().encode(core.canonicalJson(value));
+const withBom = value => Uint8Array.of(0xef, 0xbb, 0xbf, ...value);
+
+for (const [field, failure] of [['revision', /REVISION_DIGEST/], ['catalog', /SHARD_DIGEST/]]) {
+  test(`N7 tampered BOM in ${field} preserves signed revocation, LKG and exact resume`, async () => {
+    const s = publicationSetup();
+    const sourceId = s.data.PlaybackSource[0].id;
+    const first = await s.publisher.generate(s.data, s.registry, context(), 1, {providers:[], sources:[]}, until);
+    await s.state.activate(first, context());
+    assert.ok(s.state.current(context()).PlaybackSource.some(source => source.id === sourceId));
+    const previous = s.state.snapshot();
+    const next = await s.publisher.generate(s.data, s.registry, context(), 2, {providers:[], sources:[sourceId]}, until);
+    const tampered = {...next, [field]:withBom(next[field])};
+
+    await assert.rejects(s.state.activate(tampered, context()), failure);
+    assert.equal(s.state.policySequence, 2);
+    assert.deepEqual(s.state.revocations().sources, [sourceId]);
+    assert.deepEqual(s.state.snapshot(), previous);
+    const projected = s.state.current(context());
+    assert.equal(projected.PlaybackSource.some(source => source.id === sourceId), false);
+    assert.deepEqual(projected.Channel, s.data.Channel);
+    await assert.rejects(s.state.activate(first, context()), /REPLAY_OR_EXPIRED_CONTROL/);
+    await s.state.activate(next, context());
+    assert.deepEqual(s.state.snapshot(), next);
+    assert.equal(s.state.policySequence, 2);
+    await s.state.rollback(s.data, s.publisher, context(), until);
+    assert.equal(s.state.policySequence, 3);
+    assert.deepEqual(s.state.revocations().sources, [sourceId]);
+    assert.equal(s.state.current(context()).PlaybackSource.some(source => source.id === sourceId), false);
+  });
+}
+
+const noPolicy = {providers:[], sources:[]};
+const parseJson = input => JSON.parse(new TextDecoder().decode(input));
+// Re-chains digests and re-signs, so the mutated bytes are fully authenticated.
+async function authenticated(s, publication, field, mutate, patchControl = control => control) {
+  const candidate = structuredClone(publication);
+  const control = parseJson(candidate.control);
+  if (field === 'catalog') {
+    candidate.catalog = mutate(candidate.catalog);
+    const {revisionId: old, ...body} = parseJson(candidate.revision);
+    assert.equal(old, control.currentRevision);
+    body.shards[0].bytes = candidate.catalog.length;
+    body.shards[0].digest = await core.contentHash(candidate.catalog);
+    control.currentRevision = await core.contentHash(bytes(body));
+    candidate.revision = bytes({...body, revisionId:control.currentRevision});
+  }
+  if (field === 'revision') candidate.revision = mutate(candidate.revision);
+  control.revisionDigest = await core.contentHash(candidate.revision);
+  const signedControl = bytes(patchControl(control));
+  candidate.control = field === 'control' ? mutate(signedControl) : signedControl;
+  candidate.signature = await s.security.signer.sign(candidate.control);
+  return candidate;
+}
+async function n13Setup(sequence = 1) {
+  const s = publicationSetup();
+  const first = await s.publisher.generate(s.data, s.registry, context(), sequence, noPolicy, until);
+  await s.state.activate(first, context());
+  const sourceId = s.data.PlaybackSource[0].id;
+  const next = await s.publisher.generate(s.data, s.registry, context(), sequence + 1, {providers:[], sources:[sourceId]}, until);
+  return {...s, first, next, sourceId, previous:s.state.snapshot()};
+}
+
+test('N7 signed BOM control changes no policy', async () => {
+  const s = await n13Setup();
+  const active = s.state.current(context());
+  const candidate = await authenticated(s, s.next, 'control', withBom);
+  await assert.rejects(s.state.activate(candidate, context()), /UTF8_BOM_FORBIDDEN/);
+  assert.equal(s.state.policySequence, 1);
+  assert.deepEqual(s.state.revocations(), noPolicy);
+  assert.equal(s.state.revisionStatus().pending, null);
+  assert.deepEqual(s.state.snapshot(), s.previous);
+  assert.deepEqual(s.state.current(context()), active);
+  await s.state.activate(s.next, context());
+  assert.equal(s.state.policySequence, 2);
+});
+
+for (const field of ['revision', 'catalog']) {
+  test(`N13 authenticated BOM ${field} applies signed revocation and rejects only content`, async () => {
+    const s = await n13Setup();
+    const candidate = await authenticated(s, s.next, field, withBom);
+    await assert.rejects(s.state.activate(candidate, context()), /UTF8_BOM_FORBIDDEN/);
+    assert.equal(s.state.policySequence, 2);
+    assert.deepEqual(s.state.revocations().sources, [s.sourceId]);
+    assert.deepEqual(s.state.snapshot(), s.previous);
+    const status = s.state.revisionStatus();
+    assert.equal(status.pending, parseJson(candidate.control).currentRevision);
+    assert.equal(status.active, parseJson(s.first.control).currentRevision);
+    const projected = s.state.current(context());
+    assert.equal(projected.PlaybackSource.some(source => source.id === s.sourceId), false);
+    assert.deepEqual(projected.Channel, s.data.Channel);
+
+    await assert.rejects(s.state.activate(s.first, context()), /REPLAY_OR_EXPIRED_CONTROL/);
+    await assert.rejects(s.state.activate(candidate, context()), /UTF8_BOM_FORBIDDEN/);
+    assert.equal(s.state.policySequence, 2);
+    assert.deepEqual(s.state.snapshot(), s.previous);
+
+    const clean = await s.publisher.generate(s.data, s.registry, context(), 3, {providers:[], sources:[s.sourceId]}, until);
+    await s.state.activate(clean, context());
+    assert.deepEqual(s.state.snapshot(), clean);
+    assert.equal(s.state.current(context()).PlaybackSource.some(source => source.id === s.sourceId), false);
+  });
+}
+
+test('N13 BOM content cannot carry policy from an invalid or stale control', async () => {
+  const later = '2026-01-01T00:10:00.000Z';
+  const cases = [
+    ['bad signature', 1, /BAD_SIGNATURE/, async s => {
+      const candidate = await authenticated(s, s.next, 'catalog', withBom);
+      candidate.signature[0] ^= 1;
+      return [candidate, context()];
+    }],
+    ['expired control', 1, /REPLAY_OR_EXPIRED_CONTROL/, async s =>
+      [await authenticated(s, s.next, 'catalog', withBom), {...context(), now:until}]],
+    ['future control', 1, /REPLAY_OR_EXPIRED_CONTROL/, async s => {
+      const future = await s.publisher.generate(s.data, s.registry, {...context(), now:later}, 2, {providers:[], sources:[s.sourceId]}, until);
+      return [await authenticated(s, future, 'catalog', withBom), context()];
+    }],
+    ['wrong key id', 1, /REPLAY_OR_EXPIRED_CONTROL/, async s =>
+      [await authenticated(s, s.next, 'catalog', withBom, control => ({...control, signingKeyId:'test:other-key'})), context()]],
+    ['lower sequence', 2, /REPLAY_OR_EXPIRED_CONTROL/, async s => {
+      const older = await s.publisher.generate(s.data, s.registry, context(), 1, {providers:[], sources:[s.sourceId]}, until);
+      return [await authenticated(s, older, 'catalog', withBom), context()];
+    }],
+    ['conflicting same sequence', 1, /REPLAY_OR_EXPIRED_CONTROL/, async s => {
+      const same = await s.publisher.generate(s.data, s.registry, context(), 1, {providers:[], sources:[s.sourceId]}, until);
+      return [await authenticated(s, same, 'catalog', withBom), context()];
+    }],
+  ];
+  for (const [name, sequence, failure, build] of cases) {
+    const s = await n13Setup(sequence);
+    const [candidate, policy] = await build(s);
+    await assert.rejects(s.state.activate(candidate, policy), failure, name);
+    assert.equal(s.state.policySequence, sequence, name);
+    assert.deepEqual(s.state.revocations(), noPolicy, name);
+    assert.equal(s.state.revisionStatus().pending, null, name);
+    assert.deepEqual(s.state.snapshot(), s.previous, name);
+  }
+});
+
+test('N13 BOM has the same policy outcome as other authenticated noncanonical content', async () => {
+  const outcome = async (field, mutate) => {
+    const s = await n13Setup();
+    const candidate = await authenticated(s, s.next, field, mutate);
+    await assert.rejects(s.state.activate(candidate, context()));
+    const status = s.state.revisionStatus();
+    return {sequence:s.state.policySequence, revoked:s.state.revocations(), active:status.active, lkg:s.state.snapshot().catalog, pendingSet:status.pending !== null};
+  };
+  for (const field of ['revision', 'catalog']) {
+    assert.deepEqual(await outcome(field, withBom), await outcome(field, value => Uint8Array.of(0x20, ...value)), field);
+  }
+});
+
+test('N13 revocation stays applied when a read advances time during the content digest', {timeout:3000}, async t => {
+  const s = await n13Setup();
+  const later = {...context(), now:'2026-01-01T00:10:00.000Z'};
+  const candidate = await authenticated(s, s.next, 'catalog', withBom);
+  const gate = pauseDigest(candidate.catalog, t.mock);
+  const pending = s.state.activate(candidate, context());
+  try {
+    await gate.ready;
+    assert.deepEqual(s.state.revocations().sources, [s.sourceId]);
+    assert.equal(s.state.current(later).PlaybackSource.some(source => source.id === s.sourceId), false);
+    gate.release();
+    await assert.rejects(pending, /UTF8_BOM_FORBIDDEN/);
+  } finally {
+    gate.restore();
+  }
+  assert.equal(s.state.policySequence, 2);
+  assert.deepEqual(s.state.revocations().sources, [s.sourceId]);
+  assert.deepEqual(s.state.snapshot(), s.previous);
+  assert.deepEqual(s.state.current(later).Channel, s.data.Channel);
+});
+
+test('N13 grant tombstones are not learned from a BOM shard', async () => {
+  const s = await n13Setup();
+  const revoked = structuredClone(s.data);
+  Object.assign(revoked.RightsRecord[0], {status:'revoked', revocationRef:'test:revoked-grant'});
+  const publication = await s.publisher.generate(revoked, s.registry, context(), 2, noPolicy, until);
+  const candidate = await authenticated(s, publication, 'catalog', withBom);
+  await assert.rejects(s.state.activate(candidate, context()), /UTF8_BOM_FORBIDDEN/);
+  assert.deepEqual(s.state.snapshot(), s.previous);
+  assert.equal(s.state.current(context()).RightsRecord[0].status, 'approved');
+  assert.equal(s.state.current(context()).RightsRecord[0].revocationRef, null);
+  const clean = await s.publisher.generate(revoked, s.registry, context(), 3, noPolicy, until);
+  await s.state.activate(clean, context());
+  assert.equal(s.state.current(context()).RightsRecord[0].revocationRef, 'test:revoked-grant');
+});
+
+test('N7 raw provider refresh rejects BOM, retains prior data and accepts BOM-free Unicode', async () => {
+  const s = publicationSetup();
+  const data = structuredClone(s.data);
+  data.Channel[0].names.en = 'Shqip ë Ç';
+  const run = input => new core.ProviderRefresh(s.registry, virtualPorts()).run(
+    [{...s.adapter, discover:async()=>input}], s.data, context());
+  const bad = await run(withBom(bytes(data)));
+  assert.equal(bad.failures[0].reason, 'invalid-data');
+  assert.deepEqual(bad.data, s.data);
+  const good = await run(bytes(data));
+  assert.deepEqual(good.refreshed, [s.provider.id]);
+  assert.equal(good.data.Channel[0].names.en, 'Shqip ë Ç');
+});
 async function signedFixture(s,data,sequence=1){
   // Deliberately constructs invalid signed DATA using the existing TEST-ONLY signer;
   // no production trust/key or historical Tizen package is involved.

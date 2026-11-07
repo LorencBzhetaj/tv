@@ -117,3 +117,13 @@ Dated refinement, not ADR renumbering. Earlier entries remain historical where t
 - **Risks:** availability becomes a cold-start dependency for playback, an operating cost may appear, and the authority's signing key and state become high-value targets. TV TLS and network behavior are unverified. The production package currently has no `internet` privilege and `connect-src 'none'`, and its verifier enforces this; changing them needs a separate reviewed gate that does not weaken unrelated controls.
 - **Date / approver:** 2026-11-06 / user for the online-authority direction, its boundary and the cold-start and LKG rules.
 - **Status:** direction, authority boundary and cold-start/LKG rules APPROVED; implementation NOT STARTED. AutoStream prerequisites are unchanged.
+
+
+## ADR-008 refinement: revocation with rejected content — 2026-11-07
+
+Dated refinement, not ADR renumbering. It resolves the N13 policy conflict from Security Re-Audit 01C.
+
+- **Context:** the uncommitted N7 remediation rejects a signed control before policy acceptance when its revision or shard carries an authenticated BOM. Other authenticated noncanonical content advances policy, and ADR-008 keeps valid revocations independent of failed content refresh.
+- **Decision:** if a control is authentic, canonical, valid, unexpired and not a replay, its revocations apply. An authenticated BOM in a revision or shard rejects content activation only. The LKG catalog stays unchanged, and revoked sources leave the eligibility projection. An invalid or unauthenticated control changes no policy. Signature, digest, freshness, sequence and replay checks are not weakened.
+- **Date / approver:** 2026-11-07 / user.
+- **Status:** policy APPROVED; implemented, committed on the checkpoint branch. N14 and N15 remain open separately.

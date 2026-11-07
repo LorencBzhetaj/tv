@@ -16,6 +16,7 @@ export function catalogBudget(input:unknown):boolean {
 // Semantic limits follow JSON.parse; neither parsing nor object reflection is a hard heap sandbox.
 export function parseBoundedJson(bytes:Uint8Array,maxBytes=2097152):unknown {
   if(!(bytes instanceof Uint8Array)||!Number.isSafeInteger(maxBytes)||maxBytes<=0||bytes.byteLength>maxBytes)throw new Error('SIZE_LIMIT');
+  rejectUtf8Bom(bytes);
   const value:unknown=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
   if(!jsonData(value,maxBytes))throw new Error('NON_JSON_OR_UNBOUNDED_DATA');return value;
 }
@@ -81,11 +82,36 @@ export function timestamp(v: unknown): v is string {
   return year >= 1970 && year <= 9999 && month >= 1 && month <= 12 && day >= 1 && day <= new Date(Date.UTC(year,month,0)).getUTCDate();
 }
 export const safePath = (v: unknown): v is string => typeof v === 'string' && v.length <= 240 && /^[a-zA-Z0-9._/-]+$/.test(v) && !v.startsWith('/') && v.split('/').every(p => p !== '' && p !== '.' && p !== '..');
-export function publicHttps(v: unknown): v is string {
-  if (typeof v !== 'string' || v.length > 2048) return false;
-  try { const u=new URL(v); return u.protocol === 'https:' && !u.username && !u.password && !u.search && !u.hash && (!u.port || u.port==='443') && /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(u.hostname) && !/^\d+(?:\.\d+)+$/.test(u.hostname) && !/(?:^|\.)(?:localhost|local|internal|test|invalid)$/.test(u.hostname); } catch { return false; }
+export function rejectUtf8Bom(bytes: Uint8Array): void {
+  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    throw new Error('UTF8_BOM_FORBIDDEN');
+  }
 }
-const origin: Check = v => publicHttps(v) && new URL(v).origin === v;
+
+function parsePublicHttps(value: unknown): URL | null {
+  if (typeof value !== 'string' || value.length > 2048 ||
+      !value.startsWith('https://') || /[\s\\?#\x00-\x1f\x7f]/.test(value) ||
+      value.slice(8).split('/')[0]?.includes('@')) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+        !/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(url.hostname) ||
+        /^\d+(?:\.\d+)+$/.test(url.hostname) ||
+        /(?:^|\.)(?:localhost|local|internal|test|invalid)$/.test(url.hostname)) return null;
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+export function publicHttps(value: unknown): value is string {
+  return typeof value === 'string' && parsePublicHttps(value)?.href === value;
+}
+
+export function publicHttpsOrigin(value: unknown): value is string {
+  return typeof value === 'string' && parsePublicHttps(value)?.origin === value;
+}
+const origin: Check = publicHttpsOrigin;
 // Assigned ISO 3166-1 alpha-2 codes only; unknown/user-assigned regions deny access.
 const countries = new Set('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' '));
 export const isCountry = (v:unknown):v is string => typeof v === 'string' && countries.has(v);

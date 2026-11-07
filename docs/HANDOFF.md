@@ -6,6 +6,12 @@
 
 **Executed on that commit, 2026-11-06:** Windows host, Node 24.11.1. `node --test tests/*.test.mjs` passed 193/193 with 0 skipped, including the Java harness with 22/22 security assertions. `tsc --noEmit` exited 0. This ran directly on the host with temporary files redirected, not in the isolated sandbox earlier records require; whether it satisfies that gate is the user's decision. All player and provider results are mock or fixture evidence. No physical Samsung test has run on `dev-*`, Content Engine or probe code. Full PKI-chain trust and revocation were not validated.
 
+**N1/N7/N13 remediation, committed on the checkpoint branch, verified 2026-11-07:** before that commit, on the working tree over `40e4f2f`, Node 24.11.1 on the Windows host passed 203/203 tests with `uri-security` excluded, and `tsc --noEmit --incremental false` exited 0. An independent in-memory revocation harness passed. Results use the test-only signer and no TV.
+
+**Java security assertions, 2026-11-07:** `node --test tests/uri-security.test.mjs` passed with 22/22 assertions on the Windows host, using the Tizen SDK's OpenJDK 1.8.0_242 and the unchanged harness. This ran over the historical M1 fixture (SHA-256 `8382afd1…`) with the R8 signing reference, not a new package. It verifies the WGT verifier, not the N1, N7 or N13 code; those are covered by the Node results above. Full PKI-chain trust and revocation remain unvalidated.
+
+**N13 location note:** `publisher.ts` matches `40e4f2f` because the fix removed a veto that existed only in uncommitted work. The behavior comes from the policy-first order at `publisher.ts:118-127` plus the BOM rejection at `validation.ts:19`, so losing the `validation.ts` change committed on the checkpoint branch would bring N7 back.
+
 **Audit verdict:** NO-GO for Phase 10 AutoStream implementation; design work only. No confirmed CRITICAL defect. The full report exists only in the audit chat, so the open findings are recorded here.
 
 | ID | Severity | Location | Finding |
@@ -15,21 +21,24 @@
 | A2 | HIGH | `build-playback-preview.mjs:18-22`, `dev-movies.ts:17` | Preview page does not load `webapis.js`, and native mode is chosen from `tizen` alone |
 | A3 | HIGH | `dev-avplay.ts:91` | If `prepareAsync` never settles, `close()` never runs; needs a device test |
 | S1 | HIGH | `publisher.ts:55-58` | Sequence and revocations are in memory only, which blocks production |
-| N1 | HIGH | `validation.ts:84-87`, `registry.ts:45-47` | Non-canonical URLs pass validation and `sourceDecision`, so origin pinning checks a different form than the stored text. AVPlay parsing is unverified |
+| N1 | HIGH; FIX VERIFIED, committed on the checkpoint branch | `validation.ts:91-113` | Non-canonical URLs were accepted by validation and `sourceDecision`. They are now rejected, confirmed by Re-Audit 01C. Compatibility limits remain, and AVPlay parsing is unverified |
 | A4, A5 | MEDIUM | `dev-avplay.ts:6,53,66-68` | Error detail is discarded; stream completion does not call `stop()` |
 | A6 | MEDIUM | `dev-movies.ts:87`, `remote-input.ts:44` | Keys are lost if focus falls outside `host` |
 | A7 | MEDIUM | `apps/tv/config.xml:6`, `apps/tv/index.html:6` | AVPlay under the strict production CSP is unverified |
-| N3 | MEDIUM | `validation.ts:8,136`, `publisher.ts:125` | 1000 channels plus 500 items do not fit one 2 MiB shard; minimal records reach about 1,100–1,150 |
+| N3 | MEDIUM | `validation.ts:8,162`, `publisher.ts:125` | 1000 channels plus 500 items do not fit one 2 MiB shard; minimal records reach about 1,100–1,150 |
 | N4 | MEDIUM | `publisher.ts:95`, `eligibility.ts:55-85` | Each read reprojects the catalog: 949 ms for 752 records in one PC run; not measured on TV |
 | N5 | MEDIUM | `navigation-stack.ts:7,15-17` | Synchronous Back guard does not fit asynchronous player release |
 | N6 | MEDIUM | `verify.mjs:12-14,19` | Environment variables can replace the signing reference and still record PASS |
+| N13 | MEDIUM; RESOLVED and implemented, committed on the checkpoint branch | `publisher.ts` (now identical to `40e4f2f`), ADR-008 | The pre-policy BOM veto that blocked valid signed revocations was removed. Valid revocations now apply, only BOM content is rejected and LKG stays unchanged. See the [ADR-008 refinement](ARCHITECTURE_DECISIONS.md#adr-008-refinement-revocation-with-rejected-content--2026-11-07) |
+| N14 | MEDIUM; OPEN | `publisher.ts:98` | `activate()` has no queue or timeout: a newer revocation gets `ACTIVATION_BUSY` until resent, and a verifier that never settles blocks later activations |
+| N15 | LOW; OPEN | `publisher.ts:114` | A read that advances trusted time during signature verification rejects the activation, delaying its revocation until a retry with current time |
 | T1 | MEDIUM | `dev-avplay.test.mjs:11-22`, `dev-playback.test.mjs:82-84` | AVPlay mock accepts any state; the native `dev-movies.ts` branch is never run |
 | L1 | LOW | `dev-avplay.ts:92-99` | Reports failure if `stop()` throws even when `close()` succeeds |
 | L2 | LOW | `provider-transport.ts:121-135` | Body iterator is not explicitly closed on early exit |
 | L3 | LOW | `live-m3u.ts:41-42` | Parsing does not check provider revocation status; output is discovery data only |
 | L4 | LOW | `dev-movies.ts:97-98` | Media keys are never registered, so these branches may not run on TV |
 | U1 | Unverified | `dev-avplay.ts:41` | App timeout equals Samsung's reported 20s default, so errors may race the timer |
-| N7 | LOW | `publisher.ts:12-14`, `validation.ts:19` | A leading BOM passes the canonical JSON check |
+| N7 | LOW in Audit 01, called HIGH in the Re-Audit 01C request; FIX VERIFIED, committed on the checkpoint branch | `validation.ts:19` | A leading BOM passed the canonical JSON check. `parseBoundedJson` now rejects it for control, revision, shard and raw provider bytes |
 | N8 | LOW | `trusted-state.js:35-47` | Probe does not check `subtle.digest`, which `publisher.ts:8` needs |
 | N9 | LOW | `trusted-state.js:24,212` | Work continues after timeout, and Back can leave during a transaction |
 | N10 | LOW | `model.ts:67-75`, `refresh.ts:40` | Only `discover` is called; other adapter methods are unused |
@@ -42,7 +51,7 @@
 
 **Known stale record:** `ROADMAP.md` section "Verified progress and next task" still cites 132/132 and was outside this update. The LAN address at the M3 deployment record below is already in Git history; review it before any publication.
 
-**Next, each needing separate approval:** fix N1 and N7; fix A1, A2, A4, A5, A6, L1 and N5 with stronger tests; then 07D and approved device tests, including A3. No fix, push, TV operation or phase start is authorized by this entry.
+**Next, each needing separate approval:** commit the N1/N7/N13 remediation; address N14 and N15; fix A1, A2, A4, A5, A6, L1 and N5 with stronger tests; then 07D and approved device tests, including A3. No fix, push, TV operation or phase start is authorized by this entry.
 
 ## Previous handoff — master roadmap update, 2026-11-05
 

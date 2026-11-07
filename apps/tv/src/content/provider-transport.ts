@@ -1,5 +1,5 @@
 import { RefreshFailure } from './refresh.js';
-import { publicHttps } from './validation.js';
+import { publicHttps, publicHttpsOrigin } from './validation.js';
 
 /** Trusted fixture port. A future real port must dial the supplied IP directly,
  * verify TLS against url.hostname, disable proxies, redirects and decoding,
@@ -62,7 +62,7 @@ export function createProviderTransport(port: FixtureHttpPort, policy: ProviderT
   if (port.purpose !== 'test-only' || policy.mode !== 'test-only' ||
       !bounded(maxWireBytes, 2097152) || !bounded(maxDecodedBytes, 2097152) ||
       !bounded(timeoutMs, 600000) || policy.origins.length === 0 ||
-      policy.origins.some(origin => !publicHttps(origin) || new URL(origin).origin !== origin)) {
+      policy.origins.some(origin => !publicHttpsOrigin(origin))) {
     throw new ProviderTransportFailure('policy');
   }
   const origins = new Set(policy.origins);
