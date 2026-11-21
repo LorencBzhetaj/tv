@@ -1,7 +1,7 @@
 export type PlaybackState = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
 
 export interface PlaybackPort {
-  play(): Promise<void>;
+  play(): Promise<void | false>;
   pause(): void | false;
   release(): void | Promise<void>;
 }
@@ -42,6 +42,7 @@ export function createPlayback(open: (report: (state: PlaybackState) => void) =>
     }
     const current = generation;
     const attempt = ++operation;
+    const previous = state;
     update('loading');
     try {
       session ??= open(next => {
@@ -50,8 +51,8 @@ export function createPlayback(open: (report: (state: PlaybackState) => void) =>
           update(next);
         }
       });
-      await session.play();
-      if (attempt === operation) update('playing');
+      const started = await session.play();
+      if (attempt === operation) update(started === false ? previous : 'playing');
     } catch {
       if (attempt === operation) update('error');
     }
