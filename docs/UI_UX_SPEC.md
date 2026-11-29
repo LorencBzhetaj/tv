@@ -395,3 +395,18 @@ M2 implements only the approved frame/tokens and EN/SQ preferences in apps/tv. F
 Home has honest empty-state copy and inline Display & language controls for review; other navigation labels remain disabled with explanation. Settings is an anchor into those controls, not a full route. Temporary PC DOM-order arrows/Tab/F and native selects are isolated from the future M3 remote focus engine. EN/SQ resources cover all runtime text; native language names English/Shqip remain proper names, static no-JavaScript fallback uses default English. Persisted view/locale are independent of future playback; no F11 or media fullscreen implementation.
 
 Reference prototype content/cards/artwork, full routes, profiles/Favorites logic and simulated playback were intentionally not migrated. These are scope omissions, not rejected designs. M2 is READY_FOR_REVIEW with local browser/unit evidence only; physical Samsung safe-area/readability and M3 interactions remain unverified. Final approved direct fullscreen/OK/Back player contract remains unchanged for later implementation.
+
+
+## Dated decision note — 2026-11-29
+
+Historical rows above are unchanged.
+- **P01-D07 (next episode)** is closed by DEC-11/DEC-27: autoplay is an optional per-profile setting, Off by default, with a 10 s countdown and Cancel focused. With the setting Off, explicit choices stay as required.
+- **P01-D10 (fallback)** is closed for the resolver by DEC-01: automatic sequential fallback among eligible sources, announced on screen, bounded by the DEC-02 budgets (PROPOSED until H6/H7).
+
+Final-Spec-03 (`docs/final-spec-03/`) adds:
+- the Details "Sources" panel;
+- ranking preferences in Settings;
+- the add-on management screens;
+- "Watch on <app>" as a secondary action.
+
+Focus and Back rules in this document continue to apply to them. See [ARCHITECTURE_DECISIONS](ARCHITECTURE_DECISIONS.md#final-spec-03-baseline-and-recorded-user-decisions--2026-11-29).

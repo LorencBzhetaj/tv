@@ -127,3 +127,106 @@ Dated refinement, not ADR renumbering. It resolves the N13 policy conflict from 
 - **Decision:** if a control is authentic, canonical, valid, unexpired and not a replay, its revocations apply. An authenticated BOM in a revision or shard rejects content activation only. The LKG catalog stays unchanged, and revoked sources leave the eligibility projection. An invalid or unauthenticated control changes no policy. Signature, digest, freshness, sequence and replay checks are not weakened.
 - **Date / approver:** 2026-11-07 / user.
 - **Status:** policy APPROVED; implemented, committed on the checkpoint branch. N14 and N15 remain open separately.
+
+
+## Final-Spec-03 baseline and recorded user decisions — 2026-11-29
+
+Dated refinement. It does not renumber ADRs. Earlier entries remain historical where this section narrows them, and none of their text is edited. The approved architectural baseline is [Final-Spec-03](final-spec-03/FINAL-ARCHITECTURE.md), copied byte-for-byte into `docs/final-spec-03/` with its `SHA256SUMS.txt`. Where Final-Spec-03 and ADR-004/005/007/008 disagree, this section states the resolution; anything not resolved here stays governed by the ADRs.
+
+**Approver:** the user, in chat. DEC-01, DEC-04 and DEC-11 were approved on 2026-11-23. DEC-09, DEC-21, DEC-22, DEC-26, DEC-27, DEC-28, DEC-29, DEC-30, DEC-31 and DEC-32 were approved on 2026-11-29, and DEC-24 was retained blocked on the same date.
+
+**Evidence:** Audit 02, Content-Ecosystem-01, Competitive-Deep-01 with Addendum 01, and Final-Spec-02/03, kept outside the repository at `C:\Users\Krris\LORI-TV-Investigations\` with SHA-256 inventories. No decision below is supported by a Samsung test yet; every HW-DEPENDENT value stays PROPOSED.
+
+### DEC-01 — Automatic sequential fallback (refines ADR-005 and ARCHITECTURE §15)
+
+- **Context:** the product goal is "press Play, LORI handles source selection". §15 required explicit Retry before advanced recovery, and UI_UX_SPEC P01-D10 kept "no automatic fallback" for the initial boundary.
+- **Options:**
+  - manual Retry only;
+  - automatic fallback among already-eligible sources (selected);
+  - unrestricted fallback (rejected).
+- **Decision:** the resolver tries eligible, authorized sources of the same WorkKey one at a time. Before each attempt it rechecks eligibility. Before the next attempt the AVPlay session must be confirmed released (`NONE`), and never two sessions. Every substitution is announced ("Trying another source (k of N)"), so §15's "without silent playback substitution" still holds. "Same-item alternatives must be preapproved" is satisfied by current eligibility (Lane A) or by user approval of the source (Lane B). There is no authorization, geo, HTML5 or untrusted fallback, and no discovery during playback. Explicit Retry remains the terminal action after all attempts fail. This closes P01-D10 for the resolver; the numeric budget stays DEC-02 (PROPOSED, H6/H7).
+- **Risks:** retry storms; slow native release (A3). Mitigated by the budgets and the `PLAYER_STUCK` stop.
+
+### DEC-04 and DEC-26 — Device-local user-source lane (refines ADR-005, ARCHITECTURE §13/§15 and the 2026-11-06 cold-start rule)
+
+- **Context:** ADR-005 keeps reusable secrets out of the TV, and providers with secret-bearing playback wait for an approved backend. The §13 PlaybackResolver row excludes secret-bearing descriptors. The 2026-11-06 rule locks Play on a cold start without an authority response.
+- **Decision (DEC-04):** a separate, opt-in, device-local Lane B for the user's own Jellyfin, Xtream-compatible, M3U and user-added add-on sources. The rules:
+  - Credentials are entered by the user and kept only in the device credential store (DEC-07, HW-DEPENDENT). They never reach the publisher, catalog, authority, logs, exports or IndexedDB.
+  - Descriptors carry a credential handle. The secret is joined only at transport or open time and redacted everywhere.
+  - ADR-005's secret rule continues to govern catalog providers and operator secrets.
+  - Lane B items are never published or merged into the signed catalog; they join only by WorkKey.
+  - The user attests rights. Origins are user-approved; plain HTTP is allowed only for private-range hosts after acknowledgement.
+  - SSRF and redirect rules apply.
+- **Decision (DEC-26, resolving the conflict explicitly):** the 2026-11-06 cold-start lock is **narrowed to catalog-lane (Lane A) Play**. Lane B Play does not depend on the availability of LORI's catalog host or freshness authority, because Lane B carries no catalog rights state. Security checks that still apply to Lane B, offline included:
+  1. the Lane B gate (enabled source, approved origin, canonical URL, credential present, format, add-on stream filter);
+  2. the last **verified** CatalogControl held in durable state, including the DEC-32 user-add-on kill switch, is enforced, and a newer verified control applies as soon as it arrives;
+  3. **no cross-lane revival** — a Lane B candidate whose canonical URL or stable source ID matches a revoked or denied Lane A source is refused;
+  4. user revocation (disable or remove) applies immediately.
+
+  The ADR-008 freshness, lease and LKG rules for Lane A are unchanged.
+- **Risks:** a user can add unauthorized sources. LORI's role is limited to a neutral player with no directory, promotion or circumvention.
+
+### DEC-11 and DEC-27 — Optional next-episode autoplay (refines ARCHITECTURE §15 "no autoplay"; closes UI_UX_SPEC P01-D07)
+
+- **Decision:** a per-profile setting, **Off by default**. When On, it applies only at the end of a completed series episode whose next episode exists and is eligible:
+  - a 10 s countdown with Play now and Cancel (Cancel focused; Back cancels);
+  - the next episode starts only through the resolver and the PIN gate;
+  - at most 3 consecutive autoplays, then "Still watching?".
+
+  Never for live TV, movies, trailers, Home or cold start (T02-01 unchanged). With the setting Off, explicit choices stay as P01-D07 required.
+
+### DEC-09 — TMDB metadata
+
+- **Decision:** TMDB is the metadata and identity source, used only on the publisher; the API key never ships to the TV. It is **subject to verification of TMDB's current terms and attribution requirements before any public or production use**; that verification is still open. Metadata never implies playability; metadata-only titles are labelled and never playable.
+
+### DEC-22 — Official application handoff (Lane C)
+
+- **Decision:** a secondary "Watch on <app>" action using licensed availability data, with `tizen.application.launchAppControl`. It never starts automatically. Undocumented Samsung operations need explicit approval. The required `application.launch` and `application.info` privileges are part of the DEC-24 gate.
+
+### DEC-28 and DEC-32 — Stremio-compatible add-ons (refines ADR-005 "untrusted alternatives are denied")
+
+- **Decision:**
+  - **Lane A:** LORI's own static, signed add-ons (data transport; LORI's signed catalog stays the trust root).
+  - **Lane B:** opt-in user add-ons. The user types an HTTPS manifest URL; there is no directory or recommendation.
+  - **Data only:** no code execution of any kind.
+  - **Stream filter:** HTTPS HLS/MP4 `url` streams on approved origins, plus `externalUrl` as a handoff offer. Rejected: `infoHash`, `nzbUrl`, archive URLs, `ytId` (pending DEC-31 approval of a specific player), `proxyHeaders`, `notWebReady`, Referer/User-Agent requirements.
+  - **Bounds:** ≤ 2 MiB, ≤ 10 s, ≤ 4 concurrent requests.
+  - Per-add-on disable and remove; the source name is shown on each stream.
+- **DEC-32:** CatalogControl v2 carries `userAddonsAllowed`. When a verified control sets it to false, every user add-on is disabled, offline included (per DEC-26 item 2).
+- User add-ons are a user-attested Lane B class outside catalog eligibility, so ADR-005's denial of untrusted alternatives continues to govern Lane A.
+
+### DEC-29 and DEC-30 — Lane A admission
+
+- **DEC-29 (approved in principle):** Internet Archive items are admitted only after per-item rights review. The redirect to `*.archive.org` mirrors needs:
+  - HW-F2 evidence that AVPlay follows it;
+  - a reviewed origin policy (pin the resolved mirrors at publish time, or a reviewed pattern);
+  - redirect revalidation.
+- **DEC-30 (approved):** a broadcaster live stream is admitted only when all of these hold:
+  - it is served from the broadcaster's own or declared CDN;
+  - the broadcaster's terms permit third-party app playback;
+  - no header spoofing is needed;
+  - territory is satisfied;
+  - it has passed per-channel review.
+
+### DEC-31 — Embedded players (refines ADR-005 "production AVPlay" and §15 "no untrusted players")
+
+- **Decision:** third-party embed hosts are prohibited. An official, authorized, compatible embedded player (for example a provider's own embed for its own content) may be used only after its own registry approval, terms review and device validation. Each such player needs a separate dated approval; none is approved by this entry. AVPlay remains the production player for LORI-resolved streams.
+
+### DEC-21 — Documentation synchronization
+
+- **Decision:**
+  - record these decisions;
+  - update HANDOFF, PHASE_TRACKER and ROADMAP;
+  - commit the reviewed H2 harness fix locally, without pushing.
+
+### DEC-24 — Production network gate: RETAINED BLOCKED
+
+- The production package keeps `connect-src 'none'`, `media-src 'none'` and no privileges.
+- Opening the gate needs:
+  - H1–H3 evidence and the DEC-05/DEC-18 decisions;
+  - H6/H7;
+  - the Lane B tests if Lane B is enabled;
+  - AC-SEC, AC-LANE and AC-NET acceptance;
+  - an independent security review;
+  - a reviewed verifier change;
+  - the user's approval of the exact manifest diff.

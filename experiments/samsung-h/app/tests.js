@@ -1,14 +1,27 @@
 // H1–H11 experiment definitions. Each test returns { expected, observed, verdict, detail }.
 // verdict: PASS or FAIL against a stated expectation, OBSERVED when the experiment exists to
-// discover unknown platform behavior, SKIP when a precondition is missing.
+// discover unknown platform behavior, SKIP when a precondition is missing, INCONCLUSIVE when a
+// policy probe failed for a reason other than a policy block (network, timeout, CORS).
 (function () {
   'use strict';
   var C = window.LORI_EXP, P = window.LoriExpProbe, AV = window.LoriExpAv;
   var A = C.urls.a, B = C.urls.b, L = C.lab, LS = C.labTls;
   var ALL = ['narrow', 'wide', 'access'];
   function j(v) { return JSON.stringify(v).slice(0, 500); }
-  function blocked(r) { return r.violations.length > 0 || /^REJECTED/.test(r.result); }
-  function loaded(r) { return /^LOADED/.test(r.result) && r.violations.length === 0; }
+  function blocked(r) { return r.outcome === 'BLOCKED'; }
+  function loaded(r) { return r.outcome === 'LOADED'; }
+  // Probes run strictly one after another, in the listed order.
+  function seq(tasks) {
+    var out = [];
+    return tasks.reduce(function (p, task) { return p.then(function () { return task().then(function (r) { out.push(r); }); }); }, Promise.resolve())
+      .then(function () { return out; });
+  }
+  // PASS when the expectation holds; INCONCLUSIVE instead of FAIL when any probe could not decide.
+  function judge(ok, probes) {
+    if (ok) return 'PASS';
+    return probes.some(function (r) { return r.outcome === 'INCONCLUSIVE'; }) ? 'INCONCLUSIVE' : 'FAIL';
+  }
+  function results(probes) { return j(probes.map(function (x) { return x.result; })); }
   function played(r) { return r.prepare && r.prepare.result === 'READY' && (!r.play || r.play.result === 'ADVANCED'); }
   function avRow(r) {
     return (r.open ? r.open.result : '') + ' / ' + (r.prepare ? r.prepare.result : '-') + ' / ' + (r.play ? r.play.result : '-') +
@@ -52,39 +65,40 @@
   // ---------- H2: what a runtime meta CSP can and cannot do ----------
   t('H2-1', 'Ceiling allows A, B and LAN before narrowing', ['wide'], function () {
     if (!needsNarrowing()) return { expected: '-', observed: 'already narrowed; restart the app', verdict: 'SKIP' };
-    return Promise.all([P.fetch(A), P.fetch(B), P.fetch(L + '/ping'), P.video(B)]).then(function (r) {
+    return seq([function () { return P.fetch(A); }, function () { return P.fetch(B); }, function () { return P.fetch(L + '/ping'); },
+      function () { return P.video(B); }]).then(function (r) {
       var ok = loaded(r[0]) && loaded(r[1]) && loaded(r[2]);
-      return { expected: 'all three fetches load; no violations', observed: j(r.map(function (x) { return x.result; })),
-        verdict: ok ? 'PASS' : 'FAIL', detail: 'video B: ' + r[3].result + ' ' + j(r.map(function (x) { return x.violations; })) };
+      return { expected: 'all three fetches load; no violations', observed: results(r.slice(0, 3)),
+        verdict: judge(ok, r.slice(0, 3)), detail: 'video B: ' + r[3].result + ' ' + j(r.map(function (x) { return x.violations; })) };
     });
   });
   t('H2-2', 'Apply runtime narrowing to A + LAN, then probe', ['wide'], function () {
     if (needsNarrowing()) window.LoriExpPolicy.apply(C.narrowTo, 'runtime');
-    return Promise.all([P.fetch(A), P.fetch(B), P.fetch(L + '/ping')]).then(function (r) {
+    return seq([function () { return P.fetch(A); }, function () { return P.fetch(B); }, function () { return P.fetch(L + '/ping'); }]).then(function (r) {
       var ok = loaded(r[0]) && blocked(r[1]) && loaded(r[2]);
-      return { expected: 'A and LAN load, B blocked with a connect-src violation', observed: j(r.map(function (x) { return x.result; })),
-        verdict: ok ? 'PASS' : 'FAIL', detail: j(r[1].violations) };
+      return { expected: 'A and LAN load, B blocked with a connect-src violation', observed: results(r),
+        verdict: judge(ok, r), detail: j(r[1].violations) };
     });
   });
   t('H2-3', 'Second meta trying to re-allow B', ['wide'], function () {
     if (needsNarrowing()) return { expected: '-', observed: 'run H2-2 first', verdict: 'SKIP' };
     window.LoriExpPolicy.apply([A, B, L], 'loosen-attempt');
     return P.fetch(B).then(function (r) {
-      return { expected: 'B still blocked (policies intersect)', observed: r.result, verdict: blocked(r) ? 'PASS' : 'FAIL', detail: j(r.violations) };
+      return { expected: 'B still blocked (policies intersect)', observed: r.result, verdict: judge(blocked(r), [r]), detail: j(r.violations) };
     });
   });
   t('H2-4', 'Remove all meta elements, probe B', ['wide'], function () {
     if (needsNarrowing()) return { expected: '-', observed: 'run H2-2 first', verdict: 'SKIP' };
     Array.prototype.forEach.call(document.querySelectorAll('meta[data-lori-exp]'), function (m) { m.parentNode.removeChild(m); });
     return P.fetch(B).then(function (r) {
-      return { expected: 'B still blocked (a removed meta policy stays in force)', observed: r.result, verdict: blocked(r) ? 'PASS' : 'FAIL' };
+      return { expected: 'B still blocked (a removed meta policy stays in force)', observed: r.result, verdict: judge(blocked(r), [r]), detail: j(r.violations) };
     });
   });
   t('H2-5', 'XHR and HTML5 video to B after narrowing', ['wide'], function () {
     if (needsNarrowing()) return { expected: '-', observed: 'run H2-2 first', verdict: 'SKIP' };
-    return Promise.all([P.xhr(B), P.video(B)]).then(function (r) {
-      var ok = r[0].violations.length > 0 && r[1].violations.length > 0;
-      return { expected: 'both blocked with violations', observed: r[0].result + ' / ' + r[1].result, verdict: ok ? 'PASS' : 'FAIL',
+    return seq([function () { return P.xhr(B); }, function () { return P.video(B); }]).then(function (r) {
+      var ok = blocked(r[0]) && blocked(r[1]);
+      return { expected: 'both blocked with violations', observed: r[0].result + ' / ' + r[1].result, verdict: judge(ok, r),
         detail: j([r[0].violations, r[1].violations]) };
     });
   });
@@ -94,29 +108,29 @@
   });
   t('H2-7', 'Boot-narrowed page: probe A, B, LAN', ['wide'], function () {
     if (!window.LORI_EXP_BOOT.narrowedAtBoot) return { expected: '-', observed: 'not in boot-narrowed mode; run H2-6', verdict: 'SKIP' };
-    return Promise.all([P.fetch(A), P.fetch(B), P.fetch(L + '/ping')]).then(function (r) {
+    return seq([function () { return P.fetch(A); }, function () { return P.fetch(B); }, function () { return P.fetch(L + '/ping'); }]).then(function (r) {
       var ok = loaded(r[0]) && blocked(r[1]) && loaded(r[2]);
-      return { expected: 'A and LAN load, B blocked', observed: j(r.map(function (x) { return x.result; })), verdict: ok ? 'PASS' : 'FAIL' };
+      return { expected: 'A and LAN load, B blocked', observed: results(r), verdict: judge(ok, r), detail: j(r[1].violations) };
     });
   });
   t('H2-N1', 'Package policy baseline: A allowed, B blocked', ['narrow'], function () {
-    return Promise.all([P.fetch(A), P.fetch(B)]).then(function (r) {
+    return seq([function () { return P.fetch(A); }, function () { return P.fetch(B); }]).then(function (r) {
       var ok = loaded(r[0]) && blocked(r[1]);
-      return { expected: 'A loads, B blocked by config.xml CSP', observed: r[0].result + ' / ' + r[1].result, verdict: ok ? 'PASS' : 'FAIL',
+      return { expected: 'A loads, B blocked by config.xml CSP', observed: r[0].result + ' / ' + r[1].result, verdict: judge(ok, r),
         detail: j(r[1].violations) };
     });
   });
   t('H2-N2', 'Meta trying to expand the package policy to B', ['narrow'], function () {
     window.LoriExpPolicy.apply([B], 'expand-attempt');
-    return Promise.all([P.fetch(B), P.fetch(A)]).then(function (r) {
+    return seq([function () { return P.fetch(B); }, function () { return P.fetch(A); }]).then(function (r) {
       return { expected: 'B still blocked (meta cannot expand); A now blocked too (intersection)',
-        observed: 'B ' + r[0].result + ' / A ' + r[1].result, verdict: blocked(r[0]) ? 'PASS' : 'FAIL', detail: j([r[0].violations, r[1].violations]) };
+        observed: 'B ' + r[0].result + ' / A ' + r[1].result, verdict: judge(blocked(r[0]), [r[0]]), detail: j([r[0].violations, r[1].violations]) };
     });
   });
 
   // ---------- H3: widget <access> list versus CSP ----------
   t('H3-1', 'CSP allows B, <access> does not: fetch, XHR, video', ['access', 'narrow', 'wide'], function () {
-    return Promise.all([P.fetch(B), P.xhr(B), P.video(B)]).then(function (r) {
+    return seq([function () { return P.fetch(B); }, function () { return P.xhr(B); }, function () { return P.video(B); }]).then(function (r) {
       return { expected: 'unknown: what <access> blocks on Tizen 10', observed: r.map(function (x) { return x.result; }).join(' / '),
         verdict: 'OBSERVED', detail: j(r.map(function (x) { return x.violations; })) };
     });

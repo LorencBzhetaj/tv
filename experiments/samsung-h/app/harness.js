@@ -25,14 +25,18 @@
     out.insertBefore(line, out.firstChild);
   }
 
+  // Uploads wait until no policy probe is running, and probes ignore violations for
+  // /results/, so a blocked upload can never be counted as probe evidence.
+  var uploading = Promise.resolve();
   function post() {
-    if (!C.lab) return;
+    if (!C.lab) return uploading;
     var body = JSON.stringify({ variant: C.variant, at: new Date().toISOString(), boot: window.LORI_EXP_BOOT,
       policies: window.LoriExpPolicy.applied(), device: device(), results: results });
-    try {
-      fetch(C.lab + '/results/' + C.variant, { method: 'POST', body: body, headers: { 'Content-Type': 'text/plain' } })
-        .catch(function () { /* Blocked by policy in some variants: the screen is the record. */ });
-    } catch (e) { /* Same. */ }
+    uploading = uploading.then(function () { return window.LoriExpProbe.idle(); }).then(function () {
+      return fetch(C.lab + '/results/' + C.variant, { method: 'POST', body: body, headers: { 'Content-Type': 'text/plain' } })
+        .then(function () {}, function () { /* Blocked by policy in some variants: the screen is the record. */ });
+    }).catch(function () { /* fetch threw synchronously; same as above. */ });
+    return uploading;
   }
 
   function record(id, row) {
@@ -91,4 +95,5 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) window.LoriExpAv.release(); });
   window.addEventListener('pagehide', function () { window.LoriExpAv.release(); });
   window.LoriExpRecord = record;
+  window.LoriExpUploads = function () { return uploading; };
 })();

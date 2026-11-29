@@ -1,5 +1,17 @@
 # LORI TV — Phase tracker
 
+## S0 records gate — 2026-11-29
+
+**S0 COMPLETE locally (not pushed). S1 PREPARED, NOT EXECUTED.**
+- Final-Spec-03 is adopted as the baseline (`docs/final-spec-03/`).
+- The user decisions are recorded in the [2026-11-29 ADR refinement](ARCHITECTURE_DECISIONS.md#final-spec-03-baseline-and-recorded-user-decisions--2026-11-29).
+- The reviewed H2 harness fix (D1–D3) is committed.
+- Host evidence: 216/216 Node tests, `tsc` exit 0, H2 harness 8/8, Java security assertions 22/22.
+- No physical Samsung test has run on any `dev-*`, Content Engine or experiment code.
+- DEC-24 (production network gate) remains BLOCKED.
+
+S1 needs explicit approval for signing the development stages, the LAN lab server and firewall rule, and installing test apps. Details are in [HANDOFF](HANDOFF.md).
+
 ## Technical audit 01 gate — 2026-11-06
 
 **READY_FOR_REVIEW; no phase completed or started.** Audit verdict: NO-GO for Phase 10 AutoStream implementation, design work only. On local unpushed commit `c33b3132492f8dc7c10ddda2fb4bea2a7bab1074`, Node 24.11.1 on the Windows host passed 193/193 tests with 0 skipped, including 22/22 Java security assertions, and `tsc --noEmit` exited 0. This was not the isolated sandbox earlier records require; the user decides whether it satisfies that gate. All player and provider results are mock or fixture evidence, and no physical Samsung test has run on this code. Development playback modules exist, but no document records Phases 09A–09C or their authorization. Open findings and next steps are in [HANDOFF](HANDOFF.md#current-handoff--technical-audit-01-checkpoint-2026-11-06). The online freshness authority direction, boundary and cold-start/LKG rules are approved and unimplemented.

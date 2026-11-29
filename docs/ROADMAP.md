@@ -143,3 +143,22 @@ The labels below identify delivery groupings. The canonical phases above and the
 - Implementation 06 produced the proposed trusted state specification. Implementation 07 prepared the [probe procedure](TRUSTED_STATE_TV_PROBE.md). 07B produced the separate probe package `c3Wvtu8t9D` with SHA-256 `02b0ec061cc7efadebaeb0ed3d0a17cc6e3df32179c0257d50f540c2e9dd73a3`.
 - 07C cryptographic verification **PASS** in isolated Temurin 21: exact ZIP inventory and CRCs, author and distributor RSA-SHA512 signatures, and 7/7 author plus 8/8 distributor reference digests. Certificate continuity and dates do not establish Samsung platform trust or target device authorization. Chain, applicable revocation policy, DUID and installation authorization remain open.
 - **Next recommended action: Phase 07D**, after separate approval. Establish Samsung certificate trust and target authorization before asking for installation and physical testing approval.
+
+
+### Verified progress and next task — update 2026-11-29
+
+The section above is historical: its 132/132 figure and "next recommended action: 07D" are superseded.
+
+- **Host tests, last verified 2026-11-23 on the Windows host with temp files redirected:**
+  - `node --test` (all except `uri-security`): **216/216**;
+  - `tsc --noEmit`: exit 0;
+  - `experiments/samsung-h/tests/h2-harness.test.mjs`: 8/8.
+
+  The S0 re-run results are recorded in [HANDOFF](HANDOFF.md).
+- **Architecture:** [Final-Spec-03](final-spec-03/FINAL-ARCHITECTURE.md) is the approved baseline, with decisions recorded in the [2026-11-29 refinement](ARCHITECTURE_DECISIONS.md#final-spec-03-baseline-and-recorded-user-decisions--2026-11-29). The delivery order is [IMPLEMENTATION-PLAN](final-spec-03/IMPLEMENTATION-PLAN.md) steps S0–S13 plus extensions E1–E8. They map onto the canonical phases and the planning labels above, which keep ownership.
+- **Next:**
+  - S0 (records, H2 fix commit) is done in this checkpoint;
+  - **S1, the Samsung hardware validation session**, is prepared but needs approval for signing, the LAN lab server and firewall rule, and installation;
+  - hardware-independent local work (S3–S5 host-side parts) may proceed under the 2026-11-29 authorization.
+
+  The production network gate (DEC-24) stays blocked.

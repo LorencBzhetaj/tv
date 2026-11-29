@@ -389,3 +389,14 @@ Thirteen focused regression cases extend evidence/rollback, suspended digests, p
 ## 20. Online freshness authority boundary — 2026-11-06
 
 The [ADR-004/008 refinement](ARCHITECTURE_DECISIONS.md#adr-004008-refinement-online-freshness-authority--2026-11-06) owns this decision and narrows the "no permanent backend" wording in sections 13 and 15 for one purpose: a minimal authority that gives the TV a nonce-bound freshness, policy and time statement. Catalog delivery stays on the static publisher, and media still flows directly from TV to provider. The user approved this boundary and the cold-start and LKG rules on 2026-11-06; they are not implemented. No service, host, key, wire format or TV permission is selected or implemented by this section.
+
+
+## 21. Final-Spec-03 baseline — 2026-11-29
+
+The consolidated architecture is in [final-spec-03/FINAL-ARCHITECTURE.md](final-spec-03/FINAL-ARCHITECTURE.md):
+- three lanes (signed catalog, device-local user sources, official-app handoff);
+- a Stremio-compatible data-only add-on adapter;
+- a resolver with ranking and announced sequential fallback;
+- one AVPlay session controller with playback verification and a same-source recovery ladder.
+
+The decisions that narrow §13 and §15 (autoplay, fallback, user credentials, cold start for user sources, add-ons, embedded players) are recorded in the [2026-11-29 refinement](ARCHITECTURE_DECISIONS.md#final-spec-03-baseline-and-recorded-user-decisions--2026-11-29). All other §13/§15 rules stay in force. Nothing in Final-Spec-03 is implemented by this note.

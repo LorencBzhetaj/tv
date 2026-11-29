@@ -10,56 +10,95 @@
   }
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
-  // Policy probe: a violation event is the proof that the page policy blocked the request.
-  // no-cors fetch separates policy blocks from missing CORS headers on the remote server.
-  function watchViolations() {
-    var seen = [];
-    function on(e) { seen.push((e.violatedDirective || e.effectiveDirective || '?') + ' ' + String(e.blockedURI || '').slice(0, 80)); }
-    document.addEventListener('securitypolicyviolation', on);
-    return function stop() { document.removeEventListener('securitypolicyviolation', on); return seen; };
+  // ---------- Policy probes ----------
+  // One page-wide log of policy violations. A probe counts only events whose blocked URL is
+  // its own URL (or its origin, when the engine reports the origin only), and probes run one
+  // at a time through a queue, so a block on one URL is never charged to another probe.
+  // Outcome: LOADED (request completed, no matching violation), BLOCKED (a matching violation
+  // was observed), INCONCLUSIVE (network failure, timeout or CORS rejection without one).
+  var SETTLE_MS = 300;
+  var violations = [];
+  document.addEventListener('securitypolicyviolation', function (e) {
+    violations.push({ uri: String(e.blockedURI || ''), directive: String(e.violatedDirective || e.effectiveDirective || '?') });
+  });
+  function originOf(u) { try { return new URL(u).origin; } catch (e) { return ''; } }
+  // The harness's own result uploads are never evidence for a probe.
+  function isResultUpload(uri) { return !!C.lab && uri.indexOf(C.lab + '/results/') === 0; }
+  function matches(uri, url) {
+    if (!uri || isResultUpload(uri)) return false;
+    if (uri.split('#')[0] === url.split('#')[0]) return true;
+    var origin = originOf(url);
+    return origin !== '' && uri === origin;
   }
-  function probeFetch(url) {
-    var stop = watchViolations();
-    var started = performance.now();
-    return fetch(url, { mode: 'no-cors', cache: 'no-store' }).then(function (r) {
-      return 'LOADED ' + r.type;
-    }, function (e) { return 'REJECTED ' + errName(e); }).then(function (result) {
-      return wait(300).then(function () {
-        var v = stop();
-        return { result: result, violations: v, ms: Math.round(performance.now() - started) };
+  var queue = Promise.resolve();
+  var active = 0;
+  function serial(task) {
+    var run = queue.then(function () { active++; return task(); });
+    queue = run.then(function () { active--; }, function () { active--; });
+    return run;
+  }
+  function idle() { return queue.then(function () {}); }
+  function classify(url, from, status, detail) {
+    var own = violations.slice(from).filter(function (v) { return matches(v.uri, url); })
+      .map(function (v) { return v.directive + ' ' + v.uri.slice(0, 80); });
+    var outcome = own.length ? 'BLOCKED' : status === 'ok' ? 'LOADED' : 'INCONCLUSIVE';
+    return { outcome: outcome, result: outcome + ' (' + detail + ')', violations: own };
+  }
+  function limit() { return C.probeTimeoutMs || 8000; }
+  // Runs one request with a deadline. settle(status, detail) receives 'ok' or 'fail'.
+  function probe(url, start) {
+    return serial(function () {
+      var from = violations.length, started = performance.now();
+      return new Promise(function (resolve) {
+        var done = false;
+        var timer = setTimeout(function () { finish('fail', 'timeout'); }, limit());
+        function finish(status, detail) {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          setTimeout(function () {
+            var c = classify(url, from, status, detail);
+            c.ms = Math.round(performance.now() - started);
+            resolve(c);
+          }, SETTLE_MS);
+        }
+        try { start(finish); } catch (e) { finish('fail', 'threw ' + errName(e)); }
       });
     });
   }
+  // no-cors separates policy blocks from missing CORS headers on the remote server.
+  function probeFetch(url) {
+    return probe(url, function (finish) {
+      var controller = typeof AbortController === 'function' ? new AbortController() : null;
+      setTimeout(function () { if (controller) controller.abort(); }, limit());
+      fetch(url, { mode: 'no-cors', cache: 'no-store', signal: controller ? controller.signal : undefined })
+        .then(function (r) { finish('ok', 'response ' + r.type); }, function (e) { finish('fail', 'rejected ' + errName(e)); });
+    });
+  }
   function probeXhr(url) {
-    var stop = watchViolations();
-    return new Promise(function (resolve) {
+    return probe(url, function (finish) {
       var x = new XMLHttpRequest();
-      var done = function (result) { setTimeout(function () { resolve({ result: result, violations: stop() }); }, 300); };
-      try {
-        x.open('GET', url);
-        x.timeout = 8000;
-        x.onload = function () { done('STATUS ' + x.status); };
-        x.onerror = function () { done('ERROR'); };
-        x.ontimeout = function () { done('TIMEOUT'); };
-        x.send();
-      } catch (e) { done('THROW ' + errName(e)); }
+      x.open('GET', url);
+      x.timeout = limit();
+      x.onload = function () { finish('ok', 'status ' + x.status); };
+      x.onerror = function () { finish('fail', 'error'); };
+      x.ontimeout = function () { finish('fail', 'timeout'); };
+      x.send();
     });
   }
   function probeVideo(url) {
-    var stop = watchViolations();
-    return new Promise(function (resolve) {
-      var v = document.createElement('video');
+    var v;
+    return probe(url, function (finish) {
+      v = document.createElement('video');
       v.muted = true;
       v.preload = 'metadata';
-      var timer = setTimeout(function () { finish('TIMEOUT'); }, 10000);
-      function finish(result) {
-        clearTimeout(timer);
+      function release(status, detail) {
         v.removeAttribute('src');
         try { v.load(); } catch (e) { /* Released. */ }
-        setTimeout(function () { resolve({ result: result, violations: stop() }); }, 300);
+        finish(status, detail);
       }
-      v.addEventListener('loadedmetadata', function () { finish('METADATA'); });
-      v.addEventListener('error', function () { finish('MEDIA_ERROR ' + (v.error ? v.error.code : '?')); });
+      v.addEventListener('loadedmetadata', function () { release('ok', 'metadata'); });
+      v.addEventListener('error', function () { release('fail', 'media error ' + (v.error ? v.error.code : '?')); });
       v.src = url;
     });
   }
@@ -158,7 +197,8 @@
     });
   }
 
-  window.LoriExpProbe = { fetch: probeFetch, xhr: probeXhr, video: probeVideo, wait: wait, errName: errName };
+  window.LoriExpProbe = { fetch: probeFetch, xhr: probeXhr, video: probeVideo, wait: wait, errName: errName, idle: idle,
+    active: function () { return active; }, violations: function () { return violations.slice(); } };
   window.LoriExpAv = { open: open, prepare: prepare, playUntilAdvance: playUntilAdvance, release: release, attempt: attempt,
     state: state, events: function () { return events.slice(); }, raw: av, summary: summary };
 })();

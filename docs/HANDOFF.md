@@ -1,5 +1,62 @@
 # LORI TV — Agent handoff
 
+## Current handoff — S0 records sync and S1 preparation, 2026-11-29
+
+**Branch:** `checkpoint/b0-2026-11-21`. This entry is part of the local S0 checkpoint commit, which **is not pushed**. The previous HEAD was `150fb69` ("preserve development state before Samsung experiments"). `main` remains `a9c80f7`. The 2026-11-06 entry below is historical; its heading is kept so existing links still work.
+
+**What happened between 2026-11-06 and 2026-11-29 (not previously recorded here):**
+- Commit `150fb69` preserved the 09B/10A/10B playback pilot sources, tests and stage scripts.
+- **B0 preservation:** 774 files copied byte-for-byte and verified to `C:\Users\Krris\LORI-TV-Preservation\B0-2026-11-21`. This includes the signed 09B (`f55aee92…`) and 10A (`d0df6f4b…`) development WGTs, the 10A/10B evidence and Audit 02 (`cef0e61a…`). No 10B signed package exists. There is no physical TV evidence for 09B/10A/10B; the 10A TV result is user-reported only.
+- **Samsung experiments H1–H11** (`experiments/samsung-h/`) were prepared, and the H2 harness defects D1–D3 were fixed. All hardware results are **NOT EXECUTED**.
+- **Read-only investigations**, kept outside the repository at `C:\Users\Krris\LORI-TV-Investigations\` with SHA-256 inventories:
+  - Audit 02;
+  - Competitive-01;
+  - Content-Ecosystem-01;
+  - Competitive-Deep-01 with Addendum 01 (JADX/Apktool static analysis of Nura Player, Haven and Stremio Android TV);
+  - Final-Spec-01, Final-Spec-02 and Final-Spec-03.
+- **Final-Spec-03** is the approved architectural baseline. It is copied into [docs/final-spec-03/](final-spec-03/FINAL-ARCHITECTURE.md) and its `SHA256SUMS.txt` verifies 7/7.
+- **Decisions** are recorded in the [2026-11-29 ADR refinement](ARCHITECTURE_DECISIONS.md#final-spec-03-baseline-and-recorded-user-decisions--2026-11-29):
+  - DEC-01, 04, 09, 11, 21, 22, 26, 27, 28, 29 (in principle), 30, 31 and 32 are approved;
+  - **DEC-24, the production network gate, remains BLOCKED**;
+  - UI_UX_SPEC P01-D07 and P01-D10 are closed by dated notes.
+- **Tooling outside the repository:**
+  - `C:\Users\Krris\Tools\android-re\` holds Temurin JDK 21.0.13.1+2, JADX 1.5.7, Apktool 3.0.3 and jadx-headless-mcp 0.7.1, all SHA-256 verified.
+  - REA's Android provider is **blocked on this host by Windows Smart App Control**, which refuses REA's unsigned native module. It was not disabled, by instruction.
+
+**S0 results, 2026-11-29, Windows host, Node 24.11.1, temp files redirected to the session scratchpad:**
+
+| Check | Result |
+|---|---|
+| `node --test` over `apps/tv/tests` except `uri-security` | 216/216 PASS |
+| `tsc --noEmit --incremental false` | exit 0 |
+| `node --test experiments/samsung-h/tests/h2-harness.test.mjs` | 8/8 PASS |
+| `node --test tests/uri-security.test.mjs` | 22/22 Java security assertions PASS (M1 fixture with the R8 reference; no full PKI-chain or revocation validation) |
+
+All player and provider results are mock or fixture evidence. No TV operation took place.
+
+**H2 harness review (D1–D3):**
+- A probe counts only violations whose blocked URI equals its own URL or origin.
+- Probes run serially through one queue.
+- `REJECTED` without a matching violation is `INCONCLUSIVE`; any inconclusive probe makes an H2 test `INCONCLUSIVE` instead of PASS.
+- Result uploads wait for idle probes and are never counted as evidence.
+
+The four unsigned stages in B0 predate the fix and **must not be signed**; rebuild them first.
+
+**Authorization (user, 2026-11-29):** S0 and S1 preparation, and routine local coding, tests and documentation toward R1/R1-b. **Explicit approval is still required** before:
+- signing or installing on the TV;
+- TV security or system setting changes;
+- LAN-accessible services or firewall changes;
+- VPS changes;
+- opening the production network gate;
+- production deployment or Git push;
+- destructive operations.
+
+**Open findings carried forward:** A3, S1, N3, N4, N5, N6, N14, N15, T1, L1–L4, N8–N12 (see the 2026-11-06 table below). A1, A2, A4–A6 were addressed in the pilot code; their device verification is pending.
+
+**Next:**
+1. The S1 Samsung hardware session per [SAMSUNG-HARDWARE-READINESS](../experiments/samsung-h/SAMSUNG-HARDWARE-READINESS.md), which needs the approvals listed there.
+2. In parallel, the hardware-independent host-side parts of S3 (controller), S4 (schema v2, WorkKey, storage ports) and S5 (provider contracts, add-on adapter, publisher prototype).
+
 ## Current handoff — technical audit 01 checkpoint, 2026-11-06
 
 **State:** work is on local branch `checkpoint/audit-01-working-tree`, commit `c33b3132492f8dc7c10ddda2fb4bea2a7bab1074`, not pushed. `main` remains at `a9c80f7`. This handoff update follows that commit. The checkpoint is not phase acceptance.
