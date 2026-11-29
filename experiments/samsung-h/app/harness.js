@@ -74,6 +74,8 @@
 
   var lastBack = 0;
   document.addEventListener('keydown', function (e) {
+    // K1-1 owns keys while its text field has focus; it ends itself on Done, Back or timeout.
+    if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
     var i = buttons.indexOf(document.activeElement);
     if (e.keyCode === 38 || e.keyCode === 40) {
       e.preventDefault();

@@ -53,9 +53,46 @@ The four unsigned stages in B0 predate the fix and **must not be signed**; rebui
 
 **Open findings carried forward:** A3, S1, N3, N4, N5, N6, N14, N15, T1, L1–L4, N8–N12 (see the 2026-11-06 table below). A1, A2, A4–A6 were addressed in the pilot code; their device verification is pending.
 
+**S1 preparation (second local commit, same day):**
+- The harness gained the Final-Spec-03 checks F1/F2 (MOV, MKV, Internet Archive 302, NASA), A1 (GitHub Pages JSON under CORS and narrowing), K1 (IME 65376), S1 (IndexedDB durability) and L1 (handoff).
+- A fifth app, `LoriXpL001.LORIExpLaunch`, was added. L1-5 (`eden_resume`) is gated behind `--allow-eden-resume`.
+- `tests/s1-additions.test.mjs` passes 7/7.
+- The session plan, prerequisites, approvals and exact commands are in [SAMSUNG-HARDWARE-READINESS §6](../experiments/samsung-h/SAMSUNG-HARDWARE-READINESS.md).
+
 **Next:**
-1. The S1 Samsung hardware session per [SAMSUNG-HARDWARE-READINESS](../experiments/samsung-h/SAMSUNG-HARDWARE-READINESS.md), which needs the approvals listed there.
-2. In parallel, the hardware-independent host-side parts of S3 (controller), S4 (schema v2, WorkKey, storage ports) and S5 (provider contracts, add-on adapter, publisher prototype).
+1. The S1 Samsung hardware session, which needs the approvals listed in §6.3.
+2. **Hardware-independent local work that may proceed now.** All of it is host-only and mock- or fixture-tested, with no network, production or TV change. Values that hardware decides stay configurable constants marked PROPOSED.
+   - **S3, controller:** `apps/tv/src/player/`
+     - a single-owner session controller over an `AvPlayPort`;
+     - a strict mock that enforces AVPlay's state table (fixes T1);
+     - generation tokens; the release barrier with `NONE` confirmation;
+     - the 3 s playback verification and the recovery ladder R1–R5 on an injected clock;
+     - one `errors.ts` parser (string, `{name}`, `{type}`);
+     - a promise-aware Back guard (N5);
+     - a hung-prepare test (A3).
+   - **S4, engine:**
+     - schema v2 types and validation with migration tests;
+     - WorkKey derivation and alias table;
+     - the eligible-projection cache (N4);
+     - storage ports with an in-memory implementation; IndexedDB adapter code (TV durability waits for S1-1..3);
+     - N14/N15 fixes;
+     - CatalogControl v2 with `userAddonsAllowed` (DEC-32).
+   - **S5, providers:**
+     - capability-split contracts;
+     - the Stremio-compatible add-on client with the bounded JSON validator, stream filter and `tv`/`date` EPG mapping, against local fixtures;
+     - a publisher prototype that builds signed static add-on JSON from local seed lists (no publishing).
+   - **S6, resolver:** ranking, attempts, budgets and failure classes against the mock controller.
+   - **S7, UI:** screens against fixture data in the PC preview.
+3. **Waiting on hardware:**
+   - real AVPlay timing values (H6/H7);
+   - network policy (H1–H3);
+   - credential store (H8/H9);
+   - Xtream forms (H10);
+   - tracks (H11);
+   - formats and redirect (F1/F2);
+   - IndexedDB on the TV (S1);
+   - handoff payloads (L1);
+   - every production change (DEC-24).
 
 ## Current handoff — technical audit 01 checkpoint, 2026-11-06
 

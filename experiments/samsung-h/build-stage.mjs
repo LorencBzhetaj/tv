@@ -1,7 +1,10 @@
-// Builds the four unsigned Samsung experiment stages (H1–H11) into the OS temp directory.
-// No signing, packaging, installation or network access happens here.
+// Builds the five unsigned Samsung experiment stages (H1–H11 plus the Final-Spec-03 S1 tests
+// F1/F2/A1/K1/S1/L1) into the OS temp directory. No signing, packaging, installation or network
+// access happens here.
 //
-//   node experiments/samsung-h/build-stage.mjs --lab http://<pc-lan-ip>:8090 --lab-tls https://<pc-lan-ip>:8443
+//   node experiments/samsung-h/build-stage.mjs --lab http://<pc-lan-ip>:8090 --lab-tls https://<pc-lan-ip>:8443 [--allow-eden-resume]
+//
+// --allow-eden-resume enables L1-5 (undocumented Samsung operation). Use it only after explicit approval.
 //
 // The lab address is a private home-network address. It is written only into the temporary
 // stages, never into the repository.
@@ -42,7 +45,22 @@ const variants = {
     privileges: ['internet', 'filesystem.read'], samsung: ['widgetdata'], extra: ['test.srt'] },
   storage: { pkg: 'LoriXpS001', app: 'LORIExpStorage', title: 'LORI Exp H Storage',
     csp: `${base}; connect-src 'none'; media-src 'none'`, access: [], privileges: ['keymanager'], samsung: ['widgetdata'] },
+  // HW-L1 handoff: no network at all, only the two application privileges handoff needs.
+  launch: { pkg: 'LoriXpL001', app: 'LORIExpLaunch', title: 'LORI Exp H Launch',
+    csp: `${base}; connect-src 'none'; media-src 'none'`, access: [], privileges: ['application.launch', 'application.info'] },
 };
+// Public, read-only test media and data for F1/F2/A1 (Final-Spec-03 HW-F1, HW-F2, HW-A1).
+const publicMedia = {
+  blenderMov: 'https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov',
+  blenderMov2: 'https://download.blender.org/ED/elephantsdream-720-h264-st-aac.mov',
+  blenderMkv: 'https://download.blender.org/durian/movies/Sintel.2010.1080p.mkv',
+  archiveRedirect: 'https://archive.org/download/Night.Of.The.Living.Dead_1080p/NightOfTheLivingDead.mp4',
+  nasaMp4: 'https://images-assets.nasa.gov/video/KSC-19850101-MH-NAS01-0001-Apollo_11_Buzz_Aldrin_Experts-B_2141/KSC-19850101-MH-NAS01-0001-Apollo_11_Buzz_Aldrin_Experts-B_2141~small.mp4',
+};
+const pagesJson = 'https://iptv-org.github.io/api/languages.json';
+const allowEdenResume = process.argv.includes('--allow-eden-resume');
+// Public-domain title (1968); used only by L1-5 when explicitly enabled.
+const plexActionData = JSON.stringify({ assetId: 'https://watch.plex.tv/movie/night-of-the-living-dead-1968' });
 const reserved = ['O12p0Tvvrb', 'k5qDkEn7ez', 'AvP09LoriT', 'HsA10LoriX', 'HsB10LoriX', 'c3Wvtu8t9D'];
 for (const v of Object.values(variants)) {
   if (!/^[A-Za-z0-9]{10}$/.test(v.pkg) || reserved.includes(v.pkg)) throw new Error(`Unsafe package id ${v.pkg}`);
@@ -59,7 +77,8 @@ for (const [name, v] of Object.entries(variants)) {
   for (const f of appFiles) await fs.copyFile(path.join(here, 'app', f), path.join(out, f));
   await fs.copyFile(path.join(repo, 'apps/tv/assets/icon.png'), path.join(out, 'icon.png'));
   if (v.extra?.includes('test.srt')) await fs.writeFile(path.join(out, 'test.srt'), srt);
-  const config = { variant: name, title: v.title, urls, lab: L, labTls: LS, narrowTo: [A, L] };
+  const config = { variant: name, title: v.title, urls, lab: L, labTls: LS, narrowTo: [A, L], publicMedia, pagesJson,
+    allowEdenResume: name === 'launch' && allowEdenResume, plexActionData };
   await fs.writeFile(path.join(out, 'config.js'), `window.LORI_EXP = ${JSON.stringify(config, null, 2)};\n`);
   await fs.writeFile(path.join(out, 'index.html'), `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=1920, height=1080">

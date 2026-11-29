@@ -11,7 +11,7 @@ Target: Samsung UE50M70HAUXXH, Tizen 10.0 (Chromium M130 per Samsung's Web Engin
 | File | Purpose |
 |---|---|
 | `app/` | Shared harness: `policy.js` (runtime meta CSP), `boot.js` (boot-time narrowing), `probes.js` (fetch, XHR, video and AVPlay probes with timings), `tests.js` (H1–H11), `harness.js` (D-pad UI, result rows, result upload), `style.css` |
-| `build-stage.mjs` | Builds four unsigned stages into the OS temp folder. The lab address goes only into those stages |
+| `build-stage.mjs` | Builds five unsigned stages (Narrow, Access, Wide, Storage and, since 2026-11-29, Launch) into the OS temp folder. The lab address goes only into those stages |
 | `lab-server.mjs` | Test server bound to one address: synthetic media, a hanging endpoint, a slow endpoint, Xtream-style credentials, Basic auth, a results drop and a request log (`requests.jsonl`) with credentials redacted |
 | `gen-media.mjs` | Synthetic media with local ffmpeg: 20 s VOD HLS, MP4, 60 s MPEG-TS, MP4 with two audio and one text track, HLS with two audio renditions and a WebVTT rendition |
 
@@ -182,10 +182,34 @@ Each row lists the configuration, the expectation, what would change in the arch
 - **Architecture impact:** decides whether `tracks.ts` uses in-stream tracks, external subtitles, or both.
 - **Media note:** the WebVTT rendition is written by `gen-media.mjs` directly, because the local ffmpeg could not mux it.
 
+### S1 additions for Final-Spec-03 (2026-11-29)
+
+| Test | App | Question | Observed |
+|---|---|---|---|
+| F1-1, F1-2 | Wide | Does AVPlay play Blender QuickTime `.mov` (H.264/AAC) from a public HTTPS host? | PENDING |
+| F1-3 | Wide | Does AVPlay play `.mkv` (Sintel; the server ignores Range)? | PENDING |
+| F2-1 | Wide | Does AVPlay follow Internet Archive's 302 to a `dn*.archive.org` mirror? | PENDING |
+| F2-2 | Wide | NASA `~small.mp4`, direct HTTPS | PENDING |
+| A1-1 / A1-2 | Wide | Static JSON on GitHub Pages is readable under CORS before narrowing, and blocked after H2-2 | PENDING |
+| K1-1 | Wide, Storage | Does the Samsung IME Done key reach the page as keyCode 65376? | PENDING |
+| S1-1 … S1-4 | Storage | IndexedDB: committed write, restart, power cycle, delete | PENDING |
+| L1-1 … L1-4 | **Launch** | `getAppsInfo` and plain launch of Tubi, Plex, Samsung TV Plus | PENDING |
+| L1-5 | Launch | Plex title payload via the undocumented `eden_resume` operation; disabled unless built with `--allow-eden-resume` after explicit approval | PENDING |
+
+The fifth app, `LoriXpL001.LORIExpLaunch`, has no network (`connect-src 'none'`, `media-src 'none'`, no `<access>`) and only the `application.launch` and `application.info` privileges.
+
+Host coverage: `tests/s1-additions.test.mjs`. The full procedure is in [SAMSUNG-HARDWARE-READINESS](SAMSUNG-HARDWARE-READINESS.md) §6.
+
 ## Decision record (fill in after the session)
 
 | Question | Decision rule | Result |
 |---|---|---|
+| Formats (FR-P9) | From F1: MOV/MKV are added to `PlaybackSource.format` only if they play | PENDING |
+| Internet Archive origin (DEC-29) | From F2-1: pin resolved mirrors at publish time if AVPlay follows the 302 | PENDING |
+| Add-on transport (FR-A1) | From A1-1/A1-2 together with H2 | PENDING |
+| IME Done (FR-S2) | From K1-1 | PENDING |
+| Durable store (DEC-08) | From S1-1 … S1-3 | PENDING |
+| Handoff (DEC-22) | From L1; payload use only if L1-5 is approved and succeeds | PENDING |
 | User-source policy (D1) | Ceiling plus runtime narrowing only if H2 passes completely and security review accepts the ceiling; otherwise public HTTPS only, plus per-host builds | PENDING |
 | Media origin control | From H1: whether policy or only the resolver can restrict AVPlay | PENDING |
 | Release bound | From H6 p95 | PENDING |

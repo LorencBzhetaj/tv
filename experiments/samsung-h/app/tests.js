@@ -372,5 +372,192 @@
   t('H11-2', 'MP4: two audio tracks + text track', ['wide'], function () { return tracks(L + '/tracks/multi.mp4', false); });
   t('H11-3', 'External SRT subtitle on LAN MP4', ['wide'], function () { return tracks(L + '/media/test.mp4', true); });
 
+  // ---------- Final-Spec-03 additions for S1 ----------
+  // HW-F1/F2 public formats and redirects, HW-A1 add-on JSON fetch, HW-K1 IME Done key,
+  // HW-S1 IndexedDB durability, HW-L1 official-app handoff. Read-only use of public URLs.
+  var M = C.publicMedia || {};
+  function skip(why) { return { expected: '-', observed: why, verdict: 'SKIP' }; }
+  function mediaTest(id, title, url, expected) {
+    t(id, title, ['wide'], function () {
+      if (!url) return skip('URL not configured in this stage');
+      return AV.attempt(url, { play: true, prepareMs: 20000, advanceMs: 3000, playLimitMs: 15000 }).then(function (r) {
+        return { expected: expected, observed: avRow(r), verdict: 'OBSERVED', detail: (played(r) ? 'played; ' : 'did not play; ') + j(r.events) };
+      });
+    });
+  }
+  mediaTest('F1-1', 'AVPlay Blender MOV, Tears of Steel (H.264/AAC)', M.blenderMov, 'unknown: QuickTime MOV from a public HTTPS host');
+  mediaTest('F1-2', 'AVPlay Blender MOV, Elephants Dream', M.blenderMov2, 'unknown: QuickTime MOV from a public HTTPS host');
+  mediaTest('F1-3', 'AVPlay Blender MKV, Sintel (server ignores Range)', M.blenderMkv, 'unknown: MKV container; seeking may fail without Range');
+  mediaTest('F2-1', 'AVPlay Internet Archive MP4 through a 302 to a mirror', M.archiveRedirect, 'unknown: does AVPlay follow the 302 to dn*.archive.org');
+  mediaTest('F2-2', 'AVPlay NASA MP4 (direct HTTPS)', M.nasaMp4, 'expected to play: H.264 MP4, direct HTTPS with Range');
+
+  t('A1-1', 'CORS fetch of static add-on-style JSON on GitHub Pages', ['wide'], function () {
+    if (!C.pagesJson) return skip('URL not configured in this stage');
+    if (!needsNarrowing()) return skip('page is already narrowed; restart the app and run A1-1 first');
+    var started = performance.now();
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (controller) controller.abort(); }, 10000);
+    var expected = 'HTTP 200, body readable under CORS, JSON parses';
+    return fetch(C.pagesJson, { cache: 'no-store', signal: controller ? controller.signal : undefined }).then(function (r) {
+      return r.text().then(function (text) {
+        var parsed = false;
+        try { JSON.parse(text); parsed = true; } catch (e) { /* Reported below. */ }
+        return { expected: expected, observed: 'status ' + r.status + ' / ' + text.length + ' chars / json ' + parsed + ' / ' + Math.round(performance.now() - started) + ' ms',
+          verdict: r.status === 200 && parsed ? 'PASS' : 'FAIL' };
+      });
+    }, function (e) {
+      return { expected: expected, observed: 'rejected ' + P.errName(e), verdict: 'INCONCLUSIVE' };
+    }).then(function (row) { clearTimeout(timer); return row; });
+  });
+  t('A1-2', 'Same JSON after runtime narrowing (run H2-2 first): must be blocked', ['wide'], function () {
+    if (!C.pagesJson) return skip('URL not configured in this stage');
+    if (needsNarrowing()) return skip('run H2-2 first');
+    return P.fetch(C.pagesJson).then(function (r) {
+      return { expected: 'BLOCKED: github.io is not in the narrowed list', observed: r.result, verdict: judge(blocked(r), [r]), detail: j(r.violations) };
+    });
+  });
+
+  t('K1-1', 'Samsung IME: OK opens the keyboard, type, then press Done', ['wide', 'storage'], function () {
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.setAttribute('aria-label', 'K1 test field');
+    var host = document.getElementById('results');
+    host.insertBefore(input, host.firstChild);
+    var seen = [];
+    return new Promise(function (resolve) {
+      var done = false, timer;
+      function finish(reason) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        input.removeEventListener('keydown', onKey, true);
+        var length = String(input.value || '').length;
+        try { input.blur(); } catch (e) { /* Already blurred. */ }
+        if (input.parentNode) input.parentNode.removeChild(input);
+        var hit = seen.some(function (s) { return s.code === 65376; });
+        resolve({ expected: 'the Done key reaches the page as keyCode 65376', verdict: hit ? 'PASS' : 'OBSERVED',
+          observed: seen.map(function (s) { return s.key + '/' + s.code; }).join(' ').slice(0, 300) || 'no key events',
+          detail: 'ended by ' + reason + '; typed length ' + length });
+      }
+      function onKey(e) {
+        seen.push({ key: String(e.key || ''), code: e.keyCode });
+        if (seen.length > 40) seen.shift();
+        if (e.keyCode === 65376) finish('Done key');
+        else if (e.keyCode === 10009) { e.preventDefault(); e.stopPropagation(); finish('Back'); }
+      }
+      input.addEventListener('keydown', onKey, true);
+      timer = setTimeout(function () { finish('60 s timeout'); }, 60000);
+      input.focus();
+    });
+  });
+
+  var IDB_NAME = 'lori-exp-s1', IDB_STORE = 'kv', IDB_KEY = 'marker';
+  function idb(mode, work) {
+    return new Promise(function (resolve) {
+      if (!window.indexedDB) return resolve({ error: 'NO_INDEXEDDB' });
+      var req;
+      try { req = window.indexedDB.open(IDB_NAME, 1); } catch (e) { return resolve({ error: 'OPEN_THROW ' + P.errName(e) }); }
+      req.onupgradeneeded = function () { req.result.createObjectStore(IDB_STORE); };
+      req.onerror = function () { resolve({ error: 'OPEN_ERROR ' + (req.error ? req.error.name : '?') }); };
+      req.onsuccess = function () {
+        var db = req.result, tx, out = {};
+        try { tx = db.transaction(IDB_STORE, mode); } catch (e) { db.close(); return resolve({ error: 'TX_THROW ' + P.errName(e) }); }
+        work(tx.objectStore(IDB_STORE), out);
+        tx.oncomplete = function () { db.close(); out.complete = true; resolve(out); };
+        tx.onerror = tx.onabort = function () { db.close(); resolve({ error: 'TX_' + (tx.error ? tx.error.name : 'ABORT') }); };
+      };
+    });
+  }
+  function readMarker() {
+    return idb('readonly', function (store, out) {
+      var g = store.get(IDB_KEY);
+      g.onsuccess = function () { out.value = g.result; };
+    });
+  }
+  t('S1-1', 'IndexedDB: write a marker in a committed transaction, read it back', ['storage'], function () {
+    var marker = 'lori-s1-' + new Date().toISOString();
+    return idb('readwrite', function (store) { store.put(marker, IDB_KEY); }).then(function (w) {
+      if (w.error) return { expected: 'transaction completes', observed: w.error, verdict: 'FAIL' };
+      return readMarker().then(function (r) {
+        var persisted = navigator.storage && navigator.storage.persisted ? 'persisted() available' : 'persisted() not available';
+        return { expected: 'read value equals the written marker', observed: r.error || String(r.value), verdict: r.value === marker ? 'PASS' : 'FAIL', detail: persisted };
+      });
+    });
+  });
+  t('S1-2', 'IndexedDB: read the marker after a full app restart', ['storage'], function () {
+    return readMarker().then(function (r) {
+      var ok = typeof r.value === 'string' && r.value.indexOf('lori-s1-') === 0;
+      return { expected: 'marker from S1-1 survives exit and relaunch', observed: r.error || String(r.value), verdict: ok ? 'PASS' : 'FAIL' };
+    });
+  });
+  t('S1-3', 'IndexedDB: read the marker after a TV power cycle (off at the wall, on)', ['storage'], function () {
+    return readMarker().then(function (r) {
+      var ok = typeof r.value === 'string' && r.value.indexOf('lori-s1-') === 0;
+      return { expected: 'marker survives a power cycle', observed: r.error || String(r.value), verdict: ok ? 'PASS' : 'FAIL' };
+    });
+  });
+  t('S1-4', 'IndexedDB: delete the test database', ['storage'], function () {
+    return new Promise(function (resolve) {
+      if (!window.indexedDB) return resolve({ expected: 'deleted', observed: 'NO_INDEXEDDB', verdict: 'FAIL' });
+      var req = window.indexedDB.deleteDatabase(IDB_NAME);
+      req.onsuccess = function () { resolve({ expected: 'deleted', observed: 'deleted', verdict: 'PASS' }); };
+      req.onerror = function () { resolve({ expected: 'deleted', observed: 'error ' + (req.error ? req.error.name : '?'), verdict: 'FAIL' }); };
+      req.onblocked = function () { resolve({ expected: 'deleted', observed: 'blocked', verdict: 'FAIL' }); };
+    });
+  });
+
+  // HW-L1: official-app handoff. Plain launch uses documented APIs; the title payload uses the
+  // undocumented eden_resume operation and stays disabled unless the stage is built with
+  // --allow-eden-resume after explicit user approval.
+  var HANDOFF = [['tubi', /tubi/i, 'Tubi'], ['plex', /plex/i, 'Plex'], ['tvplus', /samsung tv plus|tv plus/i, 'Samsung TV Plus'],
+    ['youtube', /youtube/i, 'YouTube'], ['netflix', /netflix/i, 'Netflix']];
+  var found = {};
+  function appList() {
+    return new Promise(function (resolve) {
+      try { tizen.application.getAppsInfo(function (list) { resolve(list || []); }, function (e) { resolve({ error: P.errName(e) }); }); }
+      catch (e) { resolve({ error: 'THROW ' + P.errName(e) }); }
+    });
+  }
+  t('L1-1', 'List installed apps and record handoff target ids', ['launch'], function () {
+    var t0 = performance.now();
+    return appList().then(function (list) {
+      if (list.error) return { expected: 'getAppsInfo returns the app list', observed: list.error, verdict: 'FAIL' };
+      HANDOFF.forEach(function (h) {
+        var hit = Array.prototype.filter.call(list, function (a) { return h[1].test(String(a.name || '')); })[0];
+        if (hit) found[h[0]] = hit.id;
+      });
+      return { expected: 'list returned; target ids recorded', observed: list.length + ' apps in ' + Math.round(performance.now() - t0) + ' ms', verdict: 'OBSERVED', detail: j(found) };
+    });
+  });
+  function launchTest(id, key, label) {
+    t(id, 'Launch ' + label + ' (no payload); come back from the app list', ['launch'], function () {
+      if (!found[key]) return skip('run L1-1 first, or ' + label + ' is not installed');
+      return new Promise(function (resolve) {
+        var expected = label + ' opens';
+        try {
+          tizen.application.launch(found[key], function () { resolve({ expected: expected, observed: 'launch success ' + found[key], verdict: 'PASS' }); },
+            function (e) { resolve({ expected: expected, observed: 'launch error ' + P.errName(e), verdict: 'FAIL' }); });
+        } catch (e) { resolve({ expected: expected, observed: 'THROW ' + P.errName(e), verdict: 'FAIL' }); }
+      });
+    });
+  }
+  launchTest('L1-2', 'tubi', 'Tubi');
+  launchTest('L1-3', 'plex', 'Plex');
+  launchTest('L1-4', 'tvplus', 'Samsung TV Plus');
+  t('L1-5', 'Plex title payload via launchAppControl (undocumented; approval required)', ['launch'], function () {
+    if (!C.allowEdenResume) return skip('disabled: rebuild with --allow-eden-resume only after explicit approval');
+    if (!found.plex) return skip('run L1-1 first, or Plex is not installed');
+    return new Promise(function (resolve) {
+      var expected = 'Plex opens the title page';
+      try {
+        var data = [new tizen.ApplicationControlData('PAYLOAD', [JSON.stringify({ values: C.plexActionData })])];
+        var control = new tizen.ApplicationControl('http://samsung.com/appcontrol/operation/eden_resume', null, null, null, data);
+        tizen.application.launchAppControl(control, found.plex,
+          function () { resolve({ expected: expected, observed: 'launchAppControl success', verdict: 'OBSERVED' }); },
+          function (e) { resolve({ expected: expected, observed: 'launchAppControl error ' + P.errName(e), verdict: 'FAIL' }); });
+      } catch (e) { resolve({ expected: expected, observed: 'THROW ' + P.errName(e), verdict: 'FAIL' }); }
+    });
+  });
+
   window.LoriExpTests = T;
 })();

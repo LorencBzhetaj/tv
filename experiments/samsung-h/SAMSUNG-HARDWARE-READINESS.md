@@ -124,3 +124,156 @@ Remove-NetFirewallRule -DisplayName "LORI Exp Lab"
 ```
 
 Production `O12p0Tvvrb.LORITVProduction`, the diagnostic app, and the 09B, 10A and 10B apps are not touched by any of these commands.
+
+
+---
+
+## 6. S1 session plan (Final-Spec-03), prepared 2026-11-29
+
+This section **supersedes the verdict in §0**. The D1–D3 fix is reviewed and committed (S0 checkpoint). The harness now also carries the Final-Spec-03 hardware checks, so it is **READY TO RUN AFTER APPROVAL**.
+
+Every Observed cell is still PENDING; nothing has run on the TV. The stages in `%TEMP%` and B0 predate both changes and **must not be signed**. Rebuild them with step 3 below.
+
+### 6.1 What changed for S1
+
+| ID | App | Test | Final-Spec-03 item |
+|---|---|---|---|
+| F1-1, F1-2 | Wide | AVPlay Blender `.mov` (Tears of Steel, Elephants Dream) | HW-F1 |
+| F1-3 | Wide | AVPlay Blender `.mkv` (Sintel; this server ignores Range, so seeking may fail) | HW-F1 |
+| F2-1 | Wide | AVPlay Internet Archive MP4 through a 302 to a `dn*.archive.org` mirror | HW-F2, DEC-29 |
+| F2-2 | Wide | AVPlay NASA `~small.mp4` (direct HTTPS) | HW-F2 |
+| A1-1 | Wide | CORS fetch and JSON parse of a static JSON on GitHub Pages (`iptv-org.github.io/api/languages.json`), before narrowing | HW-A1 |
+| A1-2 | Wide | The same URL after H2-2 narrowing must be BLOCKED | HW-A1, DEC-05 |
+| K1-1 | Wide, Storage | Text field: OK opens the IME, type, then Done; PASS if keyCode 65376 is seen | HW-K1 |
+| S1-1 … S1-4 | Storage | IndexedDB marker: write and read back, read after a full restart, read after a power cycle, delete | HW-S1, DEC-08 |
+| L1-1 | **Launch** (new) | `getAppsInfo`; records the ids of Tubi, Plex, Samsung TV Plus, YouTube and Netflix | HW-L1, DEC-22 |
+| L1-2 … L1-4 | Launch | Plain `tizen.application.launch` of Tubi, Plex, Samsung TV Plus (documented API, no payload) | HW-L1 |
+| L1-5 | Launch | Plex title payload via `launchAppControl` with the **undocumented** `eden_resume` operation. **Disabled** unless the stage is built with `--allow-eden-resume` after separate approval | HW-L1 |
+
+**New fifth app:** `LoriXpL001.LORIExpLaunch` (title "LORI Exp H Launch"):
+- CSP `connect-src 'none'; media-src 'none'`;
+- no `<access>`;
+- privileges `application.launch` and `application.info` only;
+- no collision with the reserved ids.
+
+**Unit coverage:** `tests/s1-additions.test.mjs` (7/7) checks the five-stage build, the launch policy, the eden gate, and VM runs of K1, S1 and L1 with fakes. `tests/h2-harness.test.mjs` passes 8/8.
+
+**Test definitions:**
+- **61 unique:** the 44 earlier ones, plus 17 new ones (F1 ×3, F2 ×2, A1 ×2, K1 ×1, S1 ×4, L1 ×5). K1-1 runs in two apps, giving **72 executable instances** in total.
+- **Per app:**
+
+| App | Tests |
+|---|---|
+| Narrow | 7 |
+| Access | 5 |
+| Wide | 41 |
+| Storage | 14 |
+| Launch | 5 |
+
+### 6.2 Hardware and environment prerequisites
+
+| # | Item | State on 2026-11-29 |
+|---|---|---|
+| P1 | Samsung UE50M70HAUXXH on the same home LAN as the PC; TV IP known | User to confirm |
+| P2 | TV **Developer Mode ON with this PC's IP as host**. It can switch itself off after firmware updates (Couch TV `docs/SAMSUNG.md`) | User to confirm on the TV. Turning it on is a TV setting, so it is the user's action |
+| P3 | `sdb connect <tv-ip>:26101` succeeds from the PC | Not tested in this session (no TV contact) |
+| P4 | Signing profile `LORI_TV_Development`, certificates valid until **2027-10-26** | Present (`profiles.xml`); author/distributor `.p12` not opened |
+| P5 | `tz.exe` and `sdb.exe` in the Tizen extension SDK | Present |
+| P6 | ffmpeg / ffprobe (gen-media), OpenSSL (lab certificate), Node 24.11.1 | Present: ffmpeg 8.1.2, OpenSSL 3.2.4, Node 24.11.1 |
+| P7 | Internet reachability from the TV: `hls-test.onlinemenu.al` (published 10A feed, read only), Apple BipBop, `download.blender.org`, `archive.org`, `images-assets.nasa.gov`, `iptv-org.github.io` | Checked from the PC on 2026-11-29: Blender `.mov` 206, MKV 200 without Range, Internet Archive 302 → mirror, NASA 206, GitHub Pages 206 with CORS `*`. **The 10A VPS feed was not checked**; check it before the session (read only) |
+| P8 | Apps on the TV for L1: Tubi, Plex, Samsung TV Plus. Availability depends on region; a missing app is a valid SKIP | User to confirm |
+| P9 | A camera or phone for photographing every result row; one free evening (estimate 3–4 h including two restarts and one power cycle) | — |
+
+### 6.3 Approvals required, one at a time
+
+1. Rebuild the five unsigned stages (local; **no approval needed**, step 3).
+2. **Sign** each stage with `LORI_TV_Development` (step 4).
+3. **Start the lab server on the LAN** and **add the firewall rule** for 8090/8443, private profile, TV IP only (steps 5–6).
+4. **Install** the five test apps on the TV (step 7). Production, the diagnostic app and 09B/10A/10B stay installed and unchanged.
+5. Optional and separate: rebuild with `--allow-eden-resume` for L1-5 (undocumented Samsung operation).
+6. After the session: uninstall the five apps from the TV's app settings, stop the lab server, remove the firewall rule.
+
+### 6.4 Exact commands
+
+Run from `C:\Users\Public\tv` in Git Bash unless PowerShell is stated. Replace `<pc-lan-ip>` and `<tv-ip>`.
+
+```bash
+# 0. Baseline: expect branch checkpoint/b0-2026-11-21, the S1-prep commit, and an empty status
+git branch --show-current && git log --oneline -2 && git status --porcelain
+
+# 1. Synthetic media for the lab (new empty folder)
+node experiments/samsung-h/gen-media.mjs --out "$TEMP/lori-exp-h-media-$(date +%Y%m%d)"
+
+# 2. Self-signed certificate for LS (the key stays in this folder)
+mkdir -p "$TEMP/lori-exp-h-tls" && MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=lori-exp-lab" -keyout "$TEMP/lori-exp-h-tls/key.pem" -out "$TEMP/lori-exp-h-tls/cert.pem"
+
+# 3. Rebuild the FIVE unsigned stages; keep the printed JSON (stage paths and file hashes)
+node experiments/samsung-h/build-stage.mjs --lab http://<pc-lan-ip>:8090 --lab-tls https://<pc-lan-ip>:8443 | tee "$TEMP/lori-exp-h-stages.json"
+
+# 4. APPROVAL: sign each of the five stages, then hash the WGTs
+"$HOME/.tizen-extension-platform/server/sdktools/data/tools/tizen-core/tz.exe" pack-chain --proj-dir=<stage-folder>
+sha256sum <stage-folder>/Debug/*.wgt
+```
+
+```powershell
+# 5. APPROVAL (PowerShell as administrator): only the TV, only private networks
+New-NetFirewallRule -DisplayName "LORI Exp Lab" -Direction Inbound -Protocol TCP -LocalPort 8090,8443 -Profile Private -RemoteAddress <tv-ip> -Action Allow
+```
+
+```bash
+# 6. APPROVAL: start the lab server (Ctrl+C to stop)
+node experiments/samsung-h/lab-server.mjs --host <pc-lan-ip> --media "<media folder from step 1>" --results "$TEMP/lori-exp-h-results-$(date +%Y%m%d)" --cert "$TEMP/lori-exp-h-tls/cert.pem" --key "$TEMP/lori-exp-h-tls/key.pem"
+
+# 7. APPROVAL: connect and install each signed app
+"$HOME/.tizen-extension-platform/server/sdktools/data/tools/sdb.exe" connect <tv-ip>:26101
+"$HOME/.tizen-extension-platform/server/sdktools/data/tools/tizen-core/tz.exe" install --serial=<tv-ip>:26101 --package-path=<stage-folder>/Debug/<name>.wgt
+```
+
+```powershell
+# 9. Cleanup (PowerShell as administrator), after uninstalling the five apps on the TV
+Remove-NetFirewallRule -DisplayName "LORI Exp Lab"
+```
+
+### 6.5 Execution order
+
+This extends §4. Photograph every result row.
+
+| # | App | Tests | Note |
+|---|---|---|---|
+| 1 | Storage | H8-1, H8-2, H8-4, H9-1, H9-2, **S1-1**, **K1-1** | K1: press OK on the field, type 2–3 letters, press Done |
+| 2 | Storage | Full exit (Back twice), relaunch: H8-3, H9-3, **S1-2** | Note exit and relaunch times |
+| 3 | Storage | **TV power cycle** (power off at the wall for 30 s, power on, launch): **S1-3** | A user action on the TV, not a setting change |
+| 4 | Storage | H8-6, H9-4, **S1-4** | — |
+| 5–7 | Narrow, Access | As §4 rows 4–7 | — |
+| 8 | Wide | H2-1, then **A1-1**, H1-A, H1-B, H1-L, then **F1-1, F1-2, F1-3, F2-1, F2-2**, **K1-1** | All before narrowing |
+| 9 | Wide | H2-2, H1-R, H2-3, H2-4, H2-5, then **A1-2** | A1-2 needs H2-2 first |
+| 10–17 | Wide | As §4 rows 10–17 | — |
+| 18 | **Launch** | **L1-1**, then L1-2, L1-3, L1-4 (return to the Launch app from the app list after each) | L1-5 only if separately approved |
+
+### 6.6 Evidence to keep
+
+- **Repository** (committed after the session, after review), under `experiments/samsung-h/evidence/<yyyy-mm-dd>/`:
+  - Wide `results/wide-*.json`;
+  - the lab `requests.jsonl` (credentials already redacted);
+  - the stage JSON from step 3;
+  - the WGT hashes from step 4;
+  - firmware version and TV time;
+  - a filled decision table (README).
+- **Outside the repository:** photos, in a dated folder next to B0. Their SHA-256 list goes into the repository evidence folder.
+
+### 6.7 What the results decide
+
+| Result | Decision |
+|---|---|
+| H1, H2, H3, A1-2 | DEC-05 / DEC-18 (network policy, AVPlay origin control) |
+| H4, H5 | DEC-06 |
+| H6, H7 | DEC-02 and DEC-17 |
+| H8, H9 | DEC-07 |
+| H10 | DEC-15 |
+| H11 | DEC-25 |
+| F1 | FR-P9 formats |
+| F2-1 | DEC-29 |
+| A1-1 | FR-A1 transport |
+| K1 | FR-S2 |
+| S1 | DEC-08 |
+| L1 | DEC-22 payload support |

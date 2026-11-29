@@ -2,7 +2,7 @@
   "version": "3.5",
   "package_version": "3.5",
   "edition": "Multi-Agent Ready — documentation corrections 2026-10-26",
-  "status": "s0_records_synced_final_spec_03_baseline_s1_prepared",
+  "status": "s1_prepared_hardware_session_awaiting_approval",
   "repository_url": "https://github.com/LorencBzhetaj/tv.git",
   "development_started": true,
   "generated_date": "2026-11-29",
@@ -60,8 +60,8 @@
     },
     {
       "path": "docs/HANDOFF.md",
-      "bytes": 135591,
-      "sha256": "3e0a0b9e6f5114d87bb7063df6647abf8e09ef1e4a8d53c388d75ddee29cf25d"
+      "bytes": 137741,
+      "sha256": "6ca7e152833986d9b09fe0ff9022f349065fd492f85de7bdf0b9b8450ac158bd"
     },
     {
       "path": "docs/HOW_TO_START_SQ.md",
