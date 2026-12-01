@@ -1,0 +1,86 @@
+// Publisher prototype (Final-Spec-03 S5, FR-A3): builds LORI's own static Stremio-compatible
+// add-on files from a reviewed seed list. Streams are emitted ONLY for items whose rights review is
+// 'approved'; metadata never implies playability. The signature scheme is test-only until DEC-10.
+export interface SeedSource { url: string; quality: string | null }
+export interface SeedItem {
+  providerRecordId: string; tmdb: number | null; imdb: string | null; type: 'movie';
+  title: string; year: number | null; description: string; genres: string[]; poster: string | null;
+  sources: SeedSource[]; rights: { status: 'approved' | 'pending-review' | 'denied'; evidenceRef: string | null; license: string };
+}
+export interface Seed { addonId: string; name: string; version: string; description: string; mediaOrigins: string[]; items: SeedItem[] }
+export interface PublishOptions {
+  policySequence: number; generatedAt: string; userAddonsAllowed: boolean;
+  /** Test builds only: also emit streams for pending items, and mark the add-on as test-only. */
+  includePending: boolean;
+  sha256(text: string): string;
+  sign(bytes: string): { scheme: 'test-only'; keyId: string; value: string };
+}
+export interface PublishResult {
+  files: Map<string, string>;
+  report: { published: string[]; metadataOnly: Array<{ id: string; reason: string }>; rejected: Array<{ id: string; reason: string }> };
+}
+
+const ADDON_ID = /^[a-z0-9][a-z0-9.-]{2,63}$/;
+const RECORD_ID = /^[A-Za-z0-9][A-Za-z0-9._~-]{0,80}$/;
+const httpsOrigin = (o: string) => { try { const u = new URL(o); return u.protocol === 'https:' && u.origin === o; } catch { return false; } };
+const json = (v: unknown) => JSON.stringify(v, null, 0) + '\n';
+
+export function buildStaticAddon(seed: Seed, o: PublishOptions): PublishResult {
+  if (!ADDON_ID.test(seed.addonId) || !seed.name || !/^\d+\.\d+\.\d+$/.test(seed.version)) throw new Error('SEED_IDENTITY');
+  if (!seed.mediaOrigins.length || !seed.mediaOrigins.every(httpsOrigin)) throw new Error('SEED_ORIGINS');
+  if (!Number.isSafeInteger(o.policySequence) || o.policySequence < 1) throw new Error('POLICY_SEQUENCE');
+  const origins = new Set(seed.mediaOrigins);
+  const files = new Map<string, string>();
+  const report: PublishResult['report'] = { published: [], metadataOnly: [], rejected: [] };
+  const metas: unknown[] = [];
+  const ids = new Set<string>();
+  for (const item of seed.items) {
+    if (!RECORD_ID.test(item.providerRecordId) || item.type !== 'movie' || !item.title) { report.rejected.push({ id: String(item.providerRecordId), reason: 'ITEM_SHAPE' }); continue; }
+    if (item.imdb !== null && !/^tt\d{5,10}$/.test(item.imdb)) { report.rejected.push({ id: item.providerRecordId, reason: 'IMDB_ID' }); continue; }
+    const id = item.imdb ?? `lori:${item.providerRecordId}`;
+    if (ids.has(id)) { report.rejected.push({ id, reason: 'DUPLICATE' }); continue; }
+    ids.add(id);
+    const poster = item.poster && item.poster.startsWith('https://') ? item.poster : undefined;
+    const meta = { id, type: 'movie', name: item.title, ...(item.year ? { releaseInfo: String(item.year) } : {}), ...(poster ? { poster } : {}),
+      description: item.description, genres: item.genres.slice(0, 10), ...(item.tmdb ? { moviedb_id: item.tmdb } : {}),
+      links: [{ name: item.rights.license, category: 'licence', url: 'https://lori.invalid/licence' }] };
+    metas.push({ id, type: 'movie', name: item.title, ...(item.year ? { releaseInfo: String(item.year) } : {}), ...(poster ? { poster } : {}) });
+    files.set(`meta/movie/${encodeURIComponent(id)}.json`, json({ meta }));
+    const allowedRights = item.rights.status === 'approved' && !!item.rights.evidenceRef || (o.includePending && item.rights.status === 'pending-review');
+    if (!allowedRights) { report.metadataOnly.push({ id, reason: `RIGHTS_${item.rights.status.toUpperCase().replace('-', '_')}` }); continue; }
+    const streams: unknown[] = [];
+    const reasons: string[] = [];
+    for (const s of item.sources) {
+      let u: URL;
+      try { u = new URL(s.url); } catch { reasons.push('URL_INVALID'); continue; }
+      if (u.protocol !== 'https:' || u.username || u.password || !origins.has(u.origin)) { reasons.push('ORIGIN'); continue; }
+      const path = u.pathname.toLowerCase();
+      if (!(path.endsWith('.mp4') || path.endsWith('.m3u8'))) { reasons.push('FORMAT_NOT_PROFILED'); continue; }
+      streams.push({ url: u.href, name: `${seed.name}${s.quality ? ' ' + s.quality : ''}`, behaviorHints: { bingeGroup: `${seed.addonId}-${s.quality ?? 'default'}` } });
+    }
+    if (!streams.length) { report.metadataOnly.push({ id, reason: reasons[0] ?? 'NO_SOURCES' }); continue; }
+    files.set(`stream/movie/${encodeURIComponent(id)}.json`, json({ streams }));
+    report.published.push(id);
+  }
+  const testOnly = o.includePending;
+  files.set('manifest.json', json({
+    id: seed.addonId, version: seed.version, name: testOnly ? `${seed.name} (TEST – rights pending)` : seed.name, description: seed.description,
+    types: ['movie'], resources: ['catalog', 'meta', 'stream'], idPrefixes: ['tt', 'lori:'],
+    catalogs: [{ type: 'movie', id: seed.addonId, name: seed.name, extra: [{ name: 'search', isRequired: false }] }],
+    behaviorHints: { configurable: false, ...(testOnly ? { testOnly: true } : {}) },
+  }));
+  files.set(`catalog/movie/${seed.addonId}.json`, json({ metas }));
+  const digests: Record<string, string> = {};
+  for (const [path, body] of [...files].sort((x, y) => x[0].localeCompare(y[0], 'en'))) digests[path] = o.sha256(body);
+  const payload = json({ schemaVersion: 2, addonId: seed.addonId, policySequence: o.policySequence, generatedAt: o.generatedAt, userAddonsAllowed: o.userAddonsAllowed, testOnly, files: digests });
+  files.set('control.json', json({ payload, signature: o.sign(payload) }));
+  return { files, report };
+}
+
+/** TV-side check of a fetched static add-on file against the signed control (AC-ADD-5). */
+export function verifyAddonFile(control: { payload: string }, path: string, body: string, sha256: (t: string) => string): boolean {
+  let parsed: { files?: Record<string, string> };
+  try { parsed = JSON.parse(control.payload); } catch { return false; }
+  const expected = parsed.files?.[path];
+  return typeof expected === 'string' && expected === sha256(body);
+}

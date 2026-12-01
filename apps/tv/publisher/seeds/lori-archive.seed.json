@@ -1,0 +1,35 @@
+{
+  "addonId": "lori-archive",
+  "name": "LORI Archive",
+  "version": "0.1.0",
+  "description": "Reviewed public-domain and openly licensed films. Rights review is per item; nothing streams until review is approved.",
+  "mediaOrigins": ["https://archive.org", "https://download.blender.org"],
+  "items": [
+    {
+      "providerRecordId": "Night.Of.The.Living.Dead_1080p",
+      "tmdb": 10331,
+      "imdb": "tt0063350",
+      "type": "movie",
+      "title": "Night of the Living Dead",
+      "year": 1968,
+      "description": "Internet Archive item labelled public domain by its uploader. Per-item rights review pending (DEC-29).",
+      "genres": ["Horror"],
+      "poster": null,
+      "sources": [{ "url": "https://archive.org/download/Night.Of.The.Living.Dead_1080p/NightOfTheLivingDead.mp4", "quality": "360p" }],
+      "rights": { "status": "pending-review", "evidenceRef": null, "license": "Uploader label: creativecommons.org/licenses/publicdomain (unreviewed)" }
+    },
+    {
+      "providerRecordId": "tears-of-steel",
+      "tmdb": null,
+      "imdb": null,
+      "type": "movie",
+      "title": "Tears of Steel",
+      "year": 2012,
+      "description": "Blender Foundation open movie (CC-BY). QuickTime MOV: not playable until HW-F1 profiles it.",
+      "genres": ["Science Fiction"],
+      "poster": null,
+      "sources": [{ "url": "https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov", "quality": "720p" }],
+      "rights": { "status": "pending-review", "evidenceRef": null, "license": "CC-BY (Blender Foundation), attribution required; unreviewed" }
+    }
+  ]
+}

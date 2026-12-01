@@ -14,3 +14,6 @@ export * from '../addons/epg';
 export * from '../resolver/gate';
 export * from '../resolver/ranking';
 export * from '../resolver/resolver';
+export * from '../catalog/unified';
+export * from '../search/index';
+export * from '../publisher/static-addon';
