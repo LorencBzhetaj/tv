@@ -1,0 +1,338 @@
+// Playback Session Controller: the single owner of the native player (Final-Spec-03 §8).
+// Merges the lifecycle rules of the 09B/10A/10B pilots: one owner, generation tokens, bounded
+// prepare, Stop+Close confirmed by NONE, playback verification and a same-source recovery
+// ladder. Timing comes from PlaybackPolicy (PROPOSED until the S1 hardware session).
+import type { AvPlayPort, AvPlayTrack } from './avplay-port';
+import { avPlayErrorCode } from './errors';
+import { PROPOSED_POLICY, type PlaybackPolicy } from './config';
+
+export interface Scheduler { now(): number; set(fn: () => void, ms: number): number; clear(id: number): void }
+export const realScheduler: Scheduler = {
+  now: () => Date.now(),
+  set: (fn, ms) => setTimeout(fn, ms) as unknown as number,
+  clear: id => clearTimeout(id),
+};
+
+export type ControllerState = 'idle' | 'opening' | 'preparing' | 'starting' | 'playing' | 'paused' |
+  'recovering' | 'ended' | 'releasing' | 'stuck';
+export type FailureClass = 'OPEN_FAILED' | 'PREPARE_TIMEOUT' | 'NATIVE_ERROR' | 'NO_CLOCK_ADVANCE' |
+  'FROZEN_FRAME' | 'STALL' | 'RELEASE_FAILED' | 'CANCELLED' | 'BUSY' | 'PLAYER_STUCK';
+export interface PlaybackRequest { stableSourceId: string; url: string; kind: 'vod' | 'live'; startPositionMs: number | null }
+export type StartResult = { ok: true; generation: number } | { ok: false; failure: FailureClass; code: string };
+export type SessionEvent =
+  | { type: 'state'; state: ControllerState; generation: number }
+  | { type: 'position'; ms: number; durationMs: number; generation: number }
+  | { type: 'recovering'; reason: FailureClass; attempt: number; generation: number }
+  | { type: 'recovered'; generation: number }
+  | { type: 'failed'; failure: FailureClass; code: string; positionMs: number; generation: number }
+  | { type: 'ended'; generation: number };
+export interface GenerationLogEntry { generation: number; event: 'open' | 'native-none' | 'release-stuck' }
+export interface TrackInfo { audio: Array<{ index: number; label: string }>; text: Array<{ index: number; label: string }> }
+
+type Waiter<T> = (value: T) => void;
+
+export function createSessionController(port: AvPlayPort, options: {
+  policy?: PlaybackPolicy; scheduler?: Scheduler; rect?: () => [number, number, number, number];
+} = {}) {
+  const policy = options.policy ?? PROPOSED_POLICY;
+  const clock = options.scheduler ?? realScheduler;
+  const rect = options.rect ?? (() => [0, 0, 1920, 1080] as [number, number, number, number]);
+
+  let state: ControllerState = 'idle';
+  let generation = 0;
+  let current: PlaybackRequest | null = null;
+  let timers: number[] = [];
+  let waiters: Array<Waiter<'cancelled'>> = [];
+  let prepPending: Promise<unknown> | null = null;
+  let buffering = false;
+  let bufferingTimer: number | null = null;
+  let firstTime: number | null = null;
+  let lastTime = 0;
+  let lastChangeAt = 0;
+  let verifying: { done: Waiter<'ok' | FailureClass>; code: string } | null = null;
+  let recovering = false;
+  let networkLost = false;
+  let reopenTimes: number[] = [];
+  let vodReopensUsed = 0;
+  let recoveryAttempt = 0;
+  const listeners = new Set<(event: SessionEvent) => void>();
+  const generationLog: GenerationLogEntry[] = [];
+
+  const emit = (event: SessionEvent) => { for (const listener of [...listeners]) { try { listener(event); } catch { /* Listener faults never reach the player. */ } } };
+  const setState = (next: ControllerState) => { state = next; emit({ type: 'state', state, generation }); };
+  const later = (fn: () => void, ms: number) => { const id = clock.set(fn, ms); timers.push(id); return id; };
+  const clearTimers = () => { for (const id of timers) clock.clear(id); timers = []; bufferingTimer = null; };
+  const sleep = (ms: number) => new Promise<void>(resolve => { clock.set(resolve, ms); });
+  const cancelWaiters = () => { const pending = waiters; waiters = []; for (const w of pending) w('cancelled'); };
+  function wait<T>(executor: (resolve: Waiter<T>) => void): Promise<T | 'cancelled'> {
+    return new Promise<T | 'cancelled'>(resolve => {
+      let settled = false;
+      const once = (value: T | 'cancelled') => { if (!settled) { settled = true; waiters = waiters.filter(w => w !== cancel); resolve(value); } };
+      const cancel: Waiter<'cancelled'> = () => once('cancelled');
+      waiters.push(cancel);
+      executor(once as Waiter<T>);
+    });
+  }
+
+  function onTime(gen: number, ms: number): void {
+    if (gen !== generation || !Number.isFinite(ms) || ms < 0) return;
+    if (ms !== lastTime) { lastTime = ms; lastChangeAt = clock.now(); }
+    if (verifying) {
+      if (firstTime === null) firstTime = ms;
+      else if (ms - firstTime >= policy.verifyAdvanceMs && !buffering) { const v = verifying; verifying = null; v.done('ok'); }
+    }
+    let duration = 0;
+    try { duration = port.getDuration(); } catch { /* Duration is optional feedback. */ }
+    emit({ type: 'position', ms, durationMs: Number.isFinite(duration) && duration > 0 ? duration : 0, generation: gen });
+  }
+
+  function listenerFor(gen: number) {
+    return {
+      oncurrentplaytime: (ms: number) => onTime(gen, ms),
+      onbufferingstart: () => {
+        if (gen !== generation) return;
+        buffering = true;
+        if (state === 'playing' && current) {
+          const limit = current.kind === 'live' ? policy.bufferingLiveMs : policy.bufferingVodMs;
+          if (bufferingTimer !== null) clock.clear(bufferingTimer);
+          bufferingTimer = later(() => { void midstream(gen, 'STALL', 'buffering-timeout'); }, limit);
+        }
+      },
+      onbufferingcomplete: () => {
+        if (gen !== generation) return;
+        buffering = false;
+        lastChangeAt = clock.now();
+        if (bufferingTimer !== null) { clock.clear(bufferingTimer); bufferingTimer = null; }
+      },
+      onerror: (error: unknown) => {
+        if (gen !== generation) return;
+        const code = avPlayErrorCode(error);
+        if (verifying) { const v = verifying; verifying = null; v.code = code; v.done('NATIVE_ERROR'); return; }
+        if (state === 'playing' || state === 'paused') void midstream(gen, 'NATIVE_ERROR', code);
+      },
+      onstreamcompleted: () => {
+        if (gen !== generation || !current) return;
+        if (current.kind === 'live') { void midstream(gen, 'STALL', 'live-stream-completed'); return; }
+        clearTimers();
+        setState('ended');
+        emit({ type: 'ended', generation: gen });
+      },
+    };
+  }
+
+  async function releaseNative(): Promise<'released' | 'stuck'> {
+    if (prepPending && !policy.closeDuringPrepare) {
+      await Promise.race([prepPending, sleep(policy.releaseMs)]);
+    }
+    let native = 'UNKNOWN';
+    try { native = port.getState(); } catch { /* Treated as not NONE. */ }
+    if (native === 'NONE') { generationLog.push({ generation, event: 'native-none' }); return 'released'; }
+    if (native === 'READY' || native === 'PLAYING' || native === 'PAUSED') { try { port.stop(); } catch { /* Close still runs. */ } }
+    try { port.close(); } catch { /* Confirmed by state below. */ }
+    const deadline = clock.now() + policy.releaseMs;
+    for (;;) {
+      let after = 'UNKNOWN';
+      try { after = port.getState(); } catch { /* Not NONE. */ }
+      if (after === 'NONE') { generationLog.push({ generation, event: 'native-none' }); return 'released'; }
+      if (clock.now() >= deadline) { generationLog.push({ generation, event: 'release-stuck' }); return 'stuck'; }
+      await sleep(50);
+    }
+  }
+
+  async function failWith(failure: FailureClass, code: string): Promise<StartResult> {
+    clearTimers();
+    verifying = null;
+    const released = await releaseNative();
+    if (released === 'stuck') { setState('stuck'); return { ok: false, failure: 'RELEASE_FAILED', code: 'release-not-none' }; }
+    setState('idle');
+    return { ok: false, failure, code };
+  }
+
+  async function openAndVerify(request: PlaybackRequest, positionMs: number | null): Promise<StartResult> {
+    let native = 'UNKNOWN';
+    try { native = port.getState(); } catch { /* Handled below. */ }
+    if (native !== 'NONE' && await releaseNative() === 'stuck') { setState('stuck'); return { ok: false, failure: 'PLAYER_STUCK', code: 'not-none-before-open' }; }
+    const gen = ++generation;
+    generationLog.push({ generation: gen, event: 'open' });
+    buffering = false; firstTime = null; lastTime = 0; lastChangeAt = clock.now();
+    setState('opening');
+    try { port.open(request.url); } catch (error) { return failWith('OPEN_FAILED', avPlayErrorCode(error)); }
+    try {
+      port.setListener(listenerFor(gen));
+      port.setDisplayRect(...rect());
+      port.setDisplayMethod?.('PLAYER_DISPLAY_MODE_LETTER_BOX');
+    } catch (error) { return failWith('OPEN_FAILED', avPlayErrorCode(error)); }
+    setState('preparing');
+    let prepareError = 'unknown';
+    const preparation = wait<'ready' | 'error' | 'timeout'>(resolve => {
+      const timer = later(() => resolve('timeout'), policy.startupMs);
+      const native = new Promise<void>(settle => {
+        try {
+          port.prepareAsync(() => { clock.clear(timer); settle(); resolve('ready'); },
+            error => { clock.clear(timer); prepareError = avPlayErrorCode(error); settle(); resolve('error'); });
+        } catch (error) { clock.clear(timer); prepareError = avPlayErrorCode(error); settle(); resolve('error'); }
+      });
+      prepPending = native.then(() => { prepPending = null; });
+    });
+    const prepared = await preparation;
+    if (prepared === 'cancelled' || gen !== generation) return { ok: false, failure: 'CANCELLED', code: 'released' };
+    if (prepared === 'timeout') return failWith('PREPARE_TIMEOUT', 'startup-deadline');
+    if (prepared === 'error') return failWith('NATIVE_ERROR', prepareError);
+    if (request.kind === 'vod' && positionMs !== null && positionMs > 0) {
+      const sought = await wait<boolean>(resolve => {
+        const timer = later(() => resolve(false), policy.startupMs);
+        try { port.seekTo(positionMs, () => { clock.clear(timer); resolve(true); }, () => { clock.clear(timer); resolve(false); }); }
+        catch { clock.clear(timer); resolve(false); }
+      });
+      if (sought === 'cancelled' || gen !== generation) return { ok: false, failure: 'CANCELLED', code: 'released' };
+    }
+    try { port.play(); } catch (error) { return failWith('NATIVE_ERROR', avPlayErrorCode(error)); }
+    setState('starting');
+    const verdict = await wait<'ok' | FailureClass>(resolve => {
+      verifying = { done: resolve, code: 'unknown' };
+      later(() => { if (verifying) { verifying = null; resolve('NO_CLOCK_ADVANCE'); } }, policy.verifyDeadlineMs);
+      const poll = () => {
+        if (gen !== generation || !verifying) return;
+        try { onTime(gen, port.getCurrentTime()); } catch { /* Callback path still works. */ }
+        later(poll, 250);
+      };
+      later(poll, 250);
+    });
+    if (verdict === 'cancelled' || gen !== generation) return { ok: false, failure: 'CANCELLED', code: 'released' };
+    if (verdict !== 'ok') return failWith(verdict, verdict === 'NATIVE_ERROR' ? 'native-error-during-start' : 'clock-did-not-advance');
+    setState('playing');
+    watchdog(gen);
+    return { ok: true, generation: gen };
+  }
+
+  function watchdog(gen: number): void {
+    const tick = () => {
+      if (gen !== generation) return;
+      if (state === 'playing' && !buffering && !recovering) {
+        try { onTime(gen, port.getCurrentTime()); } catch { /* Measured by callbacks. */ }
+        if (clock.now() - lastChangeAt >= policy.frozenMs) { void midstream(gen, 'FROZEN_FRAME', 'clock-frozen'); return; }
+      }
+      later(tick, policy.watchdogTickMs);
+    };
+    later(tick, policy.watchdogTickMs);
+  }
+
+  function budgetAllows(force: boolean): boolean {
+    if (force || !current) return !!current;
+    if (current.kind === 'live') {
+      const now = clock.now();
+      reopenTimes = reopenTimes.filter(at => now - at < policy.liveReopens.windowMs);
+      if (reopenTimes.length >= policy.liveReopens.max) return false;
+      reopenTimes.push(now);
+      return true;
+    }
+    if (vodReopensUsed >= policy.vodReopens) return false;
+    vodReopensUsed++;
+    return true;
+  }
+
+  async function midstream(gen: number, reason: FailureClass, code: string, force = false): Promise<void> {
+    if (gen !== generation || recovering || !current) return;
+    recovering = true;
+    const request = current;
+    const positionMs = request.kind === 'vod' ? lastTime : 0;
+    clearTimers();
+    verifying = null;
+    if (!budgetAllows(force)) {
+      const released = await releaseNative();
+      recovering = false;
+      setState(released === 'stuck' ? 'stuck' : 'idle');
+      emit({ type: 'failed', failure: released === 'stuck' ? 'RELEASE_FAILED' : reason, code, positionMs, generation: gen });
+      return;
+    }
+    recoveryAttempt++;
+    setState('recovering');
+    emit({ type: 'recovering', reason, attempt: recoveryAttempt, generation: gen });
+    const released = await releaseNative();
+    if (released === 'stuck') {
+      recovering = false; setState('stuck');
+      emit({ type: 'failed', failure: 'RELEASE_FAILED', code: 'release-not-none', positionMs, generation: gen });
+      return;
+    }
+    await sleep(policy.reopenDelayMs);
+    if (gen !== generation) { recovering = false; return; }
+    const result = await openAndVerify(request, request.kind === 'vod' ? Math.max(0, positionMs - 10000) : null);
+    recovering = false;
+    if (result.ok) emit({ type: 'recovered', generation: result.generation });
+    else if (result.failure !== 'CANCELLED') emit({ type: 'failed', failure: result.failure, code: result.code, positionMs, generation });
+  }
+
+  async function release(): Promise<'released' | 'stuck'> {
+    if (state === 'stuck') return 'stuck';
+    generation++;
+    clearTimers();
+    verifying = null;
+    cancelWaiters();
+    setState('releasing');
+    const result = await releaseNative();
+    current = null;
+    recovering = false;
+    setState(result === 'released' ? 'idle' : 'stuck');
+    return result;
+  }
+
+  return {
+    async start(request: PlaybackRequest): Promise<StartResult> {
+      if (state === 'stuck') return { ok: false, failure: 'PLAYER_STUCK', code: 'stuck' };
+      if (state !== 'idle' && state !== 'ended') return { ok: false, failure: 'BUSY', code: state };
+      current = request; reopenTimes = []; vodReopensUsed = 0; recoveryAttempt = 0;
+      return openAndVerify(request, request.startPositionMs);
+    },
+    release,
+    pause(): boolean {
+      if (state !== 'playing') return false;
+      try { port.pause(); } catch { return false; }
+      setState('paused');
+      return true;
+    },
+    resume(): boolean {
+      if (state !== 'paused') return false;
+      try { port.play(); } catch { return false; }
+      lastChangeAt = clock.now();
+      setState('playing');
+      return true;
+    },
+    seekBy(deltaMs: number): boolean {
+      if (!current || current.kind !== 'vod' || (state !== 'playing' && state !== 'paused')) return false;
+      let duration = 0, position = 0;
+      try { duration = port.getDuration(); position = port.getCurrentTime(); } catch { return false; }
+      if (!(duration > 0)) return false;
+      const target = Math.max(0, Math.min(duration - 1000, position + deltaMs));
+      try { port.seekTo(target, () => { lastChangeAt = clock.now(); }, () => { /* Seek failure keeps playback. */ }); } catch { return false; }
+      return true;
+    },
+    tracks(): TrackInfo {
+      let info: AvPlayTrack[] = [];
+      try { info = port.getTotalTrackInfo?.() ?? []; } catch { info = []; }
+      const pick = (types: string[]) => info.filter(t => types.includes(t.type)).map(t => ({ index: t.index, label: String(t.extra_info ?? '').slice(0, 120) }));
+      return { audio: pick(['AUDIO']), text: pick(['TEXT', 'SUBTITLE']) };
+    },
+    selectAudio(index: number): boolean {
+      if (!port.setSelectTrack) return false;
+      try { port.setSelectTrack('AUDIO', index); return true; } catch { return false; }
+    },
+    selectSubtitle(index: number | 'off'): boolean {
+      try {
+        if (index === 'off') { if (!port.setSilentSubtitle) return false; port.setSilentSubtitle(true); return true; }
+        if (!port.setSelectTrack) return false;
+        port.setSelectTrack('TEXT', index); port.setSilentSubtitle?.(false); return true;
+      } catch { return false; }
+    },
+    /** R3: a network change reopens without consuming the reopen budget. */
+    notifyNetwork(online: boolean): void {
+      if (!online) { networkLost = true; return; }
+      if (networkLost && (state === 'playing' || state === 'paused')) { networkLost = false; void midstream(generation, 'STALL', 'network-change', true); }
+      networkLost = false;
+    },
+    onEvent(listener: (event: SessionEvent) => void): () => void { listeners.add(listener); return () => listeners.delete(listener); },
+    state: () => state,
+    generationLog: () => generationLog.slice(),
+    policy,
+  };
+}
+export type SessionController = ReturnType<typeof createSessionController>;
