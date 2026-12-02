@@ -17,3 +17,4 @@ export * from '../resolver/resolver';
 export * from '../catalog/unified';
 export * from '../search/index';
 export * from '../publisher/static-addon';
+export * from '../home/launcher';

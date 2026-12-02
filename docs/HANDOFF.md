@@ -1,6 +1,63 @@
 # LORI TV — Agent handoff
 
-## Current handoff — S0 records sync and S1 preparation, 2026-11-29
+## Current handoff — B5 core UI preview, LORI Home scope preservation, SDB check, 2026-12-02
+
+**Branch:** `checkpoint/b0-2026-11-21`, local commit only, **not pushed**. The previous HEAD was `6a0c2e2`.
+
+**LORI Home and debloat (requirement preserved, not implemented):**
+- [LORI_HOME_AND_DEBLOAT_SPEC](LORI_HOME_AND_DEBLOAT_SPEC.md) records all nine required items (H1–H9):
+  - custom Home screen;
+  - personalized launcher;
+  - installed-app discovery;
+  - launching and organization;
+  - favorites and shortcuts;
+  - hiding apps where supported;
+  - reversible debloat;
+  - restoration of original settings;
+  - Manager integration.
+- It separates launcher-level work (E6, LORI Home's own data only) from system-level debloating (E7: user-performed in Samsung's UI, one approved item at a time, with a baseline and a tested rollback).
+- It evaluates MIT reuse from Couch TV `3b92489` and Haven TV `e51b548`, and rejects the PC bridge hook and the DIAL/REST launch path by default.
+- **Tizen 10 and UE50M70HAUXXH compatibility is UNVERIFIED:** Couch TV documents only Tizen 6.0 and 9.0. An L2 read-only discovery check is proposed before E6.
+- E6 and E7 remain the final milestones. ROADMAP planning 14 and 15 link to the addendum. The Final-Spec-03 baseline is unchanged.
+- Architectural preparation: `apps/tv/src/home/launcher.ts` provides `AppCatalogPort`, filter and order rules, layout validation, the launch chain and a per-profile layout store with reset and rollback. It is tested on mocks only.
+
+**B5 core UI (fixture data, preview entry only):**
+- `apps/tv/src/ui/view-models.ts` covers:
+  - Home rails;
+  - one primary action per title (AC-DET-3, all six states);
+  - metadata-only titles never playable (AC-DET-4);
+  - the search grouping;
+  - the nearest surviving card;
+  - the Sources panel.
+- `apps/tv/src/ui/preview-app.ts` provides Home, Movies, Series, Details (with Sources), Search, Watchlist and Settings on the existing FocusManager, NavigationStack and remote input.
+- Build it with `node apps/tv/scripts/build-core-preview.mjs [--serve]`; the server listens on loopback 127.0.0.1:4175 only.
+- **Play does not start media.** It reports the WorkKey and start position the resolver would receive.
+- `main.ts` does not import it. The production stage was rebuilt and verified PASS, with 0 preview symbols in `app.js`.
+- **Browser check (in-app browser, 1600×900, keyboard):**
+  - first focus on the first rail card;
+  - Back closes Sources, then restores the exact origin card;
+  - "amelie" finds "Amélie Returns" as Not available, with no Play and no Sources;
+  - removing the middle Watchlist card focuses the next card;
+  - the English/Albanian toggle works;
+  - a series shows `Play S1 E1`.
+- This is not TV evidence.
+
+**Tests (Windows host, Node 24.11.1):**
+- `node --test` over `apps/tv/tests` except `uri-security`: **260/260 PASS** (251 before, plus 5 launcher and 4 view-model tests);
+- `tsc --noEmit`: exit 0;
+- H2 harness: 8/8.
+
+**SDB check, read-only, 2026-12-02 (nothing changed on the TV or PC):**
+- The address the user gave as the Developer Mode "Host PC IP" is **the TV's own address**, not the PC's: it answers ping (TTL 64) with ports 26101 and 8001 open, and the PC's Wi-Fi address is different.
+- `sdb connect <TV address>:26101` fails.
+- Likely cause: SDB accepts only the configured host PC, and the configured host is the TV itself. **The user must confirm or correct this; it was not changed.** (Addresses are not recorded here.)
+
+**Next physical action:**
+1. The user checks the Developer Mode Host PC IP on the TV.
+2. Re-run the read-only `sdb connect`.
+3. Request approval for S1 signing, the firewall rule, the lab server and installation.
+
+## Previous handoff — S0 records sync and S1 preparation, 2026-11-29
 
 **Branch:** `checkpoint/b0-2026-11-21`. This entry is part of the local S0 checkpoint commit, which **is not pushed**. The previous HEAD was `150fb69` ("preserve development state before Samsung experiments"). `main` remains `a9c80f7`. The 2026-11-06 entry below is historical; its heading is kept so existing links still work.
 

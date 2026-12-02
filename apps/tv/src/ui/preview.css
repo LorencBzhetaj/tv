@@ -1,0 +1,43 @@
+/* B5 core UI preview. Tokens follow UI_UX_SPEC (1600x900 baseline, 48 px safe margin, body 22, control 24,
+   title 48, poster 176x264, 3 px focus ring with 4 px offset, 140 ms motion). Not measured on the TV. */
+:root { color-scheme:dark; font-family:Arial,Helvetica,sans-serif; --bg:#07101e; --panel:#081322; --surface:#111f32; --raised:#16283e; --primary:#1672ed; --focus:#48a9ff; --text:#f1f6ff; --muted:#9db0c6; --border:#2b425d; color:var(--text); background:var(--bg); }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+html,body,#app { width:100%; height:100%; margin:0; overflow:hidden; }
+.core { display:grid; grid-template-columns:272px minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; height:100%; font-size:22px; line-height:1.4; background:radial-gradient(ellipse at 95% 0%,#112a50 0%,transparent 52%),var(--bg); }
+.core-nav { grid-row:1 / 3; display:flex; flex-direction:column; gap:4px; padding:48px 16px 48px 48px; background:var(--panel); border-right:1px solid var(--border); }
+.core-brand { font-size:28px; font-weight:700; margin-bottom:24px; }
+.core-note { margin-top:auto; color:var(--muted); font-size:18px; }
+.core-main { overflow:auto; padding:48px 48px 24px 32px; scroll-padding:48px; }
+.core-status { margin:0; padding:12px 48px 32px 32px; color:var(--muted); min-height:64px; }
+h1 { margin:0 0 24px; font-size:48px; line-height:1.2; letter-spacing:-.02em; }
+h2 { margin:24px 0 12px; font-size:30px; font-weight:600; }
+button,input { font:inherit; font-size:24px; color:var(--text); border:1px solid var(--border); border-radius:10px; background:var(--raised); min-height:56px; padding:12px 24px; cursor:pointer; transition:background 140ms ease-out,transform 140ms ease-out; }
+button:focus,input:focus { outline:3px solid var(--focus); outline-offset:4px; box-shadow:0 0 0 9px #48a9ff26; }
+.nav-item { text-align:left; background:transparent; border-color:transparent; font-size:22px; }
+.nav-item.selected { background:var(--primary); font-weight:600; }
+.primary { background:var(--primary); border-color:var(--primary); font-weight:600; }
+.rail-row { display:flex; gap:24px; overflow-x:auto; padding:12px 8px 16px; scrollbar-width:none; }
+.grid { display:grid; grid-template-columns:repeat(6,176px); gap:28px 24px; padding:12px 8px; }
+.card { position:relative; flex:0 0 176px; width:176px; padding:0; display:flex; flex-direction:column; text-align:left; background:transparent; border:none; border-radius:12px; }
+.card:focus { transform:scale(1.04); }
+.art { display:flex; align-items:center; justify-content:center; width:176px; height:264px; border-radius:12px; background:linear-gradient(160deg,#1b3352,#0d1a2b); color:var(--muted); font-size:18px; }
+.card.unavailable .art { opacity:.55; }
+.card-title { padding:8px 4px 0; font-size:20px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.badge { align-self:flex-start; margin:4px; padding:2px 10px; border-radius:999px; background:#1d3a5e; font-size:16px; }
+.badge.muted { background:#2a2f3a; color:var(--muted); }
+.progress { position:absolute; left:8px; right:8px; top:252px; height:6px; border-radius:3px; background:#ffffff33; }
+.progress::after { content:''; position:absolute; inset:0; width:calc(var(--p) * 100%); border-radius:3px; background:var(--focus); }
+.details { display:grid; grid-template-columns:264px minmax(0,1fr); gap:40px; }
+.details-art { width:264px; height:396px; border-radius:14px; background:linear-gradient(160deg,#1b3352,#0d1a2b); display:flex; align-items:center; justify-content:center; color:var(--muted); }
+.meta { color:var(--muted); margin:4px 0 12px; }
+.desc { max-width:60ch; }
+.availability { display:inline-block; padding:12px 24px; border-radius:10px; background:#2a2f3a; color:var(--muted); }
+.actions,.chips,.episodes,.settings { display:flex; flex-wrap:wrap; gap:16px; margin:16px 0; }
+.settings { flex-direction:column; align-items:flex-start; }
+.chip { font-size:20px; min-height:48px; padding:8px 20px; }
+.search-input { width:min(720px,100%); cursor:text; }
+.empty { color:var(--muted); }
+.sources { position:fixed; right:48px; top:48px; bottom:48px; width:560px; padding:32px; display:flex; flex-direction:column; gap:12px; background:var(--surface); border:1px solid var(--border); border-radius:16px; box-shadow:0 20px 60px #0009; }
+.sources button { text-align:left; }
+@media (prefers-reduced-motion: reduce) { * { transition:none !important; } .card:focus { transform:none; } }

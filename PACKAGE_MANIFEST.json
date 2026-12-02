@@ -5,7 +5,7 @@
   "status": "s1_prepared_hardware_session_awaiting_approval",
   "repository_url": "https://github.com/LorencBzhetaj/tv.git",
   "development_started": true,
-  "generated_date": "2026-11-29",
+  "generated_date": "2026-12-02",
   "scope": "Planning and branding assets only, excluding this manifest, .git metadata, application sources, generated output and ignored private machine configuration. Diagnostic source status is recorded in existing phase documents.",
   "files": [
     {
@@ -60,8 +60,8 @@
     },
     {
       "path": "docs/HANDOFF.md",
-      "bytes": 137741,
-      "sha256": "6ca7e152833986d9b09fe0ff9022f349065fd492f85de7bdf0b9b8450ac158bd"
+      "bytes": 141440,
+      "sha256": "68bc0c04976430fa1b88075775c9db4a5b100e1e901a6b907ca56e938f51a9a0"
     },
     {
       "path": "docs/HOW_TO_START_SQ.md",
@@ -72,6 +72,11 @@
       "path": "docs/LORI_CAST_SPEC.md",
       "bytes": 7598,
       "sha256": "b113a42ef9383f2873d1a959e158c3d628b224c9245c0ac2f30c8241b6ae629a"
+    },
+    {
+      "path": "docs/LORI_HOME_AND_DEBLOAT_SPEC.md",
+      "bytes": 12951,
+      "sha256": "472a2fc459aa3586a64111ebcf699203fb29b8e3615d0167bfd4a2fc51ad279f"
     },
     {
       "path": "docs/MASTER_PROMPT.md",
@@ -100,8 +105,8 @@
     },
     {
       "path": "docs/ROADMAP.md",
-      "bytes": 24285,
-      "sha256": "39805f1b56e1326274de11414bdbfd7ce70975d0bb03593d769e2b25aac9a81e"
+      "bytes": 25146,
+      "sha256": "7b1289569775340b0fb0639c2bcc88705c16f12f7331036df56a41148ecd3214"
     },
     {
       "path": "docs/TV_ENHANCEMENTS_SPEC.md",

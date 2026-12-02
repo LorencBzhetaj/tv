@@ -115,9 +115,13 @@ Unify posters, descriptions, genres, cast, ratings, seasons, episodes, details a
 
 Plan a personalized custom launcher app inspired by the user reference images: glass-style presentation, dynamic wallpaper, app shortcuts, time/weather, music and live sports scores, quick access to LORI TV, D-pad navigation and performance-conscious animation. Native Samsung Home replacement, Home-button interception and automatic startup require separate platform feasibility evidence. Acceptance requires responsive remote navigation, approved shortcut behavior and measured animation performance on the target.
 
+**Preserved scope (2026-12-02):** [LORI_HOME_AND_DEBLOAT_SPEC](LORI_HOME_AND_DEBLOAT_SPEC.md) records all nine required items: custom Home screen, personalized launcher, installed-app discovery, launching and organization, favorites and shortcuts, hiding apps, reversible debloat, restoration of original settings and Manager integration. It also separates launcher-level work from system-level work, evaluates MIT Couch TV and Haven reuse, and marks Tizen 10 compatibility UNVERIFIED. It remains a final milestone (E6) after the core media app is stable.
+
 ### Samsung safe debloat and optimization — NOT IMPLEMENTED
 
 Inventory installed apps, record a performance baseline, and propose removal only of unused removable apps, supported Home customization and supported background-activity reductions. Measure before and after, document reversibility and rollback, and obtain approval before device changes. Root, firmware, service-menu and system-level changes require separate risk assessment and explicit authorization. Acceptance requires measured impact and confirmed rollback paths.
+
+**Preserved scope (2026-12-02):** see [LORI_HOME_AND_DEBLOAT_SPEC §4](LORI_HOME_AND_DEBLOAT_SPEC.md#4-debloat-design-e7). System-level changes are performed by the user in Samsung's own UI, one approved item at a time, with a baseline record and a tested rollback. It remains the final milestone (E7).
 
 ### Planning labels and dependencies
 
