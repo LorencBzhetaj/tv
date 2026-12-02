@@ -1,0 +1,54 @@
+// Development identity entry ("LORI TV Dev", plan M1/M2). Same frame and screens as production plus:
+//  - the packaged test clip (played from inside the package: media-src 'self', no network);
+//  - the bundled LORI catalog, accepted with its TEST-ONLY signature because this build allows it.
+//    Production trust rejects that signature (catalog-service tests), so the key never becomes a
+//    production trust anchor. Rights-pending titles stay metadata-only and no media origin is approved;
+//  - the AVPlay session controller on the TV, or an HTML5 <video> stand-in in a desktop browser.
+import { mountFrame } from './frame';
+import type { PreferenceStorage } from './preferences';
+import { createCatalogService, loadBundledCatalog, localClips, type CatalogPart } from './app/catalog-service';
+import { html5AvPlay } from './app/html5-port';
+import type { PlayerHost } from './app/player-view';
+import { createSessionController, platformAvPlay } from './player/index';
+import { IndexedDbStore, MemoryStore, type KeyValueStore } from './storage/kv';
+import { createStores } from './storage/stores';
+import { createRecentSearches } from './search/index';
+import { sha256Text } from './util/sha256';
+
+declare const __LORI_BUNDLED_CATALOG__: string;
+interface TizenFs { filesystem?: { toURI(path: string): string } }
+const CLIP = 'media/lori-test-clip.mp4';
+/** Media origins this build's CSP and <access> allow. Empty until per-item rights approval (DEC-29). */
+const APPROVED_MEDIA_ORIGINS = new Set<string>();
+
+async function probe(kv: KeyValueStore): Promise<boolean> {
+  const timeout = new Promise<false>(resolve => setTimeout(() => resolve(false), 2000));
+  const check = (async () => { await kv.put('probe', 1); return (await kv.get('probe')) === 1; })().catch(() => false);
+  return Promise.race([check, timeout]);
+}
+
+async function start(): Promise<void> {
+  const bootStatus = document.getElementById('boot-status'), host = document.getElementById('app');
+  if (!bootStatus || !host) throw new Error('Required boot elements are missing.');
+  let storage: PreferenceStorage | undefined;
+  try { storage = window.localStorage; } catch { /* Session-only preferences remain usable. */ }
+  let kv: KeyValueStore = new MemoryStore();
+  try { const idb = new IndexedDbStore(window.indexedDB); if (await probe(idb)) kv = idb; } catch { /* Memory fallback; the footer says so. */ }
+
+  const native = platformAvPlay(window as never);
+  const tizen = (window as unknown as { tizen?: TizenFs }).tizen;
+  const clipUri = native && tizen?.filesystem ? tizen.filesystem.toURI(`wgt-package/${CLIP}`) : CLIP;
+  const parts: CatalogPart[] = [localClips([{ id: 'lori-test-clip', title: 'LORI Test Clip', description: 'Generated test pattern (CC0) with a public-domain tone. 12 seconds, H.264/AAC, packaged with the app.', year: 2026, genres: ['Test'], uri: clipUri }])];
+  const bundled = await loadBundledCatalog({ files: JSON.parse(__LORI_BUNDLED_CATALOG__) as Record<string, string> }, { allowTestSignature: true, approvedMediaOrigins: APPROVED_MEDIA_ORIGINS, sha256: sha256Text });
+  if (bundled.ok) parts.push(bundled.part); else console.warn('Bundled catalog rejected:', bundled.reason);
+
+  let surface: HTMLElement, port;
+  if (native) { const object = document.createElement('object'); object.type = 'application/avplayer'; surface = object; port = native; }
+  else { const video = document.createElement('video'); video.playsInline = true; video.preload = 'none'; surface = video; port = html5AvPlay(video); }
+  const player: PlayerHost = { controller: createSessionController(port, { rect: () => [0, 0, 1920, 1080] }), surface };
+
+  mountFrame(host, { build: 'dev', catalog: createCatalogService(parts), stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb',
+    profileId: () => 'default', now: () => new Date().toISOString() }, { storage, player });
+  bootStatus.dataset.state = 'ready';
+}
+void start().catch(error => { const s = document.getElementById('boot-status'); if (s) { s.textContent = `LORI TV Dev failed to start: ${String((error as Error)?.message ?? error)}`; s.className = ''; } });

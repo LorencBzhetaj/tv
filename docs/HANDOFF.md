@@ -1,6 +1,69 @@
 # LORI TV — Agent handoff
 
-## Current handoff — B5 core UI preview, LORI Home scope preservation, SDB check, 2026-12-02
+## Current handoff — Integrated LORI TV app (M0–M3 host scope), 2026-12-03
+
+**Branch:** `checkpoint/b0-2026-11-21`, local commit only, **not pushed**. The previous HEAD was `0fb5246`.
+
+**What is new:** the first integrated application. The screens, the catalog, the resolver, the session controller and progress now run inside the real app frame (`main.ts`), not in separate previews.
+- `apps/tv/src/frame.ts` hosts the screens and the player:
+  - The Home, Movies, Series, Search, Watchlist and Settings navigation is enabled, including the header Search button.
+  - Live TV, TV Guide, Sports, Favorites and Profiles stay disabled ("later milestone").
+  - Settings is now a screen.
+  - Back priority: dialog → player → Sources → menu → route → Home → exit confirmation.
+- `apps/tv/src/app/screens.ts` holds the B5 screens, promoted from the preview and fed by `CatalogService` and the stores. The fixtures, `preview-app.ts`, `preview.css`, `dev-core-preview.ts` and `build-core-preview.mjs` were removed.
+- `apps/tv/src/app/catalog-service.ts`:
+  - **bundled catalog trust:** every file is checked against the control's SHA-256 list (pure `util/sha256.ts`), and the whole catalog is rejected on any mismatch;
+  - the **test-only signature is accepted only when the build sets `allowTestSignature`**. Production trust rejects it (`TEST_SIGNATURE_REJECTED`), and any other scheme gives `SIGNATURE_UNVERIFIED` until DEC-10. The test key therefore never becomes a production trust anchor;
+  - packaged local clips;
+  - Lane A play-time decision = "arrived through a verified catalog part".
+- `apps/tv/src/app/playback.ts`:
+  - resolver → session controller, with formats limited to MP4/HLS;
+  - Lane A only (no user sources yet);
+  - progress saved every 30 s, on end and on stop;
+  - `stop()` is the release barrier.
+- `apps/tv/src/app/player-view.ts`: the player overlay with Play/Pause, −10 s/+10 s, Audio, Subtitles and Close. Back closes it **only after the player reports released**; otherwise the overlay stays with a message. Failures show the resolver outcome.
+- **Two identities from one source:**
+  - **Production** (`main.ts`, `O12p0Tvvrb.LORITVProduction`) is unchanged in identity, CSP and privileges (none). It has no player, an empty catalog and session-only stores. Home says that reviewed content appears once approved.
+  - **LORI TV Dev** (`main-dev.ts` with `scripts/build-dev-stage.mjs`):
+    - id `LoriDv0001.LORITVDev`;
+    - the only privilege is `filesystem.read`;
+    - **no `<access>`, no internet privilege, `connect-src 'none'`, `media-src 'self'`**.
+    - It contains the packaged 12 s test clip (the same fixture as 09B, SHA `c32fcd38…`, CC0/PD per its LICENSE) and the bundled LORI Archive catalog (test-signed).
+    - Its stage is `apps/tv/Build/dev` (ignored), and `--serve` serves it on loopback 127.0.0.1:4176 only.
+- **Content availability, stated plainly:**
+  - The only playable title is the packaged test clip.
+  - The two LORI Archive titles are **rights-pending**, so they appear as "Not available", with no Play and no Sources.
+  - No media origin is approved, and commercial streaming content is not available.
+  - Admitting any remote title needs the user's per-item rights approval (DEC-29), plus a CSP/`<access>` change for that origin in the dev identity only.
+- **Pilots are legacy:**
+  - `dev-avplay.ts`, `dev-hls*.ts`, `dev-live-hls*.ts`, `dev-movies.ts` and `dev-playback.ts`, with their stage scripts, are kept only for S1 hardware rows and as a fallback.
+  - They are superseded by `player/` and `app/` and are deleted after the integrated player passes on hardware (P2).
+
+**Tests (Windows host, Node 24.11.1):**
+- `node --test tests/*.test.mjs`, **including `uri-security`**: 273/273 PASS. This adds `app-catalog` 5, `app-playback` 4 and `dev-stage` 3 tests; m2 and navigation-stack expectations were updated for the enabled navigation and the Settings screen.
+- `tsc --noEmit` exits 0, and the production `build.mjs` stage verifies PASS.
+- The DOM test double now evaluates bundles in one vm realm (with `URL`, `TextDecoder` and an in-realm `TextEncoder`).
+
+**Browser check** (in-app browser, 1600×900, keyboard, LORI TV Dev with the HTML5 `<video>` stand-in):
+- Home rail → Details → Play: the test clip plays, 00:04 / 00:12 after 4 s;
+- Back released the player and returned to Details;
+- add/remove Watchlist works;
+- Sources opens and closes with Back;
+- Movies lists 1 playable title and 2 "Not available";
+- searching "night" gives Not available only;
+- the Albanian and Standard View settings work.
+- **This is not TV evidence.** AVPlay on the UE50M70HAUXXH is decided by S1 (H6, H7, H11) and P2.
+
+**Not done or open:**
+- No signing, install, LAN server, firewall change or push.
+- Media keys are handled only if the platform delivers them; `tv.inputdevice` registration was not added.
+- IndexedDB is used by the dev build when a probe succeeds, with a session-only fallback and a footer note. It is unverified on the TV (S1-1..4).
+
+**Next physical action:**
+1. The user approves S1 Steps A–D.
+2. After that, P2: sign and install "LORI TV Dev" (needs approval), then browse, play the test clip, Back during prepare and play, and a 1 h soak.
+
+## Previous handoff — B5 core UI preview, LORI Home scope preservation, SDB check, 2026-12-02
 
 **Branch:** `checkpoint/b0-2026-11-21`, local commit only, **not pushed**. The previous HEAD was `6a0c2e2`.
 

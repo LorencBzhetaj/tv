@@ -3,10 +3,10 @@ import vm from 'node:vm';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { stage } from '../scripts/lib.mjs';
-export async function boot(storage) {
+export async function boot(storage, bundle = path.join(stage,'app.js')) {
   let doc;
   class Element {
-    constructor(tag) { this.tagName=tag.toUpperCase(); this.children=[]; this.attributes={}; this.listeners={}; this.dataset={}; this.hidden=false; this.disabled=false; this.inert=false; this.scrollTop=0; this.textContent=''; this.value=''; this.style={values:{},setProperty:(k,v)=>{this.style.values[k]=v;}}; }
+    constructor(tag) { this.tagName=tag.toUpperCase(); this.children=[]; this.attributes={}; this.listeners={}; this.dataset={}; this.hidden=false; this.disabled=false; this.inert=false; this.scrollTop=0; this.textContent=''; this.classList={add:c=>{this.className=[this.className,c].filter(Boolean).join(' ');}}; this.value=''; this.style={values:{},setProperty:(k,v)=>{this.style.values[k]=v;}}; }
     append(...nodes) { for(const node of nodes){node.parent=this;this.children.push(node);} }
     setAttribute(k,v) { this.attributes[k]=String(v); }
     removeAttribute(k) { delete this.attributes[k]; }
@@ -31,7 +31,10 @@ export async function boot(storage) {
   const win={localStorage:storage,innerWidth:1600,innerHeight:900,listeners:{},addEventListener(k,fn){(this.listeners[k]??=[]).push(fn);},removeEventListener(k,fn){this.listeners[k]=(this.listeners[k]??[]).filter(f=>f!==fn);}};
   doc.listeners={};doc.addEventListener=win.addEventListener;doc.removeEventListener=win.removeEventListener;
   let clock=0;
-  const context={document:doc,window:win,HTMLElement:Element,performance:{now:()=>clock},structuredClone};
-  vm.runInNewContext(await fs.readFile(path.join(stage,'app.js'),'utf8'),context);
+  const context={document:doc,window:win,HTMLElement:Element,performance:{now:()=>clock},structuredClone,TextDecoder,URL,setTimeout,clearTimeout,console,__utf8:t=>[...Buffer.from(t,'utf8')]};
+  vm.createContext(context);
+  // TextEncoder inside the realm so byte arrays pass the app's own Uint8Array checks.
+  vm.runInContext('globalThis.TextEncoder=class{encode(t){return new Uint8Array(__utf8(String(t)));}};',context);
+  vm.runInContext(await fs.readFile(bundle,'utf8'),context);
   return {document:doc,window:win,host,status,get:id=>doc.getElementById(id),tick:ms=>{clock+=ms;}};
 }

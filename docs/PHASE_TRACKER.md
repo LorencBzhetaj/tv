@@ -1,5 +1,19 @@
 # LORI TV — Phase tracker
 
+## Integrated app gate — 2026-12-03
+
+**M0–M3 host scope COMPLETE locally (not pushed). Nothing is physically verified.**
+- The integrated app is done:
+  - the screens, the bundled catalog trust, the resolver, the session controller, progress and the player overlay run in the app frame;
+  - two identities: production (network-locked, no player, no privileges) and LORI TV Dev (`filesystem.read`, `connect-src 'none'`, `media-src 'self'`).
+- Host evidence: 273/273 Node tests including `uri-security`, `tsc` exit 0, production and dev stages verify PASS. The browser walkthrough PASSED (not TV evidence).
+- Content: only the packaged test clip plays. The LORI Archive titles are rights-pending and metadata-only, and no commercial content is available.
+- **Blocked on the user:**
+  - S1 Steps A–D;
+  - per-item rights approval;
+  - P2 sign and install of LORI TV Dev.
+- DEC-24 remains BLOCKED.
+
 ## S0 records gate — 2026-11-29
 
 **S0 COMPLETE locally (not pushed). S1 PREPARED, NOT EXECUTED.**

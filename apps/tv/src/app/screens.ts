@@ -1,0 +1,239 @@
+// Integrated screens (plan M1): Home rails, Movies, Series, Search, Watchlist, Settings and Details,
+// rendered into the frame's content area on the frame's FocusManager and NavigationStack. Promoted
+// from the B5 preview; data comes from the CatalogService and stores, never from fixtures. Metadata
+// never makes a title playable: Play exists only when the catalog verified a Lane A source.
+import type { FocusManager, FocusNode } from '../focus/focus-manager';
+import type { NavigationEntry, NavigationStack } from '../navigation/navigation-stack';
+import { format, translate, type Locale, type MessageKey } from '../locales';
+import type { Stores, ProgressRecord } from '../storage/stores';
+import type { createRecentSearches } from '../search/index';
+import { continueWatching } from '../progress/policy';
+import { homeModel, primaryAction, searchModel, nearestSurvivor, sourcesPanel, type Card, type PrimaryAction } from '../ui/view-models';
+import type { CatalogEntry } from '../catalog/unified';
+import type { WorkKey } from '../identity/work-key';
+import type { CatalogService } from './catalog-service';
+
+export type Screen = 'home' | 'movies' | 'series' | 'search' | 'watchlist' | 'settings' | 'details';
+export type NavScreen = Exclude<Screen, 'details'>;
+export const NAV_SCREENS: readonly NavScreen[] = ['home', 'movies', 'series', 'search', 'watchlist', 'settings'];
+
+export interface AppServices {
+  build: 'production' | 'dev';
+  catalog: CatalogService;
+  stores: Stores;
+  recent: ReturnType<typeof createRecentSearches>;
+  /** False when the store is session-only (IndexedDB unavailable or not yet verified for this build). */
+  persistent: boolean;
+  profileId(): string;
+  now(): string;
+}
+export interface ScreenFrame {
+  container: HTMLElement;
+  main: HTMLElement;
+  focus: FocusManager;
+  navigation: NavigationStack;
+  locale(): Locale;
+  /** Header and sidebar nodes for a screen scope; content row 0 links up into them. */
+  chrome(scope: string, firstContent: string | undefined, nav: NavScreen): FocusNode[];
+  /** Frame chrome follows the screen: title, selected nav item, Settings section visibility. */
+  showing(screen: Screen, nav: NavScreen): void;
+  /** Rows for the Settings screen (the frame's own preference controls). */
+  settingsRows(): string[][];
+  status(text: string): void;
+  play(entry: CatalogEntry, action: Extract<PrimaryAction, { kind: 'play' }>): void;
+}
+
+export function createScreens(f: ScreenFrame, s: AppServices) {
+  let screen: Screen = 'home', detailsKey: WorkKey | null = null, query = '', seq = 0, sourcesOpen = false;
+  const t = (key: MessageKey) => translate(f.locale(), key);
+  const navOf = (x: Screen): NavScreen => (x === 'details' ? (f.navigation.current.state.from as NavScreen | undefined) ?? 'home' : x);
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+  const btn = (id: string, text: string, cls = '') => { const b = el('button', cls, text); b.type = 'button'; b.id = id; return b; };
+  const clear = (node: HTMLElement) => { for (const child of [...node.children]) child.remove(); };
+  const content = (id: string): FocusNode['element'] => () => document.getElementById(id);
+
+  function graph(rows: string[][], initial: string | null): { scope: string; start: string } {
+    const scope = `screen-${screen}`, nav = navOf(screen), firstContent = rows[0]?.[0];
+    const nodes = f.chrome(scope, firstContent, nav);
+    const navId = `frame-nav-${nav}`;
+    const cell = (r: number, c: number) => { const row = rows[r]; return row ? row[Math.min(c, row.length - 1)] : undefined; };
+    rows.forEach((row, r) => row.forEach((id, c) => {
+      const up = (r ? cell(r - 1, c) : undefined) ?? 'frame-menu', down = cell(r + 1, c);
+      nodes.push({ id, region: 'content', element: content(id), neighbors: { left: c ? row[c - 1]! : navId, ...(row[c + 1] ? { right: row[c + 1]! } : {}), up, ...(down ? { down } : {}) } });
+    }));
+    const start = initial ?? firstContent ?? 'frame-menu';
+    f.focus.register({ id: scope, initial: start, fallback: 'frame-menu', nodes, scrollers: { main: () => f.main } });
+    return { scope, start };
+  }
+
+  function cardEl(c: Card, id: string) {
+    const b = btn(id, '', `card ${c.availability}`);
+    const art = el('span', 'art', c.posterUrl ? '' : t('noArtwork')); art.setAttribute('aria-hidden', 'true');
+    b.append(art, el('span', 'card-title', c.title));
+    if (c.badge) b.append(el('span', 'badge', c.badge));
+    else if (c.availability === 'unavailable') b.append(el('span', 'badge muted', t('unavailable')));
+    if (c.progress !== null) { const bar = el('span', 'progress'); bar.style.setProperty('--p', String(c.progress)); b.append(bar); }
+    b.addEventListener('click', () => { void go('details', c.workKey); });
+    return b;
+  }
+  function rail(title: string, cards: Card[], prefix: string) {
+    const section = el('section', 'rail'), row = el('div', 'rail-row');
+    section.append(el('h2', '', title), row);
+    const ids = cards.map((c, i) => { const id = `${prefix}-${i}`; row.append(cardEl(c, id)); return id; });
+    f.container.append(section);
+    return ids;
+  }
+  function grid(cards: Card[], prefix: string, cols = 6) {
+    const g = el('div', 'grid'), rows: string[][] = [];
+    cards.forEach((c, i) => { const id = `${prefix}-${i}`; g.append(cardEl(c, id)); (rows[Math.floor(i / cols)] ??= []).push(id); });
+    f.container.append(g);
+    return rows;
+  }
+  const plain = (e: CatalogEntry): Card => ({ workKey: e.workKey, title: e.title, posterUrl: e.posterUrl, availability: e.availability, badge: e.availability === 'handoff' ? e.offers[0]?.appName ?? null : null, progress: null });
+
+  async function render(preferred?: string | null, keepScroll = false): Promise<void> {
+    const mine = ++seq, profile = s.profileId();
+    const [progress, watchlist] = await Promise.all([s.stores.progress.all(profile), s.stores.watchlist.all(profile)]);
+    if (mine !== seq) return;
+    const top = f.main.scrollTop;
+    closeSources();
+    clear(f.container);
+    f.showing(screen, navOf(screen));
+    let rows: string[][] = [], initial: string | null = null;
+    const entries = s.catalog.entries;
+    if (screen === 'home') {
+      const model = homeModel(entries, { continueWatching: continueWatching(progress, s.catalog.episodes, s.now()), progress, watchlist });
+      for (const r of model.rails) rows.push(rail(t(r.id === 'live' ? 'live' : r.id), r.cards, `rail-${r.id}`));
+      if (!model.rails.length) f.container.append(el('p', 'empty', t('emptyLibrary')));
+    } else if (screen === 'movies' || screen === 'series') {
+      const kind = screen === 'movies' ? 'movie' : 'series';
+      const list = entries.filter(e => e.kind === kind).sort((a, b) => (a.availability === 'playable' ? 0 : 1) - (b.availability === 'playable' ? 0 : 1) || a.title.localeCompare(b.title, 'en'));
+      if (!list.length) f.container.append(el('p', 'empty', t('emptyLibrary')));
+      rows = grid(list.map(plain), `grid-${screen}`);
+    } else if (screen === 'watchlist') {
+      const list = watchlist.flatMap(w => { const e = s.catalog.get(w.workKey); return e ? [plain(e)] : []; });
+      if (!list.length) f.container.append(el('p', 'empty', t('emptyWatchlist')));
+      rows = grid(list, 'grid-watchlist');
+    } else if (screen === 'search') rows = await renderSearch(mine);
+    else if (screen === 'settings') rows = f.settingsRows();
+    else if (screen === 'details' && detailsKey) {
+      const entry = s.catalog.get(detailsKey);
+      if (entry) ({ rows, initial } = await renderDetails(entry, progress, watchlist.some(w => w.workKey === detailsKey)));
+    }
+    if (mine !== seq) return;
+    const { scope, start } = graph(rows, initial);
+    f.focus.activate(scope, preferred && document.getElementById(preferred) ? preferred : start);
+    f.main.scrollTop = keepScroll ? top : preferred ? f.main.scrollTop : 0;
+  }
+
+  async function renderDetails(e: CatalogEntry, progress: ProgressRecord[], inList: boolean) {
+    const wrap = el('section', 'details'), art = el('div', 'details-art', t('noArtwork')), body = el('div', 'details-body');
+    art.setAttribute('aria-hidden', 'true');
+    wrap.append(art, body); f.container.append(wrap);
+    body.append(el('h2', 'details-title', e.title));
+    const meta = [e.year, ...e.genres, e.rating ? `★ ${e.rating.value.toFixed(1)}` : null].filter(Boolean).join(' · ');
+    if (meta) body.append(el('p', 'meta', meta));
+    if (e.description) body.append(el('p', 'desc', e.description));
+    if (e.people.length) body.append(el('p', 'meta', `${t('cast')}: ${e.people.slice(0, 20).join(', ')}`));
+    const action = primaryAction(e, { locale: f.locale(), progress, episodes: s.catalog.episodes });
+    const actions = el('div', 'actions'), row: string[] = [];
+    if (action.kind === 'unavailable') body.append(el('p', 'availability', action.label));
+    else {
+      const p = btn('details-primary', action.label, 'primary');
+      p.addEventListener('click', () => { if (action.kind === 'play') f.play(e, action); else f.status(format(f.locale(), 'handoffLater', action.appName)); });
+      actions.append(p); row.push(p.id);
+    }
+    const w = btn('details-watchlist', inList ? t('removeWatchlist') : t('addWatchlist'));
+    w.addEventListener('click', async () => {
+      if (inList) await s.stores.watchlist.remove(s.profileId(), e.workKey); else await s.stores.watchlist.add(s.profileId(), e.workKey, s.now());
+      await render('details-watchlist', true);
+    });
+    actions.append(w); row.push(w.id);
+    const candidates = s.catalog.candidates(e.workKey);
+    const health = await Promise.all(candidates.map(c => s.stores.health.get(c.stableSourceId)));
+    const sources = sourcesPanel(e, candidates.map((c, i) => ({ stableSourceId: c.stableSourceId, label: c.name, quality: c.qualityLabel, lane: c.lane === 'user' ? 'user' as const : 'catalog' as const, lastFailureClass: health[i]?.lastFailureClass ?? null })));
+    if (sources.length) { const b = btn('details-sources', `${t('sources')} (${sources.length})`); b.addEventListener('click', () => openSources(sources)); actions.append(b); row.push(b.id); }
+    body.append(actions);
+    return { rows: [row], initial: row[0] ?? null };
+  }
+
+  function openSources(rows: ReturnType<typeof sourcesPanel>) {
+    const panel = el('section', 'sources'); panel.id = 'sources-panel'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-labelledby', 'sources-title');
+    const heading = el('h2', '', t('sources')); heading.id = 'sources-title'; panel.append(heading);
+    rows.forEach((r, i) => { const text = [r.label, r.quality, r.lane === 'user' ? t('mine') : t('lori'), r.note ? format(f.locale(), 'lastFailure', r.note.replace(/^last failure: /, '')) : null].filter(Boolean).join(' · '); const p = el('p', 'source-row', text); p.id = `source-${i}`; panel.append(p); });
+    const c = btn('sources-close', t('close')); c.addEventListener('click', () => closeSources()); panel.append(c);
+    f.main.append(panel); f.container.inert = true; sourcesOpen = true;
+    f.focus.register({ id: 'sources', initial: c.id, fallback: c.id, nodes: [{ id: c.id, region: 'dialog', element: content(c.id), neighbors: {} }] });
+    f.focus.push('sources');
+  }
+  /** Back/Close on the Sources panel. Returns whether a panel was open. */
+  function closeSources(restore = true): boolean {
+    if (!sourcesOpen) return false;
+    document.getElementById('sources-panel')?.remove(); f.container.inert = false; sourcesOpen = false;
+    if (restore) f.focus.pop();
+    return true;
+  }
+
+  async function renderSearch(mine: number): Promise<string[][]> {
+    const input = el('input', 'search-input'); input.id = 'search-input'; input.type = 'search'; input.value = query; input.setAttribute('aria-label', t('search')); input.autocomplete = 'off';
+    input.addEventListener('input', () => { query = input.value; void render('search-input', true); });
+    input.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.keyCode === 65376) void s.recent.add(s.profileId(), query); });
+    f.container.append(input);
+    const rows: string[][] = [['search-input']];
+    const chips = (ids: Array<[string, string, () => void]>) => { const r = el('div', 'chips'); f.container.append(r); rows.push(ids.map(([id, text, run]) => { const b = btn(id, text, 'chip'); b.addEventListener('click', run); r.append(b); return id; })); };
+    if (!query.trim()) {
+      const list = await s.recent.list(s.profileId());
+      if (mine !== seq || !list.length) return rows;
+      f.container.append(el('h2', '', t('recent')));
+      chips([...list.map((q, i): [string, string, () => void] => [`recent-${i}`, q, () => { query = q; void render('search-input'); }]),
+        ['recent-clear', t('clearRecent'), () => { void s.recent.clear(s.profileId()).then(() => render('search-input')); }]]);
+      return rows;
+    }
+    const index = s.catalog.index;
+    const suggestions = index.suggest(query);
+    if (suggestions.length) chips(suggestions.map((q, i): [string, string, () => void] => [`suggest-${i}`, q, () => { query = q; void s.recent.add(s.profileId(), q); void render('search-input'); }]));
+    const m = searchModel(index.search(query));
+    if (m.empty) {
+      f.container.append(el('p', 'empty', t('noResults')));
+      chips([['search-clear', t('clear'), () => { query = ''; void render('search-input'); }], ['search-edit', t('editSearch'), () => { f.focus.focus('search-input'); }]]);
+    }
+    for (const g of m.groups) rows.push(rail(t(g.id), g.cards, `result-${g.id}`));
+    if (m.people.length) { f.container.append(el('h2', '', t('people'))); chips(m.people.map((p, i): [string, string, () => void] => [`person-${i}`, `${p.name} (${p.count})`, () => { query = p.name; void render('search-input'); }])); }
+    return rows;
+  }
+
+  async function go(next: Screen, key: WorkKey | null = null): Promise<void> {
+    closeSources();
+    f.status('');
+    if (next === 'details') {
+      const from = navOf(screen);
+      if (!f.navigation.push({ screen: 'details', focus: null, state: { workKey: key, from } }, { screen, focus: f.focus.capture(), state: { workKey: detailsKey, from: navOf(screen) } })) return;
+      detailsKey = key;
+    } else { f.navigation.replace({ screen: next, focus: null, state: {} }); detailsKey = null; }
+    screen = next;
+    await render();
+  }
+
+  /** NavigationStack restore: previous screen with its focus and scroll (AC-WL-2 for removed cards). */
+  async function restore(entry: NavigationEntry): Promise<void> {
+    const prevScreen = screen, prevKey = detailsKey, origin = entry.focus?.node ?? null;
+    screen = entry.screen as Screen; detailsKey = (entry.state.workKey as WorkKey | null) ?? null;
+    let preferred = origin;
+    if (prevScreen === 'details' && screen === 'watchlist' && prevKey && origin && !(await s.stores.watchlist.has(s.profileId(), prevKey))) {
+      const left = (await s.stores.watchlist.all(s.profileId())).length, old = Array.from({ length: left + 1 }, (_, j) => `grid-watchlist-${j}`);
+      const survivor = nearestSurvivor(old, origin), at = old.indexOf(origin), si = survivor ? old.indexOf(survivor) : -1;
+      preferred = si < 0 ? 'frame-nav-watchlist' : `grid-watchlist-${si > at ? si - 1 : si}`;
+    }
+    await render(preferred);
+    if (entry.focus && preferred === origin) { const top = entry.focus.scroll.main?.top; if (typeof top === 'number') f.main.scrollTop = top; }
+  }
+
+  return {
+    go, restore, closeSources,
+    /** Re-render in place (language change, playback finished) keeping focus and scroll. */
+    refresh: (preferred?: string | null) => render(preferred ?? (document.activeElement as HTMLElement | null)?.id ?? null, true),
+    screen: () => screen,
+    nav: () => navOf(screen),
+  };
+}
+export type Screens = ReturnType<typeof createScreens>;

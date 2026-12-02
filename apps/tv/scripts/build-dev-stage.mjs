@@ -1,0 +1,115 @@
+// LORI TV Dev staging (plan M1): the integrated app under a separate development identity. Unsigned
+// stage only: no packaging, signing, install or launch. Production (Build/package) is untouched.
+//   node scripts/build-dev-stage.mjs            build Build/dev and verify it
+//   node scripts/build-dev-stage.mjs --serve    also serve it on 127.0.0.1:4176 for browser checks
+// Network: CSP connect-src 'none'; media-src 'self' (packaged clip only); no <access>, no internet
+// privilege. Remote media origins are added only after per-item rights approval (DEC-29).
+import fs from 'node:fs/promises';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+import { root, sha, inventory } from './lib.mjs';
+
+export const devStage = path.join(root, 'Build', 'dev');
+export const DEV_ID = 'LoriDv0001.LORITVDev';
+export const DEV_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'self'; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'";
+export const DEV_PRIVILEGES = ['http://tizen.org/privilege/filesystem.read'];
+export const devFiles = ['app.js', 'assets/icon.png', 'boot.css', 'config.xml', 'index.html', 'media/LICENSE.txt', 'media/lori-test-clip.mp4'];
+const CLIP_SHA = 'c32fcd38d73e657a11c7192b3964633e8fe6ce1e1fc09aa00e176550544eaa75';
+/** Fixed so the bundled catalog (and app.js) is reproducible. */
+const GENERATED_AT = '2026-12-03T00:00:00.000Z';
+
+async function bundledCatalog() {
+  const lib = await build({ entryPoints: [path.join(root, 'src/publisher/static-addon.ts')], bundle: true, platform: 'node', format: 'esm', target: 'node24', write: false });
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'lori-dev-publisher-'));
+  try {
+    const file = path.join(tmp, 'p.mjs'); await fs.writeFile(file, lib.outputFiles[0].contents);
+    const { buildStaticAddon } = await import(pathToFileURL(file).href);
+    const seed = JSON.parse(await fs.readFile(path.join(root, 'publisher/seeds/lori-archive.seed.json'), 'utf8'));
+    const hash = text => crypto.createHash('sha256').update(text, 'utf8').digest('hex');
+    // TEST-ONLY signature: accepted by the development identity only; production trust rejects it.
+    const result = buildStaticAddon(seed, { policySequence: 1, generatedAt: GENERATED_AT, userAddonsAllowed: false, includePending: false, sha256: hash,
+      sign: payload => ({ scheme: 'test-only', keyId: 'test:unsigned-stub', value: 'TEST-NOT-A-SIGNATURE:' + hash(payload) }) });
+    return Object.fromEntries(result.files);
+  } finally { await fs.rm(tmp, { recursive: true, force: true }); }
+}
+
+export async function buildDevStage() {
+  const outputRoot = path.join(root, 'Build');
+  await fs.mkdir(outputRoot, { recursive: true });
+  if (await fs.realpath(outputRoot) !== outputRoot || path.relative(root, devStage) !== path.join('Build', 'dev')) throw new Error('Unsafe dev output path.');
+  try { if (await fs.realpath(devStage) !== devStage) throw new Error('Dev staging must not be a link.'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const clip = await fs.readFile(path.resolve(root, '../../LORITVDiagnostic/media/video-test.mp4'));
+  if (sha(clip) !== CLIP_SHA) throw new Error('Unexpected test clip SHA-256');
+  const catalog = await bundledCatalog();
+  await fs.rm(devStage, { recursive: true, force: true });
+  await fs.mkdir(path.join(devStage, 'assets'), { recursive: true }); await fs.mkdir(path.join(devStage, 'media'));
+  await build({ entryPoints: [path.join(root, 'src', 'main-dev.ts')], outfile: path.join(devStage, 'app.js'), bundle: true, format: 'iife', platform: 'browser', target: 'chrome130', minify: true, sourcemap: false, legalComments: 'none',
+    define: { __LORI_BUNDLED_CATALOG__: JSON.stringify(JSON.stringify(catalog)) } });
+  await fs.copyFile(path.join(root, 'src/boot.css'), path.join(devStage, 'boot.css'));
+  await fs.copyFile(path.join(root, 'assets/icon.png'), path.join(devStage, 'assets/icon.png'));
+  await fs.writeFile(path.join(devStage, 'media/lori-test-clip.mp4'), clip);
+  await fs.copyFile(path.resolve(root, '../../LORITVDiagnostic/media/LICENSE.txt'), path.join(devStage, 'media/LICENSE.txt'));
+  const prod = await fs.readFile(path.join(root, 'index.html'), 'utf8');
+  const html = prod.replace(/content="default-src[^"]*"/, `content="${DEV_CSP}"`).replace('<title>LORI TV</title>', '<title>LORI TV Dev</title>')
+    .replace('<link rel="stylesheet" href="boot.css">', '<link rel="stylesheet" href="boot.css">\n  <script src="$WEBAPIS/webapis/webapis.js"></script>');
+  await fs.writeFile(path.join(devStage, 'index.html'), html);
+  await fs.writeFile(path.join(devStage, 'config.xml'), `<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="urn:lori-tv:dev" version="0.1.0" viewmodes="maximized">
+   <name>LORI TV Dev</name>
+   <icon src="assets/icon.png"></icon>
+   <content src="index.html"></content>
+   <tizen:content-security-policy>${DEV_CSP}</tizen:content-security-policy>
+   <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"></tizen:setting>
+   <tizen:application id="${DEV_ID}" package="${DEV_ID.split('.')[0]}" required_version="10.0"></tizen:application>
+   <tizen:profile name="tv-samsung"></tizen:profile>
+${DEV_PRIVILEGES.map(p => `   <tizen:privilege name="${p}"></tizen:privilege>`).join('\n')}
+</widget>
+`);
+  const hashes = {};
+  for (const name of devFiles) hashes[name] = sha(await fs.readFile(path.join(devStage, name)));
+  await fs.writeFile(path.join(outputRoot, 'dev-inventory.json'), JSON.stringify(hashes, null, 2) + '\n');
+  return verifyDevStage();
+}
+
+export async function verifyDevStage() {
+  const files = await inventory(devStage);
+  if (JSON.stringify(files) !== JSON.stringify(devFiles)) throw new Error(`Unexpected/missing dev staging files: ${files.join(',')}`);
+  const record = JSON.parse(await fs.readFile(path.join(root, 'Build', 'dev-inventory.json'), 'utf8'));
+  for (const name of devFiles) if (sha(await fs.readFile(path.join(devStage, name))) !== record[name]) throw new Error(`Dev staging mismatch: ${name}`);
+  const xml = await fs.readFile(path.join(devStage, 'config.xml'), 'utf8'), html = await fs.readFile(path.join(devStage, 'index.html'), 'utf8');
+  if (!xml.includes(`id="${DEV_ID}"`) || xml.includes('O12p0Tvvrb')) throw new Error('Dev identity is not separate from production.');
+  if (/<access\b/.test(xml) || /privilege\/internet/.test(xml)) throw new Error('Dev stage must not open the network before rights approval.');
+  const privileges = [...xml.matchAll(/<tizen:privilege name="([^"]+)"/g)].map(m => m[1]);
+  if (JSON.stringify(privileges) !== JSON.stringify(DEV_PRIVILEGES)) throw new Error(`Unexpected dev privileges: ${privileges.join(',')}`);
+  if (!xml.includes(DEV_CSP) || !html.includes(DEV_CSP)) throw new Error('Dev CSP mismatch.');
+  if (sha(await fs.readFile(path.join(devStage, 'media/lori-test-clip.mp4'))) !== CLIP_SHA) throw new Error('Test clip mismatch.');
+  return files;
+}
+
+function serve(port = 4176) {
+  const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.mp4': 'video/mp4', '.txt': 'text/plain', '.xml': 'application/xml' };
+  http.createServer(async (req, res) => {
+    try {
+      const rel = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname).replace(/^\/+/, '') || 'index.html';
+      if (!devFiles.includes(rel)) { res.writeHead(404).end(); return; }
+      const body = await fs.readFile(path.join(devStage, rel));
+      const headers = { 'Content-Type': types[path.extname(rel)] ?? 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
+      if (rel === 'index.html') headers['Content-Security-Policy'] = DEV_CSP;
+      const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+      if (range) {
+        const startAt = range[1] ? Number(range[1]) : body.length - Number(range[2]), end = range[1] && range[2] ? Math.min(Number(range[2]), body.length - 1) : body.length - 1;
+        res.writeHead(206, { ...headers, 'Content-Range': `bytes ${startAt}-${end}/${body.length}`, 'Content-Length': end - startAt + 1 }).end(body.subarray(startAt, end + 1));
+      } else res.writeHead(200, { ...headers, 'Content-Length': body.length }).end(body);
+    } catch { res.writeHead(500).end(); }
+  }).listen(port, '127.0.0.1', () => console.log(`LORI TV Dev preview: http://127.0.0.1:${port}/ (loopback only)`));
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const files = await buildDevStage();
+  console.log(`PASS: LORI TV Dev stage (${files.length} files, ${DEV_ID}, connect-src 'none', media-src 'self'). No package/sign/install.`);
+  if (process.argv.includes('--serve')) serve();
+}

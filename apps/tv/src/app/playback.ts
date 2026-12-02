@@ -1,0 +1,80 @@
+// Playback engine for the integrated app (plan M2): Resolver → Session Controller, with progress
+// persistence. DOM-free so it is host-testable with the strict AVPlay mock. Gate decisions come from
+// the verified catalog (Lane A) only; there are no user sources in this build yet.
+import { createResolver, type ResolveOutcome, type ResolveStatus } from '../resolver/resolver';
+import { gateCandidate, type GateContext } from '../resolver/gate';
+import { rankCandidates } from '../resolver/ranking';
+import type { SessionController, SessionEvent } from '../player/session-controller';
+import type { Stores, SourceHealth } from '../storage/stores';
+import type { MediaFormat } from '../providers/contracts';
+import { nextProgress } from '../progress/policy';
+import type { WorkKey } from '../identity/work-key';
+import type { CatalogService } from './catalog-service';
+
+/** Formats with Samsung playback evidence from the 09B (MP4) and 10A (HLS) pilots; TS waits for H10. */
+export const PLAYABLE_FORMATS: ReadonlySet<MediaFormat> = new Set<MediaFormat>(['mp4', 'hls']);
+export const PROGRESS_SAVE_MS = 30000;
+
+export function createPlaybackEngine(o: {
+  controller: SessionController; catalog: CatalogService; stores: Stores; profileId: () => string;
+  nowMs?: () => number; onStatus?: (s: ResolveStatus) => void; onEvent?: (e: SessionEvent) => void;
+}) {
+  const nowMs = o.nowMs ?? (() => Date.now());
+  const iso = () => new Date(nowMs()).toISOString();
+  let current: { workKey: WorkKey; sourceId: string | null; positionMs: number; durationMs: number; savedAt: number } | null = null;
+  const gateCtx: GateContext = {
+    laneA: id => o.catalog.laneA(id), userSource: () => null, credentialAvailable: () => false, userAddonsAllowed: false,
+    revoked: { urls: new Set(), stableIds: new Set() }, countryAlpha3: null, formats: PLAYABLE_FORMATS,
+  };
+  let healthCache = new Map<string, SourceHealth>();
+  const resolver = createResolver({
+    collect: async workKey => o.catalog.candidates(workKey as WorkKey),
+    gate: c => gateCandidate(c, gateCtx),
+    rank: list => rankCandidates(list, { prefs: { sourceOrder: [], preferredLabels: [], qualityCap: null, preferredAudio: [], preferUserSources: false },
+      health: healthCache, nowMs: nowMs(), preferredAudio: [], individualEvidence: new Set(), providerPriority: new Map() }),
+    controller: o.controller, health: o.stores.health, now: nowMs,
+    onStatus: s => { if (s.type === 'playing' && current) current.sourceId = s.stableSourceId; o.onStatus?.(s); },
+  });
+
+  async function save(ended = false): Promise<void> {
+    const c = current;
+    if (!c || !(c.durationMs > 0)) return;
+    const record = nextProgress(c.workKey, c.positionMs, c.durationMs, ended, iso(), c.sourceId);
+    c.savedAt = nowMs();
+    if (record) await o.stores.progress.put(o.profileId(), record).catch(() => undefined);
+  }
+  o.controller.onEvent(e => {
+    if (current && e.type === 'position') {
+      current.positionMs = e.ms; current.durationMs = e.durationMs;
+      if (nowMs() - current.savedAt >= PROGRESS_SAVE_MS) void save();
+    }
+    if (current && e.type === 'ended') void save(true);
+    o.onEvent?.(e);
+  });
+
+  return {
+    async play(workKey: WorkKey, startMs: number): Promise<ResolveOutcome> {
+      const ids = o.catalog.candidates(workKey).map(c => c.stableSourceId);
+      healthCache = new Map(await Promise.all(ids.map(async id => [id, await o.stores.health.get(id)] as const)));
+      current = { workKey, sourceId: null, positionMs: startMs, durationMs: 0, savedAt: nowMs() };
+      const outcome = await resolver.resolve({ workKey, kind: 'vod', startPositionMs: startMs > 0 ? startMs : null });
+      if (outcome.kind !== 'playing') { current = null; resolver.end(); }
+      return outcome;
+    },
+    /** Release barrier: progress is saved, then the player must reach NONE before the UI leaves. */
+    async stop(): Promise<'released' | 'stuck'> {
+      await save();
+      const result = await o.controller.release();
+      if (result === 'released') { current = null; resolver.end(); }
+      return result;
+    },
+    togglePause: () => (o.controller.state() === 'paused' ? o.controller.resume() : o.controller.pause()),
+    seekBy: (ms: number) => o.controller.seekBy(ms),
+    tracks: () => o.controller.tracks(),
+    selectAudio: (i: number) => o.controller.selectAudio(i),
+    selectSubtitle: (i: number | 'off') => o.controller.selectSubtitle(i),
+    state: () => o.controller.state(),
+    playing: () => current?.workKey ?? null,
+  };
+}
+export type PlaybackEngine = ReturnType<typeof createPlaybackEngine>;

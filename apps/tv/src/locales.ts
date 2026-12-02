@@ -2,34 +2,60 @@ const en = {
   appTitle: 'LORI TV', home: 'Home', live: 'Live TV', guide: 'TV Guide', sports: 'Sports',
   movies: 'Movies', series: 'Series', search: 'Search', favorites: 'Favorites',
   watchlist: 'Watchlist', profiles: 'Profiles', settings: 'Settings', menu: 'Menu', closeMenu: 'Close menu',
-  navigation: 'Main navigation', later: 'Available in a later milestone', headline: 'Discover more. Watch your way.',
-  empty: 'Your library will appear here.', emptyCopy: 'Channels, movies and series will be added in a later milestone. Nothing plays automatically.',
+  navigation: 'Main navigation', later: 'Available in a later milestone',
   settingsTitle: 'Display & language', settingsCopy: 'Make LORI TV feel at home.',
   viewMode: 'View mode', viewCopy: 'Choose an open canvas or keep navigation in view.',
   full: 'Full View', standard: 'Standard View', language: 'Language', languageCopy: 'Change the interface language.', english: 'English', albanian: 'Shqip',
-  openSettings: 'Display settings', frameOnly: 'Interface frame · No catalog or playback',
-  pcHelp: 'PC preview: Tab / arrows · Enter · Esc closes Menu · F changes view',
+  buildProduction: 'LORI TV · Network locked · No playback in this build', buildDev: 'LORI TV Dev · Test content only',
+  pcHelp: 'PC preview: Tab / arrows · Enter · Esc goes back · F changes view',
   storageError: 'Preferences could not be saved. Changes apply for this session.', ready: 'Local production boot ready.',
+  sessionOnly: 'Progress and lists are kept for this session only.',
   cancel: 'Cancel', exitTitle: 'Close LORI TV?', exitCopy: 'Choose Cancel to keep using LORI TV.', exitApp: 'Exit application', exitUnavailable: 'Application exit is unavailable. Cancel to continue.',
+  continue: 'Continue Watching', elsewhere: 'On other apps', playable: 'Watch now', handoff: 'On other apps', unavailable: 'Not available',
+  people: 'People', addWatchlist: 'Add to Watchlist', removeWatchlist: 'Remove from Watchlist', sources: 'Sources', close: 'Close',
+  noResults: 'No results', clear: 'Clear', editSearch: 'Edit search', recent: 'Recent searches', clearRecent: 'Clear recent searches',
+  emptyWatchlist: 'Your Watchlist is empty.', emptyLibrary: 'No playable titles yet. Reviewed content appears here once it is approved.',
+  noArtwork: 'No artwork', cast: 'Cast', episodes: 'Episodes', lori: 'LORI', mine: 'My source', lastFailure: 'last failure: {0}',
+  handoffLater: '{0} opens from LORI in a later milestone.',
+  player: 'Player', play: 'Play', pause: 'Pause', back10: '−10 s', forward10: '+10 s', audio: 'Audio', subtitles: 'Subtitles', off: 'Off', closePlayer: 'Close player',
+  preparing: 'Preparing…', trying: 'Trying source {0} of {1}…', recovering: 'Reconnecting…', stopping: 'Stopping playback…', ended: 'Finished.',
+  playerStuck: 'The player did not stop yet. Press Back again in a moment.',
+  noSource: 'No playable source is available for this title.', allFailed: 'No source could be played. Try again later.', offline: 'The network is unavailable.',
+  playbackFailed: 'Playback stopped: {0}', noTracks: 'none',
 } as const;
 export type Locale = 'en' | 'sq';
 export type MessageKey = keyof typeof en;
 const sq: Record<MessageKey, string> = {
   appTitle: 'LORI TV', home: 'Kryefaqja', live: 'TV drejtpërdrejt', guide: 'Guida TV', sports: 'Sporte', movies: 'Filma', series: 'Seriale', search: 'Kërko', favorites: 'Të preferuarat',
   watchlist: 'Lista për shikim', profiles: 'Profilet', settings: 'Cilësimet', menu: 'Menuja', closeMenu: 'Mbyll menunë',
-  navigation: 'Navigimi kryesor', later: 'Ofrohet në një etapë të mëvonshme', headline: 'Zbulo më shumë. Shiko si të duash.',
-  empty: 'Biblioteka jote do të shfaqet këtu.', emptyCopy: 'Kanalet, filmat dhe serialet do të shtohen në një etapë të mëvonshme. Asgjë nuk luhet automatikisht.',
+  navigation: 'Navigimi kryesor', later: 'Ofrohet në një etapë të mëvonshme',
   settingsTitle: 'Pamja dhe gjuha', settingsCopy: 'Përshtate LORI TV sipas dëshirës.',
   viewMode: 'Mënyra e pamjes', viewCopy: 'Zgjidh hapësirë të plotë ose mbaje navigimin të dukshëm.',
   full: 'Pamje e plotë', standard: 'Pamje standarde', language: 'Gjuha', languageCopy: 'Ndrysho gjuhën e ndërfaqes.', english: 'English', albanian: 'Shqip',
-  openSettings: 'Cilësimet e pamjes', frameOnly: 'Korniza e ndërfaqes · Pa katalog apo riprodhim',
-  pcHelp: 'Provë në PC: Tab / shigjetat · Enter · Esc mbyll menunë · F ndryshon pamjen',
+  buildProduction: 'LORI TV · Rrjeti i bllokuar · Pa riprodhim në këtë version', buildDev: 'LORI TV Dev · Vetëm përmbajtje prove',
+  pcHelp: 'Provë në PC: Tab / shigjetat · Enter · Esc kthehet · F ndryshon pamjen',
   storageError: 'Cilësimet nuk u ruajtën. Ndryshimet vlejnë vetëm për këtë sesion.', ready: 'Aplikacioni lokal është gati.',
+  sessionOnly: 'Progresi dhe listat ruhen vetëm për këtë sesion.',
   cancel: 'Anulo', exitTitle: 'Ta mbyll LORI TV?', exitCopy: 'Anulo për të vazhduar përdorimin e ndërfaqes.', exitApp: 'Mbyll aplikacionin', exitUnavailable: 'Mbyllja e aplikacionit nuk është e disponueshme. Anulo për të vazhduar.',
+  continue: 'Vazhdo shikimin', elsewhere: 'Në aplikacione të tjera', playable: 'Shiko tani', handoff: 'Në aplikacione të tjera', unavailable: 'Jo në dispozicion',
+  people: 'Njerëz', addWatchlist: 'Shto në listë', removeWatchlist: 'Hiq nga lista', sources: 'Burimet', close: 'Mbyll',
+  noResults: 'Asnjë rezultat', clear: 'Pastro', editSearch: 'Ndrysho kërkimin', recent: 'Kërkimet e fundit', clearRecent: 'Pastro kërkimet',
+  emptyWatchlist: 'Lista jote është bosh.', emptyLibrary: 'Ende nuk ka tituj për t’u luajtur. Përmbajtja e shqyrtuar shfaqet këtu pasi miratohet.',
+  noArtwork: 'Pa imazh', cast: 'Aktorët', episodes: 'Episodet', lori: 'LORI', mine: 'Burimi im', lastFailure: 'dështimi i fundit: {0}',
+  handoffLater: '{0} hapet nga LORI në një etapë të mëvonshme.',
+  player: 'Luajtësi', play: 'Luaj', pause: 'Pauzë', back10: '−10 s', forward10: '+10 s', audio: 'Audio', subtitles: 'Titrat', off: 'Joaktive', closePlayer: 'Mbyll luajtësin',
+  preparing: 'Po përgatitet…', trying: 'Po provohet burimi {0} nga {1}…', recovering: 'Po rilidhet…', stopping: 'Po ndalet riprodhimi…', ended: 'Përfundoi.',
+  playerStuck: 'Luajtësi nuk u ndal ende. Shtyp Kthehu përsëri pas pak.',
+  noSource: 'Nuk ka burim të luajtshëm për këtë titull.', allFailed: 'Asnjë burim nuk u luajt. Provo më vonë.', offline: 'Rrjeti nuk është i disponueshëm.',
+  playbackFailed: 'Riprodhimi u ndal: {0}', noTracks: 'asnjë',
 };
 export const resources: Record<Locale, Readonly<Record<MessageKey, string>>> = { en, sq };
 export function translate(locale: Locale, key: string): string {
   if (!Object.hasOwn(en, key)) return `[${key}]`;
   const known = key as MessageKey;
   return resources[locale][known] || en[known];
+}
+/** Positional placeholders {0}, {1}…; arguments are plain text (never markup). */
+export function format(locale: Locale, key: MessageKey, ...args: Array<string | number>): string {
+  return translate(locale, key).replace(/\{(\d)\}/g, (_, i: string) => String(args[Number(i)] ?? ''));
 }
