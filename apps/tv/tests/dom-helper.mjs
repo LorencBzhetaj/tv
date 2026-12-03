@@ -1,5 +1,6 @@
 // Small DOM double for lifecycle/state assertions; layout is checked separately in a real browser.
 import vm from 'node:vm';
+import nodeCrypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { stage } from '../scripts/lib.mjs';
@@ -31,7 +32,7 @@ export async function boot(storage, bundle = path.join(stage,'app.js')) {
   const win={localStorage:storage,innerWidth:1600,innerHeight:900,listeners:{},addEventListener(k,fn){(this.listeners[k]??=[]).push(fn);},removeEventListener(k,fn){this.listeners[k]=(this.listeners[k]??[]).filter(f=>f!==fn);}};
   doc.listeners={};doc.addEventListener=win.addEventListener;doc.removeEventListener=win.removeEventListener;
   let clock=0;
-  const context={document:doc,window:win,HTMLElement:Element,performance:{now:()=>clock},structuredClone,TextDecoder,URL,setTimeout,clearTimeout,console,__utf8:t=>[...Buffer.from(t,'utf8')]};
+  const context={document:doc,window:win,HTMLElement:Element,performance:{now:()=>clock},structuredClone,TextDecoder,URL,setTimeout,clearTimeout,console,crypto:{getRandomValues:a=>{a.set(nodeCrypto.randomBytes(a.length));return a;}},__utf8:t=>[...Buffer.from(t,'utf8')]};
   vm.createContext(context);
   // TextEncoder inside the realm so byte arrays pass the app's own Uint8Array checks.
   vm.runInContext('globalThis.TextEncoder=class{encode(t){return new Uint8Array(__utf8(String(t)));}};',context);

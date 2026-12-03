@@ -1,6 +1,8 @@
 // Credential store for Lane B user sources (DEC-04, DEC-07). Descriptors keep only a handle; the
 // secret is read at transport/open time. WidgetData and KeyManager adapters follow the call shapes
 // probed by H8/H9; both are UNVERIFIED until S1. Session storage is the safe fallback.
+import { secureRandomBytes, secureToken, type RandomBytes } from '../util/secure-random';
+
 export interface CredentialStore {
   readonly kind: 'widgetdata' | 'keymanager' | 'session';
   readonly persistent: boolean;
@@ -59,10 +61,9 @@ export function selectCredentialStore(evidence: { widgetData: boolean; keyManage
   return new SessionCredentialStore();
 }
 
-export function newCredentialHandle(random: () => number = Math.random): string {
-  let s = 'cred-';
-  for (let i = 0; i < 24; i++) s += 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(random() * 36)] ?? 'a';
-  return s;
+/** Opaque handle for a stored secret: 24 secure random characters; throws if Web Crypto is missing. */
+export function newCredentialHandle(bytes: RandomBytes = secureRandomBytes): string {
+  return `cred-${secureToken(24, 'abcdefghijklmnopqrstuvwxyz0123456789', bytes)}`;
 }
 /** Redacts credential-bearing URL parts (Xtream path or query) for every log line. */
 export function redactUrl(url: string): string {

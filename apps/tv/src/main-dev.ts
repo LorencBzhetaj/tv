@@ -17,6 +17,7 @@ import { createStores } from './storage/stores';
 import { createHandoff, tizenAppCatalog } from './home/handoff';
 import { createRecentSearches } from './search/index';
 import { sha256Text } from './util/sha256';
+import { secureHex } from './util/secure-random';
 import { createLiveService } from './live/live-service';
 import { syntheticLive } from './live/synthetic-fixture';
 import { createSourceRegistry } from './sources/source-registry';
@@ -69,10 +70,8 @@ async function start(): Promise<void> {
   const credentials = selectCredentialStore({ widgetData: false, keyManager: true }, window as never);
   const sources = createSourceRegistry({ kv, credentials, networkAllowed: () => false, allowPrivateHttp: () => false, now: () => new Date().toISOString() });
   // M7 profiles and parental PIN (ADR-006, accepted 2026-12-03): every store follows the active profile.
-  // Salt and ids: Web Crypto on the TV; Math.random only where it is absent (host DOM double).
-  const bytes = (n: number) => { const c = (globalThis as { crypto?: Crypto }).crypto; return c?.getRandomValues ? c.getRandomValues(new Uint8Array(n)) : Uint8Array.from({ length: n }, () => Math.floor(Math.random() * 256)); };
-  const hex = (n: number) => Array.from(bytes(n), b => b.toString(16).padStart(2, '0')).join('');
-  const profiles = await createProfileService({ kv, sha256: sha256Text, now: () => Date.now(), randomId: () => hex(5), randomSalt: () => hex(16) });
+  // Salt and ids come only from Web Crypto; without it these calls throw and the action fails closed.
+  const profiles = await createProfileService({ kv, sha256: sha256Text, now: () => Date.now(), randomId: () => secureHex(5), randomSalt: () => secureHex(16) });
   mountFrame(host, { build: 'dev', live, sources, profiles, handoff: createHandoff(tizenAppCatalog(window as never)), catalog: createCatalogService(parts), stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
     profileId: () => profiles.activeId(), now: () => new Date().toISOString() }, { storage, player, optionalKeys: ['ChannelUp', 'ChannelDown', 'MediaPlayPause', 'MediaPlay', 'MediaPause'] });
   bootStatus.dataset.state = 'ready';

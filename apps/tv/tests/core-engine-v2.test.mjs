@@ -98,7 +98,7 @@ test('credentials: handles only, session fallback without S1 evidence, URL redac
   const store = c.selectCredentialStore({ widgetData: false, keyManager: false }, { webapis: { widgetdata: { write() {}, read() {}, remove() {} } } });
   assert.equal(store.kind, 'session');
   assert.equal(store.persistent, false);
-  const h = c.newCredentialHandle(() => 0.5);
+  const h = c.newCredentialHandle(n => new Uint8Array(n).fill(7));
   await store.put(h, 'secret');
   assert.equal(await store.get(h), 'secret');
   await assert.rejects(store.put('user:pass', 'x'), /INVALID_HANDLE/);

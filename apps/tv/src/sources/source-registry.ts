@@ -7,6 +7,7 @@ import type { KeyValueStore } from '../storage/kv';
 import { newCredentialHandle, redactUrl, type CredentialStore } from '../storage/credentials';
 import { xtreamServer } from '../providers/xtream';
 import { userStreamUrl } from '../live/user-m3u';
+import type { RandomBytes } from '../util/secure-random';
 
 export type SourceKind = 'm3u' | 'xtream';
 export interface SourceDescriptor { id: string; kind: SourceKind; name: string; display: string; credentialRef: string; enabled: boolean; addedAt: string }
@@ -16,7 +17,7 @@ export const SOURCE_LIMIT = 20;
 const KEY = 'sources/list';
 const SAFE_CRED = /^[A-Za-z0-9._~-]{1,128}$/;
 
-export function createSourceRegistry(o: { kv: KeyValueStore; credentials: CredentialStore; networkAllowed: () => boolean; allowPrivateHttp: () => boolean; now: () => string; random?: () => number }) {
+export function createSourceRegistry(o: { kv: KeyValueStore; credentials: CredentialStore; networkAllowed: () => boolean; allowPrivateHttp: () => boolean; now: () => string; randomBytes?: RandomBytes }) {
   const load = async () => (await o.kv.get<SourceDescriptor[]>(KEY)) ?? [];
   const save = (list: SourceDescriptor[]) => o.kv.put(KEY, list);
   const cleanName = (n: string) => n.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 64);
@@ -24,7 +25,7 @@ export function createSourceRegistry(o: { kv: KeyValueStore; credentials: Creden
     const list = await load();
     if (list.length >= SOURCE_LIMIT) return { ok: false, error: 'LIMIT' };
     if (list.some(s => s.kind === kind && s.display === display)) return { ok: false, error: 'DUPLICATE' };
-    const credentialRef = newCredentialHandle(o.random);
+    const credentialRef = newCredentialHandle(o.randomBytes);
     await o.credentials.put(credentialRef, secret);
     const source: SourceDescriptor = { id: `src-${credentialRef.slice(5, 17)}`, kind, name, display, credentialRef, enabled: true, addedAt: o.now() };
     await save([...list, source]);
