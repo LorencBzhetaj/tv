@@ -4,7 +4,7 @@ import { installRemoteInput, type RemoteAction, type KeyInput } from './input/re
 import { configureOptionalKeys, tizenInputDevice, requestApplicationExit } from './input/tizen-keys';
 import { FocusManager, eligible, type FocusNode } from './focus/focus-manager';
 import { NavigationStack } from './navigation/navigation-stack';
-import { createScreens, NAV_SCREENS, type AppServices, type NavScreen, type Screen } from './app/screens';
+import { createScreens, NAV_SCREENS, LIVE_SCREENS, type AppServices, type NavScreen, type Screen } from './app/screens';
 import { createPlayerView, type PlayerHost } from './app/player-view';
 
 export interface FrameOptions { storage?: PreferenceStorage | undefined; onExit?: ()=>boolean; player?: PlayerHost }
@@ -35,7 +35,7 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
   const navButtons = new Map<string,HTMLButtonElement>();
   for (const key of ['home','live','guide','sports','movies','series','search','favorites','watchlist','profiles','settings'] as const) {
     const control = button(key,'nav-item'); control.id = `frame-nav-${key}`;
-    if (!(NAV_SCREENS as readonly string[]).includes(key)) { control.disabled = true; named.push({node:control,attr:'title',key:'later'}); }
+    if (!(NAV_SCREENS as readonly string[]).includes(key) || (LIVE_SCREENS.has(key as NavScreen) && !services.live)) { control.disabled = true; named.push({node:control,attr:'title',key:'later'}); }
     navButtons.set(key,control); nav.append(control);
   }
   sidebar.append(nav);
@@ -124,10 +124,11 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
     settingsRows:()=>[['frame-view'],['frame-language'],['frame-quality']],
     status:text=>{status.textContent=text;},
     play:(entry,action)=>{if(player)void player.play(entry,action.workKey,action.startMs);},
+    playLive:id=>{if(player&&services.live)void player.playLive(services.live,id);},
   },services);
   const player=options.player?createPlayerView({parent:frame,focus,locale:()=>prefs.locale,services,host:options.player,
     covering:on=>{covered=on;frame.dataset.player=on?'open':'closed';document.documentElement.dataset.player=on?'open':'closed';render();},
-    closed:()=>{void screens.refresh('details-primary');},
+    closed:()=>{void screens.refresh(screens.screen()==='details'?'details-primary':null);},
   }):null;
   function setMenu(open: boolean): void {
     if (open === menuOpen || dialog || covered) return;

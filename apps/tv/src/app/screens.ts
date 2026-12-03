@@ -12,12 +12,16 @@ import { homeModel, primaryAction, searchModel, nearestSurvivor, sourcesPanel, t
 import type { CatalogEntry } from '../catalog/unified';
 import type { WorkKey } from '../identity/work-key';
 import type { CatalogService } from './catalog-service';
+import type { LiveService } from '../live/live-service';
 
 /** Samsung IME keys (S1 K1-1 measured Done = 65376). */
 export const IME_DONE = 65376, IME_CANCEL = 65385;
-export type Screen = 'home' | 'movies' | 'series' | 'search' | 'watchlist' | 'settings' | 'details';
+export type Screen = 'home' | 'live' | 'guide' | 'movies' | 'series' | 'search' | 'watchlist' | 'settings' | 'details';
 export type NavScreen = Exclude<Screen, 'details'>;
-export const NAV_SCREENS: readonly NavScreen[] = ['home', 'movies', 'series', 'search', 'watchlist', 'settings'];
+export const NAV_SCREENS: readonly NavScreen[] = ['home', 'live', 'guide', 'movies', 'series', 'search', 'watchlist', 'settings'];
+/** Live and Guide need a live source; without one (production today) their nav items stay disabled. */
+export const LIVE_SCREENS: ReadonlySet<NavScreen> = new Set(['live', 'guide']);
+const hhmm = (ms: number) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 export interface AppServices {
   build: 'production' | 'dev';
@@ -30,6 +34,8 @@ export interface AppServices {
   mediaApproved: ReadonlySet<string>;
   profileId(): string;
   now(): string;
+  /** Live TV channels and guide (M4). Null when no live source is configured. */
+  live?: LiveService | null;
 }
 export interface ScreenFrame {
   container: HTMLElement;
@@ -45,6 +51,8 @@ export interface ScreenFrame {
   settingsRows(): string[][];
   status(text: string): void;
   play(entry: CatalogEntry, action: Extract<PrimaryAction, { kind: 'play' }>): void;
+  /** Open a live channel in the player (zapping continues there). */
+  playLive(channelId: string): void;
 }
 
 export function createScreens(f: ScreenFrame, s: AppServices) {
@@ -109,6 +117,10 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       const model = homeModel(entries, { continueWatching: continueWatching(progress, s.catalog.episodes, s.now()), progress, watchlist });
       for (const r of model.rails) rows.push(rail(t(r.id === 'live' ? 'live' : r.id), r.cards, `rail-${r.id}`));
       if (!model.rails.length) f.container.append(el('p', 'empty', t('emptyLibrary')));
+    } else if ((screen === 'live' || screen === 'guide') && s.live) {
+      rows = screen === 'live' ? renderLive(s.live) : renderGuide(s.live);
+    } else if (screen === 'live' || screen === 'guide') {
+      f.container.append(el('p', 'empty', t('noChannels')));
     } else if (screen === 'movies' || screen === 'series') {
       const kind = screen === 'movies' ? 'movie' : 'series';
       const list = entries.filter(e => e.kind === kind).sort((a, b) => (a.availability === 'playable' ? 0 : 1) - (b.availability === 'playable' ? 0 : 1) || a.title.localeCompare(b.title, 'en'));
@@ -128,6 +140,53 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     const { scope, start } = graph(rows, initial);
     f.focus.activate(scope, preferred && document.getElementById(preferred) ? preferred : start);
     f.main.scrollTop = keepScroll ? top : preferred ? f.main.scrollTop : 0;
+  }
+
+  function originNote(live: LiveService) {
+    if (live.origin === 'synthetic') f.container.append(el('p', 'muted live-note', t('liveSynthetic')));
+  }
+  function watchChannel(live: LiveService, id: string) {
+    const c = live.get(id);
+    if (!c?.playable) { f.status(t('channelUnavailable')); return; }
+    f.playLive(id);
+  }
+  /** Live: one row per channel with Now/Next. Focusing never plays; OK opens the channel. */
+  function renderLive(live: LiveService): string[][] {
+    originNote(live);
+    const list = el('div', 'live-list'), now = Date.parse(s.now()), rows: string[][] = [];
+    if (!live.channels().length) f.container.append(el('p', 'empty', t('noChannels')));
+    live.channels().forEach((c, i) => {
+      const nn = live.nowNext(c.id, now), id = `live-ch-${i}`;
+      const b = btn(id, '', `channel${c.playable ? '' : ' unavailable'}`);
+      b.append(el('span', 'ch-number', String(c.number)), el('span', 'ch-name', c.name));
+      const info = nn.now ? `${t('nowLabel')}: ${nn.now.title} (${hhmm(nn.now.startMs)}–${hhmm(nn.now.stopMs)})${nn.next ? ` · ${t('nextLabel')}: ${nn.next.title}` : ''}` : t('noGuide');
+      b.append(el('span', 'ch-info', c.playable ? info : `${t('unavailable')} · ${info}`));
+      b.addEventListener('click', () => watchChannel(live, c.id));
+      list.append(b); rows.push([id]);
+    });
+    f.container.append(list);
+    return rows;
+  }
+  /** Guide: channel rows × programmes from the current slot on (up to 6 within 3 h). */
+  function renderGuide(live: LiveService): string[][] {
+    originNote(live);
+    const now = Date.parse(s.now()), g = el('div', 'guide'), rows: string[][] = [];
+    live.channels().forEach((c, ci) => {
+      const row = el('div', 'guide-row'), label = el('div', 'guide-channel', `${c.number} ${c.name}`), cells = el('div', 'guide-cells'), ids: string[] = [];
+      row.append(label, cells);
+      const progs = live.schedule(c.id, now, now + 3 * 3600000, 6);
+      if (!progs.length) cells.append(el('span', 'muted', t('noGuide')));
+      progs.forEach((p, pi) => {
+        const airing = p.startMs <= now && now < p.stopMs, id = `guide-${ci}-${pi}`;
+        const b = btn(id, '', `programme${airing ? ' airing' : ''}${c.playable ? '' : ' unavailable'}`);
+        b.append(el('span', 'prog-time', `${hhmm(p.startMs)}–${hhmm(p.stopMs)}`), el('span', 'prog-title', p.title));
+        b.addEventListener('click', () => { if (airing) watchChannel(live, c.id); else f.status(format(f.locale(), 'startsAt', hhmm(p.startMs), p.title)); });
+        cells.append(b); ids.push(id);
+      });
+      g.append(row); if (ids.length) rows.push(ids);
+    });
+    f.container.append(g);
+    return rows;
   }
 
   async function renderDetails(e: CatalogEntry, progress: ProgressRecord[], inList: boolean) {

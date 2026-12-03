@@ -16,6 +16,8 @@ import { IndexedDbStore, MemoryStore, type KeyValueStore } from './storage/kv';
 import { createStores } from './storage/stores';
 import { createRecentSearches } from './search/index';
 import { sha256Text } from './util/sha256';
+import { createLiveService } from './live/live-service';
+import { syntheticLive } from './live/synthetic-fixture';
 
 declare const __LORI_BUNDLED_CATALOG__: string;
 interface TizenFs { filesystem?: { toURI(path: string): string } }
@@ -54,7 +56,10 @@ async function start(): Promise<void> {
   else { const video = document.createElement('video'); video.playsInline = true; video.preload = 'none'; surface = video; port = html5AvPlay(video); }
   const player: PlayerHost = { controller: createSessionController(port, { rect: () => [0, 0, 1920, 1080], policy: S1_POLICY, allowUrl: url => mediaOriginApproved(url, mediaApproved) }), surface };
 
-  mountFrame(host, { build: 'dev', catalog: createCatalogService(parts), stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
+  // M4: synthetic Live TV until a legal live source is chosen (DEC-30); clearly labelled in the UI.
+  const fixture = syntheticLive({ clipUrl: clipUri, tracksUrl: tracksUri, nowMs: Date.now() });
+  const live = createLiveService({ ...fixture, playable: url => mediaOriginApproved(url, mediaApproved), origin: 'synthetic' });
+  mountFrame(host, { build: 'dev', live, catalog: createCatalogService(parts), stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
     profileId: () => 'default', now: () => new Date().toISOString() }, { storage, player });
   bootStatus.dataset.state = 'ready';
 }

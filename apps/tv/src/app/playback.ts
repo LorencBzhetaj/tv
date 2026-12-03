@@ -83,6 +83,13 @@ export function createPlaybackEngine(o: {
       if (outcome.kind !== 'playing') { current = null; resolver.end(); }
       return outcome;
     },
+    /** Live channel (M4): same final media gate as VOD; no resolver fallback, no progress. */
+    async playLive(c: { id: string; url: string }): Promise<{ ok: true } | { ok: false; reason: string }> {
+      if (!mediaOriginApproved(c.url, mediaOrigins)) return { ok: false, reason: 'MEDIA_ORIGIN_NOT_APPROVED' };
+      current = null;
+      const r = await o.controller.start({ stableSourceId: `live:${c.id}`, url: c.url, kind: 'live', startPositionMs: null });
+      return r.ok ? { ok: true } : { ok: false, reason: r.failure };
+    },
     /** Release barrier: progress is saved, then the player must reach NONE before the UI leaves. */
     async stop(): Promise<'released' | 'stuck'> {
       await save();

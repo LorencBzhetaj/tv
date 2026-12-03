@@ -12,6 +12,9 @@ import { createPlaybackEngine } from './playback';
 import { createSleepTimer, SLEEP_OPTIONS_MIN, type SleepOption } from '../live/sleep-timer';
 import { realScheduler } from '../player/session-controller';
 import type { AppServices } from './screens';
+import type { LiveService } from '../live/live-service';
+import { createZapper, type Zapper } from '../live/zapping';
+import { createStreamHealth, type HealthStatus } from '../live/stream-health';
 
 export interface PlayerHost {
   controller: SessionController;
@@ -22,7 +25,7 @@ export interface PlayerHost {
 export function createPlayerView(o: {
   parent: HTMLElement; focus: FocusManager; locale: () => Locale; services: AppServices; host: PlayerHost;
   /** Called with true while the overlay is up so the frame can make itself inert and transparent. */
-  covering: (on: boolean) => void; closed: (workKey: WorkKey) => void;
+  covering: (on: boolean) => void; closed: (workKey: WorkKey | null) => void;
 }) {
   const t = (k: MessageKey) => translate(o.locale(), k);
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string) => { const n = document.createElement(tag); if (cls) n.className = cls; return n; };
@@ -38,12 +41,16 @@ export function createPlayerView(o: {
   };
   title.id = 'player-title'; status.setAttribute('role', 'status'); track.append(fill);
   const buttons = el('div', 'player-buttons');
-  const ids = ['player-toggle', 'player-back10', 'player-forward10', 'player-audio', 'player-subtitles', 'player-sleep', 'player-close'] as const;
+  const ids = ['player-toggle', 'player-chdown', 'player-chup', 'player-back10', 'player-forward10', 'player-audio', 'player-subtitles', 'player-sleep', 'player-close'] as const;
   const b = Object.fromEntries(ids.map(id => { const n = el('button'); n.type = 'button'; n.id = id; buttons.append(n); return [id, n]; })) as Record<typeof ids[number], HTMLButtonElement>;
   bar.append(title, time, track, status, buttons); overlay.append(o.host.surface, caption, bar); o.parent.append(overlay);
   o.focus.register({ id: 'player', initial: 'player-toggle', fallback: 'player-close', nodes: ids.map((id, i) => ({ id, region: 'player', element: () => document.getElementById(id),
     neighbors: { ...(i ? { left: ids[i - 1]! } : {}), ...(ids[i + 1] ? { right: ids[i + 1]! } : {}) } })) });
 
+  // Live mode (M4): CH± zapping through the coalescing zapper; Stream Health drives the status line.
+  let live: { service: LiveService; zapper: Zapper; channelId: string | null } | null = null;
+  const healthKey: Partial<Record<HealthStatus, MessageKey>> = { connecting: 'healthConnecting', buffering: 'healthBuffering', recovering: 'recovering' };
+  const health = createStreamHealth(h => { if (!live || !open || closing) return; const k = healthKey[h.status]; if (k) say(k); else if (h.status === 'playing') say(null); });
   let open = false, closing = false, current: CatalogEntry | null = null, audio = 0, text: number | 'off' = 'off', statusKey: MessageKey | null = null, statusArgs: Array<string | number> = [];
   const say = (key: MessageKey | null, ...args: Array<string | number>) => { statusKey = key; statusArgs = args; status.textContent = key ? format(o.locale(), key, ...args) : ''; };
   const engine = createPlaybackEngine({
@@ -51,13 +58,14 @@ export function createPlayerView(o: {
     onStatus: s => { if (!open || closing) return; if (s.type === 'trying') say('trying', s.attempt, s.of); if (s.type === 'playing') say(null); },
     onEvent: e => {
       if (!open) return;
+      if (live) health.observe(e);
       if (e.type === 'position' && e.durationMs > 0) { time.textContent = `${clock(e.ms)} / ${clock(e.durationMs)}`; fill.style.width = `${Math.min(100, (e.ms / e.durationMs) * 100)}%`; }
       if (e.type === 'state') labels();
       if (e.type === 'recovering' && !closing) say('recovering');
       if (e.type === 'recovered' && !closing) say(null);
       if (e.type === 'failed' && !closing) say('playbackFailed', e.failure);
       if (e.type === 'subtitle') showCaption(text === 'off' ? '' : e.text, e.durationMs);
-      if (e.type === 'ended') { say('ended'); void close(); }
+      if (e.type === 'ended') { if (live?.channelId) void reopenLive(live.channelId); else { say('ended'); void close(); } }
     },
   });
   function labels(): void {
@@ -69,7 +77,13 @@ export function createPlayerView(o: {
     b['player-audio'].textContent = `${t('audio')}: ${tracks.audio[audio]?.label ?? t('noTracks')}`;
     b['player-subtitles'].textContent = `${t('subtitles')}: ${text === 'off' ? t('off') : tracks.text[text]?.label ?? t('off')}`;
     b['player-audio'].disabled = tracks.audio.length < 2; b['player-subtitles'].disabled = !tracks.text.length;
-    title.textContent = current?.title ?? t('player');
+    const ch = live?.channelId ? live.service.get(live.channelId) : undefined;
+    const prog = ch ? live!.service.nowNext(ch.id, Date.parse(o.services.now())).now : null;
+    title.textContent = ch ? `${ch.number} ${ch.name}${prog ? ` · ${prog.title}` : ''}` : current?.title ?? t('player');
+    for (const id of ['player-back10', 'player-forward10'] as const) b[id].hidden = !!live;
+    for (const id of ['player-chdown', 'player-chup'] as const) b[id].hidden = !live;
+    b['player-chdown'].textContent = t('chDown'); b['player-chup'].textContent = t('chUp');
+    if (live) { time.textContent = ''; fill.style.width = '0%'; }
     if (statusKey) status.textContent = format(o.locale(), statusKey, ...statusArgs);
   }
   b['player-toggle'].addEventListener('click', () => { engine.togglePause(); labels(); });
@@ -81,6 +95,26 @@ export function createPlayerView(o: {
     engine.selectSubtitle(text === 'off' ? 'off' : list[text]!.index); if (text === 'off') showCaption('', 0); labels();
   });
   b['player-close'].addEventListener('click', () => { void close(); });
+  const zap = (dir: 1 | -1) => {
+    if (!live || closing) return;
+    const target = live.zapper.step(dir), c = target ? live.service.get(target) : undefined;
+    if (c) say('zapTo', `${c.number} ${c.name}`);
+  };
+  b['player-chdown'].addEventListener('click', () => zap(-1));
+  b['player-chup'].addEventListener('click', () => zap(1));
+  async function openChannel(id: string): Promise<void> {
+    const l = live; if (!l || !open || closing) return;
+    const c = l.service.get(id); if (!c) return;
+    l.channelId = id; audio = 0; text = 'off'; showCaption('', 0); health.reset(); say('preparing'); labels();
+    if (engine.state() !== 'idle' && engine.state() !== 'ended') { const r = await engine.stop(); if (r !== 'released') { say('playerStuck'); return; } }
+    if (!open || closing || live !== l) return;
+    const r = await engine.playLive(c);
+    if (!open || closing || live !== l) { if (r.ok) await engine.stop(); return; }
+    if (!r.ok) say(r.reason === 'MEDIA_ORIGIN_NOT_APPROVED' ? 'channelUnavailable' : 'allFailed');
+    labels();
+  }
+  // Synthetic loop channels end; a live channel keeps going, so the same channel is reopened.
+  async function reopenLive(id: string): Promise<void> { const l = live; if (!l) return; l.channelId = null; await openChannel(id); }
   // Sleep Timer (TV_ENHANCEMENTS_SPEC A): Off → 30 → 60 → 90 → Off. Memory-only; expiry releases the
   // player like Back does and leaves the user on Details (the TV itself is never switched off).
   const sleep = createSleepTimer({ scheduler: realScheduler, tickMs: 30000, onTick: () => labels(),
@@ -104,7 +138,9 @@ export function createPlayerView(o: {
     closing = false;
     if (result !== 'released') { say('playerStuck'); return true; }
     open = false; overlay.hidden = true; showCaption('', 0); sleep.cancel(); o.covering(false); o.focus.pop();
-    const key = current!.workKey; current = null; o.closed(key);
+    const key = current?.workKey ?? null; current = null;
+    if (live) { live.zapper.dispose(); live = null; health.reset(); }
+    o.closed(key);
     return true;
   }
 
@@ -120,11 +156,23 @@ export function createPlayerView(o: {
       if (outcome.kind === 'unavailable') { say(outcome.message === 'NO_ELIGIBLE_SOURCE' ? 'noSource' : outcome.message === 'OFFLINE' ? 'offline' : outcome.message === 'PLAYER_STUCK' ? 'playerStuck' : 'allFailed'); o.focus.focus('player-close'); }
       labels();
     },
+    /** Live TV: open the overlay on a channel; CH± zaps within the service's channel list. */
+    async playLive(service: LiveService, channelId: string): Promise<void> {
+      if (open) return;
+      const c = service.get(channelId); if (!c?.playable) return;
+      open = true; current = null; time.textContent = ''; fill.style.width = '0%';
+      live = { service, channelId: null, zapper: createZapper({ channels: () => service.channels(), eligible: id => !!service.get(id)?.playable, open: id => openChannel(id), scheduler: realScheduler }) };
+      overlay.hidden = false; o.covering(true); say('preparing'); labels();
+      if (!o.focus.push('player')) { open = false; overlay.hidden = true; o.covering(false); live.zapper.dispose(); live = null; return; }
+      await live.zapper.watch(channelId);
+    },
+    liveChannel: () => live?.channelId ?? null,
     /** Back while the overlay is up: always consumed; closes after release. */
     back: () => { if (!open) return false; void close(); return true; },
     /** Media keys while the overlay is up. */
     media(action: RemoteAction): boolean {
       if (!open || closing) return false;
+      if (action === 'channelUp' || action === 'channelDown') { if (!live) return false; zap(action === 'channelUp' ? 1 : -1); return true; }
       if (action === 'play' || action === 'pause' || action === 'playPause') { if ((action === 'play') === (engine.state() === 'paused') || action === 'playPause') engine.togglePause(); labels(); return true; }
       return false;
     },

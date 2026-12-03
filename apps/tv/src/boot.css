@@ -101,3 +101,19 @@ video.player-surface { background:#000; object-fit:contain; }
 @media(prefers-reduced-motion:reduce) { .card { transition:none; } .card:focus { transform:none; } }
 /* Subtitles (S1 H11): plain text from the player, above the control bar. */
 .player-caption{position:absolute;left:10%;right:10%;bottom:calc(var(--safe,48px) + 220px);margin:0;text-align:center;font-size:40px;line-height:1.3;color:#fff;text-shadow:0 2px 6px #000,0 0 2px #000;pointer-events:none}
+/* Live TV and Guide (M4). Same surfaces, radius and focus ring as cards; TV-scale type. */
+.live-note { margin:0 0 var(--space-16); }
+.live-list { display:flex; flex-direction:column; gap:calc(10 * var(--unit)); }
+.channel { display:grid; grid-template-columns:calc(72 * var(--unit)) minmax(0,calc(420 * var(--unit))) 1fr; align-items:center; gap:var(--space-16); padding:calc(16 * var(--unit)) var(--space-24); text-align:left; background:var(--surface); border:1px solid var(--border); border-radius:calc(12 * var(--unit)); font-size:calc(22 * var(--unit)); }
+.channel .ch-number { font-size:calc(28 * var(--unit)); font-weight:bold; color:var(--focus); }
+.channel .ch-name { font-weight:bold; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.channel .ch-info, .channel.unavailable .ch-name { color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.guide { display:flex; flex-direction:column; gap:calc(10 * var(--unit)); }
+.guide-row { display:grid; grid-template-columns:calc(300 * var(--unit)) 1fr; gap:var(--space-16); align-items:stretch; }
+.guide-channel { display:flex; align-items:center; padding:0 var(--space-16); background:var(--panel); border:1px solid var(--border); border-radius:calc(12 * var(--unit)); font-weight:bold; font-size:calc(20 * var(--unit)); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.guide-cells { display:flex; gap:calc(10 * var(--unit)); overflow:hidden; }
+.programme { flex:0 0 calc(250 * var(--unit)); display:flex; flex-direction:column; gap:calc(4 * var(--unit)); padding:calc(12 * var(--unit)) var(--space-16); text-align:left; background:var(--surface); border:1px solid var(--border); border-radius:calc(12 * var(--unit)); }
+.programme.airing { background:var(--raised); border-color:var(--primary); }
+.programme.unavailable { opacity:.6; }
+.prog-time { font-size:calc(16 * var(--unit)); color:var(--muted); }
+.prog-title { font-size:calc(20 * var(--unit)); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
