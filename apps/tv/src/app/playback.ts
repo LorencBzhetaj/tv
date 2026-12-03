@@ -10,6 +10,7 @@ import type { MediaFormat } from '../providers/contracts';
 import { nextProgress } from '../progress/policy';
 import type { WorkKey } from '../identity/work-key';
 import type { CatalogService } from './catalog-service';
+import { withPreflight, type MediaPreflight } from '../net/media-preflight';
 
 /** Formats with Samsung playback evidence from the 09B (MP4) and 10A (HLS) pilots; TS waits for H10. */
 export const PLAYABLE_FORMATS: ReadonlySet<MediaFormat> = new Set<MediaFormat>(['mp4', 'hls']);
@@ -35,9 +36,12 @@ export function createPlaybackEngine(o: {
   controller: SessionController; catalog: CatalogService; stores: Stores; profileId: () => string;
   /** Approved media origins and exact packaged URLs for this build (empty: relative packaged paths only). */
   mediaOrigins?: ReadonlySet<string>;
+  /** DEC-24: required for any remote URL (redirects, HLS children, revocation). Absent: remote URLs are refused. */
+  preflight?: MediaPreflight | null;
   nowMs?: () => number; onStatus?: (s: ResolveStatus) => void; onEvent?: (e: SessionEvent) => void;
 }) {
   const mediaOrigins = o.mediaOrigins ?? new Set<string>();
+  const opener = withPreflight(o.controller, o.preflight ?? null);
   const nowMs = o.nowMs ?? (() => Date.now());
   const iso = () => new Date(nowMs()).toISOString();
   let current: { workKey: WorkKey; sourceId: string | null; positionMs: number; durationMs: number; savedAt: number } | null = null;
@@ -53,7 +57,7 @@ export function createPlaybackEngine(o: {
     // Only the per-profile quality cap is user-settable so far (M7); source order and labels stay neutral.
     rank: list => rankCandidates(list, { prefs: { ...DEFAULT_RANKING, qualityCap: rankingPrefs.qualityCap },
       health: healthCache, nowMs: nowMs(), preferredAudio: [], individualEvidence: new Set(), providerPriority: new Map() }),
-    controller: o.controller, health: o.stores.health, now: nowMs,
+    controller: opener, health: o.stores.health, now: nowMs,
     onStatus: s => { if (s.type === 'playing' && current) current.sourceId = s.stableSourceId; o.onStatus?.(s); },
   });
 
@@ -87,7 +91,7 @@ export function createPlaybackEngine(o: {
     async playLive(c: { id: string; url: string }): Promise<{ ok: true } | { ok: false; reason: string }> {
       if (!mediaOriginApproved(c.url, mediaOrigins)) return { ok: false, reason: 'MEDIA_ORIGIN_NOT_APPROVED' };
       current = null;
-      const r = await o.controller.start({ stableSourceId: `live:${c.id}`, url: c.url, kind: 'live', startPositionMs: null });
+      const r = await opener.start({ stableSourceId: `live:${c.id}`, url: c.url, kind: 'live', startPositionMs: null });
       return r.ok ? { ok: true } : { ok: false, reason: r.failure };
     },
     /** Release barrier: progress is saved, then the player must reach NONE before the UI leaves. */
