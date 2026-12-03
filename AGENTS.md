@@ -18,7 +18,7 @@ If any documents disagree, report the conflict and ask before making an architec
 - Home is the startup route. Samsung remote navigation is primary.
 - Products: LORI TV (Tizen), LORI Remote (phone), LORI Manager (admin).
 - Global/category search, IPTV/EPG, movies/series, profiles, parental controls, sports, captions, smart player, watchlist, voice search, casting, sleep timer, zapping, stream health and conditional PiP are in scope.
-- LORI Cast includes catalog content, authorized direct video URLs, gallery/local files with user selection, secure ephemeral handling, and **no screen or notification mirroring**. Do not promise universal AirPlay, DRM bypass or arbitrary-site playback.
+- LORI Cast includes catalog content, authorized direct video URLs, gallery/local files with user selection, secure ephemeral handling, plus **full-phone screen mirroring as an explicit, consented mode via supported platform mechanisms** (user-approved scope update 2026-12-04; see LORI_CAST_SPEC). Do not promise universal AirPlay, DRM bypass or arbitrary-site playback.
 - Mini-player/PiP and local phone-to-TV transport are feasibility-gated on real Samsung hardware.
 - Respect licensing, provider terms, DRM, CORS and device limits. Never introduce pirated streams or unauthorized scraping.
 - Treat M3U/XMLTV/URLs as untrusted; protect against SSRF, XSS, malicious redirects, credential leakage and unbounded uploads.

@@ -31,7 +31,7 @@
 v0.1 after phase 02; v0.5 after phase 05; v0.8 after approved later modules (Phase08 Manager only when needed); v1.0 after phase 09 for accepted release scope. These are scope gates, not calendar dates; deferred Manager scope must be explicit, never reported implemented.
 
 ### Phase 07B — LORI Cast (new mandatory subphase, after Phase 07 pairing)
-**Scope:** selective video-only handoff from LORI Remote to the TV; authorized catalog item, supported direct URL, and required Gallery/Files paths subject to independent feasibility validation. TV playback controls sync to phone. Explicitly no full-screen mirroring or notifications. 
+**Scope:** selective video-only handoff from LORI Remote to the TV; authorized catalog item, supported direct URL, and required Gallery/Files paths subject to independent feasibility validation. TV playback controls sync to phone. Full-phone screen mirroring is in scope as a separate explicit mode (user-approved 2026-12-04) through supported platform mechanisms; selective casting never mirrors. 
 **Deliverables:** cast command contract, TV cast receiver handler, PWA cast flow, casting status/error UX, threat model, integration/device tests, and design mockups for Cast Picker, Casting and Unsupported Media.
 **Exit gate:** selected video plays on TV without phone notifications/screens; unauthorized/revoked sessions fail; invalid/DRM/unsupported media fail safely; Wi-Fi loss/reconnect is handled. The implementation may be blocked by device capabilities, and must report that rather than fake support.
 **Sequence:** Phase 07 -> 07B -> 08 -> 09. v0.8 milestone requires Phase 07B acceptance as well.

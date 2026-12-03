@@ -60,7 +60,8 @@ The user reported Samsung UE50M70HAUXXH, software T-X22UDHDEUC-0100-1 and displa
 - Planning mockups do NOT prove device compatibility or licensed content availability.
 
 ## LORI Cast — approved planning scope (not yet implemented)
-- Add **selective media casting** to Phase 07 as subphase 07B. Send only a selected playable media item to LORI TV; NEVER capture/mirror the entire phone display, notifications, messages, or other apps.
+- Add **selective media casting** to Phase 07 as subphase 07B. Send only a selected playable media item to LORI TV; selective casting never exposes anything beyond the chosen item.
+- **Scope update (user-approved 2026-12-04): full-phone screen mirroring is in scope** as a separate, explicit mode. It starts only by the user's action with the phone OS's own capture consent, shows a visible indicator, and stops on demand. It is delivered through platform mechanisms (Samsung's built-in Screen Mirroring/Smart View, AirPlay 2 where the TV supports it) or a feasibility-gated native companion. It never bypasses OS consent, FLAG_SECURE/DRM protections or platform restrictions, and never captures silently. See `docs/LORI_CAST_SPEC.md`.
 - LORI Cast is NOT a universal AirPlay receiver, Chromecast receiver, DRM bypass, or a promise to cast content from arbitrary third-party apps. Samsung's built-in AirPlay (if present) remains separate.
 - Support authorized catalog media and compatible direct video URLs first; personal phone files are conditional on a secure local transfer/serving feasibility test. No arbitrary URL fetch/proxy, no private network scanning, no unauthorized media extraction.
 - Pairing and casting must be authenticated, scoped to the active TV, revocable, and confirmed before changing playback; reject unsolicited commands. Never expose phone content beyond the chosen item.

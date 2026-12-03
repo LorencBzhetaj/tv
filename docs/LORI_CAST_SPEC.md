@@ -3,15 +3,25 @@
 **Status:** approved planning scope; no implementation authorized. **Phase:** 07B, following phone pairing in 07.
 
 ## User outcome
-From LORI Remote on iPhone/Android, choose **one** movie/episode/stream in the authorized LORI catalog and tap **Cast to LORI TV**. Only the selected media plays on TV. The phone remains private: no full-screen capture, mirroring, notifications, messages or other apps appear. Phone controls play/pause/seek/stop where supported.
+From LORI Remote on iPhone/Android, choose **one** movie/episode/stream in the authorized LORI catalog and tap **Cast to LORI TV**. Only the selected media plays on TV. In selective casting the phone remains private: no full-screen capture, notifications, messages or other apps appear. Full-phone mirroring is a **separate, explicit mode** (below). Phone controls play/pause/seek/stop where supported.
 
 ## Supported scope, in order
 1. **Catalog handoff (MVP):** phone sends a catalog media ID to paired TV; TV resolves authorized playable source and plays it.
 2. **Compatible direct media URLs:** allowlisted/validated HTTPS URLs for permitted content; validate scheme, source, redirect destinations, supported format and access policy. Do not implement open proxy or unrestricted URL fetch.
 3. **Gallery and Local Files (required scope, feasibility-gated delivery):** explicit file selection, temporary transfer or serving with bounded size/duration, secure pairing, cleanup and device compatibility proof. If infeasible, mark the affected path BLOCKED and request an approved scope change; do not silently omit it.
 
+4. **Photos:** explicit selection of individual photos, same transfer rules as Gallery video.
+5. **Full-phone screen mirroring (scope update, user-approved 2026-12-04):** see the section below.
+
+## Full-phone screen mirroring (explicit mode)
+- Starts only from a deliberate user action, through the phone OS's own capture consent; a visible indicator stays on while mirroring; one action stops it. Never automatic, never silent, never recorded by LORI.
+- Mechanisms, in order of preference (no promise beyond what is verified on the user's devices):
+  1. **Samsung built-in receivers** on the TV: Screen Mirroring / Smart View (Samsung and other Android phones with a compatible cast/Smart View feature) and **AirPlay 2** for iPhone where the TV supports it (TV probe 2026-12-04: `org.tizen.ScreenMirroring-app-tv` and `com.samsung.tv.airplay-*` present; launch from LORI accepted, foreground behaviour to be confirmed). LORI guides the user and can open the receiver; the stream stays inside Samsung's system path.
+  2. **LORI-owned mirroring** only through a native companion app (Android MediaProjection with its system consent dialog; iOS ReplayKit broadcast extension) sending WebRTC to the TV app (TV probe: `RTCPeerConnection` present). Feasibility-gated; phone **browsers** do not offer screen capture, so the PWA cannot mirror.
+- Protected content stays protected: windows marked secure (FLAG_SECURE), DRM video and anything the OS blanks are not worked around.
+
 ## Out of scope
-Universal AirPlay receiver, full-screen mirroring, screen/audio capture, mirroring notifications, Netflix/Disney+/other third-party app DRM bypass, extracting streams from websites, guarantee of casting arbitrary apps. Native Samsung AirPlay may work separately depending on TV model/firmware and source app.
+Universal AirPlay receiver implemented by LORI, capture without OS consent, mirroring notifications in selective mode, Netflix/Disney+/other third-party app DRM bypass, extracting streams from websites, guarantee of casting arbitrary apps. Native Samsung AirPlay may work separately depending on TV model/firmware and source app.
 
 ## Architecture
 LORI Remote PWA -> paired authenticated transport -> TV CastCommand handler -> authorization + profile/PIN policy -> catalog resolver -> Samsung AVPlay/HTML5 -> playback status response to PWA.
