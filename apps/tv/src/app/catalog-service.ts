@@ -89,7 +89,9 @@ export async function loadBundledCatalog(bundle: BundledCatalog, trust: CatalogT
   return { ok: true, part: { id: verified.addonId, entries, candidates, report } };
 }
 
-export interface LocalClip { id: string; title: string; description: string; year: number; genres: string[]; uri: string }
+export interface LocalClip { id: string; title: string; description: string; year: number; genres: string[]; uri: string;
+  /** Packaged sidecar subtitles (SRT), e.g. the P2 tracks clip. */
+  subtitles?: Array<{ language: string; uri: string }> }
 /** Packaged clips (development identity): played from inside the package, never from the network. */
 export function localClips(clips: readonly LocalClip[]): CatalogPart {
   const entries: CatalogEntry[] = [], candidates = new Map<WorkKey, Candidate[]>();
@@ -97,7 +99,7 @@ export function localClips(clips: readonly LocalClip[]): CatalogPart {
     const workKey = providerWorkKey('movie', 'lori-local', c.id);
     const stableSourceId = `local:${c.id}`;
     candidates.set(workKey, [{ stableSourceId, workKey, providerId: 'lori-local', lane: 'catalog', name: 'LORI test clip', url: c.uri, format: 'mp4', kind: 'vod',
-      qualityLabel: null, groupLabel: null, audioLanguages: [], subtitles: [], refresh: 'static', credentialRef: null, countryWhitelist: null, catalogSourceId: stableSourceId }]);
+      qualityLabel: null, groupLabel: null, audioLanguages: [], subtitles: (c.subtitles ?? []).slice(0, 4).map(s => ({ language: s.language, format: 'srt' as const, url: s.uri, default: false })), refresh: 'static', credentialRef: null, countryWhitelist: null, catalogSourceId: stableSourceId }]);
     entries.push({ workKey, kind: 'movie', title: c.title, titles: { en: c.title }, aliases: [], description: c.description, year: c.year, genres: c.genres, people: [],
       posterUrl: null, rating: null, availability: 'playable', sourceCount: 1, lanes: ['catalog'], offers: [], series: null });
   }

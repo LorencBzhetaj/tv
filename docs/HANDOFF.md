@@ -1,6 +1,49 @@
 # LORI TV — Agent handoff
 
-## Current handoff — S1 Samsung hardware session executed, 2026-12-03
+## Current handoff — P2 LORI TV Dev on the Samsung TV, 2026-12-03
+
+**Branch:** `checkpoint/b0-2026-11-21`, local commit only, **not pushed**. User-authorized P2 (sign, install, launch, test LORI TV Dev).
+
+**Done:** the five S1 apps were uninstalled over SDB (`vd_appuninstall` by app_id); production and the 09B/10A/10B apps are preserved. The S1 firewall rule is confirmed absent. LORI TV Dev (`LoriDv0001.LORITVDev`) was signed with the test-only profile through `apps/tv/scripts/package-dev.mjs` (every WGT is checked against the audited stage) and installed. It runs on the native AVPlay `<object>`.
+
+**TV results (inspector-driven, synthesized remote keys):**
+- Screens, Details, Watchlist, Search (IME Done 65376), Settings EN/SQ and remote navigation: PASS.
+- Playback of the packaged media: start ≈1.3 s; pause; ±10 s seek; audio eng→sqi; external SRT subtitles shown; Back release to NONE in ≈0.2 s.
+- Resume survives an app restart. Back during prepare (5 timings): PASS. 30/30 play/Back cycles (start p95 857 ms, close p95 170 ms). 40/40 Details round trips.
+- **1 h soak PASS** on build `7c37fb7a…`: 58/58 complete plays, 0 failures, heap flat at 10 MB.
+- Evidence: `experiments/p2/evidence/2026-12-03/`.
+
+**Defects found on the TV and fixed:**
+- In-stream mov_text produced no cues. The player now uses a packaged external SRT (plain path, after open and before prepare).
+- Subtitle text was never rendered. There is now a plain-text caption.
+- The navigation stack overflowed after about 30 menu round trips. Added `resetTo`.
+- The PC keyboard hint showed on the TV.
+
+**Security:** a final URL gate (`allowUrl`) now runs immediately before every native `open()` and reopen, and the external subtitle passes through the same gate. Allowed are packaged paths, exact listed URLs, and https origins that are listed. userinfo is refused. Redirects are trusted per approved origin (AVPlay follows them). URLs are never logged or persisted.
+
+**S1 findings applied:**
+- `S1_POLICY` (H6/H7);
+- track selection only while playing or paused;
+- `extra_info` labels;
+- the IME Done/Cancel keys;
+- release when the page is hidden.
+
+**M4–M7 (host-tested modules, not yet in the UI unless noted):**
+- `live/xmltv.ts`, `live/zapping.ts`, `live/stream-health.ts`, `live/user-m3u.ts`;
+- `live/sleep-timer.ts`, which **is** integrated in the player;
+- `profiles/pin.ts`, `profiles/profiles.ts`, `providers/xtream.ts`.
+
+**Blocked or open:**
+- **Windows Application Control now blocks `tz.exe`.** The final build (with the Sleep button) could not be signed or installed. Not bypassed. The user must allow the SDK tool, or confirm it, in Windows Security.
+- The final-build TV regression is not run.
+- No live source (DEC-30), so the Live/Guide/Zapping UI is not built.
+- The Profiles/PIN UI waits on DEC-12/ADR-006.
+- Lane B/C need the network gate and data (DEC-09).
+- Physical-remote batch checks are still pending.
+
+**Tests:** 292/292 including `uri-security`; `tsc` exit 0; production and dev stages verify PASS.
+
+## Previous handoff — S1 Samsung hardware session executed, 2026-12-03
 
 **Branch:** `checkpoint/b0-2026-11-21`, local commit only, **not pushed**.
 

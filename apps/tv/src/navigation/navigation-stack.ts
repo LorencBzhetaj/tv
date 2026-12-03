@@ -11,6 +11,8 @@ export class NavigationStack {
   push(entry:NavigationEntry,origin?:NavigationEntry):boolean {if(this.busy||this.entries.length>=this.limit||!this.canLeave(this.current))return false;if(origin)this.entries[this.entries.length-1]=structuredClone(origin);this.entries.push(structuredClone(entry));return true;}
   replace(entry:NavigationEntry):void {if(!this.busy&&this.canLeave(this.current))this.entries[this.entries.length-1]=structuredClone(entry);}
   private popEntry():NavigationEntry|null {if(this.entries.length<=1||!this.canLeave(this.current))return null;this.entries.pop();return this.current;}
+  /** Top-level destination (menu): history collapses to this single root (P2: replace() alone let stale Details entries pile up to the limit). */
+  resetTo(entry:NavigationEntry):boolean {if(this.busy||!this.canLeave(this.current))return false;this.entries=[structuredClone(entry)];return true;}
   pop():NavigationEntry|null {return this.busy?null:this.popEntry();}
   back(layers:BackLayers,now:number):'ignored'|'modal'|'menu'|'route'|'exit'|'blocked' {
     if(this.busy||now-this.lastBack<this.guardMs)return 'ignored';this.busy=true;this.lastBack=now;

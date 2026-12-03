@@ -104,3 +104,69 @@ test('S1 H1/H3: AVPlay ignores CSP and <access>, so the engine refuses unapprove
   assert.deepEqual([outcome.kind, outcome.message], ['unavailable', 'NO_ELIGIBLE_SOURCE']);
   assert.ok(!mock.calls.some(c => c.startsWith('open')), 'never reaches AVPlay');
 });
+
+test('final gate at native open: a refused URL never reaches AVPlay, first start or reopen', async () => {
+  const clock = fakeClock(), mock = strictAvPlay(clock, {});
+  const controller = player.createSessionController(mock.av, { scheduler: clock, allowUrl: u => u === 'media/ok.mp4' });
+  const refused = await controller.start({ stableSourceId: 's', url: 'https://evil.example/x.mp4', kind: 'vod', startPositionMs: null });
+  assert.deepEqual([refused.ok, refused.failure, refused.code], [false, 'OPEN_FAILED', 'url-not-approved']);
+  assert.ok(!mock.calls.some(c => c.startsWith('open')));
+  const pending = controller.start({ stableSourceId: 's', url: 'media/ok.mp4', kind: 'vod', startPositionMs: null });
+  await run(clock, mock, 5000);
+  assert.equal((await pending).ok, true);
+});
+
+test('S1 policy: measured release and stuck-prepare evidence is recorded; values stay within the native limits', async () => {
+  const { S1_POLICY, PROPOSED_POLICY } = await loadTs('src/player/config.ts');
+  assert.equal(PROPOSED_POLICY.verified, false);
+  assert.equal(S1_POLICY.verified.at, '2026-12-03');
+  assert.ok(S1_POLICY.releaseMs >= 470 * 2, 'release bound covers the measured worst p95 with margin');
+  assert.ok(S1_POLICY.startupMs < 30000, 'LORI decides before the native ~30 s prepare give-up');
+  assert.equal(S1_POLICY.closeDuringPrepare, true, 'H7-1: close during a stuck prepare reached NONE');
+});
+
+test('S1 H11: native subtitle events become plain-text, bounded subtitle events; stale generations are ignored', async () => {
+  const clock = fakeClock(), mock = strictAvPlay(clock, {});
+  const controller = player.createSessionController(mock.av, { scheduler: clock });
+  const seen = []; controller.onEvent(e => { if (e.type === 'subtitle') seen.push(e); });
+  const pending = controller.start({ stableSourceId: 's', url: 'media/ok.mp4', kind: 'vod', startPositionMs: null });
+  await run(clock, mock, 5000); await pending;
+  mock.emit('onsubtitlechange', 3000, '<i>LORI</i>   subtitle\n<script>x</script>one');
+  mock.emit('onsubtitlechange', 'bad', 'x'.repeat(1000));
+  assert.equal(seen[0].text, 'LORI subtitle xone');
+  assert.equal(seen[0].durationMs, 3000);
+  assert.equal(seen[1].text.length, 300); assert.equal(seen[1].durationMs, 4000);
+  const stale = mock.staleListener();
+  const stopping = controller.release(); await run(clock, mock, 1000); await stopping;
+  stale.onsubtitlechange?.(1000, 'late');
+  assert.equal(seen.length, 2, 'released session emits nothing');
+});
+
+test('P2: packaged SRT is set as an external path before prepare, hidden until chosen, and gated like media', async () => {
+  assert.equal(player.subtitlePath('file:///home/owner/apps_rw/X/res/wgt/media/a.srt'), '/home/owner/apps_rw/X/res/wgt/media/a.srt');
+  for (const bad of ['https://x.example/a.srt', 'file:///a/../b.srt', 'file:///a/b.vtt', 'media/a.srt', 'file://host/a.srt']) assert.equal(player.subtitlePath(bad), null, bad);
+  const setup2 = allow => {
+    const clock = fakeClock(), mock = strictAvPlay(clock, {}); const paths = [];
+    mock.av.setExternalSubtitlePath = p => { assert.equal(mock.native(), 'IDLE', 'after open, before prepare'); paths.push(p); };
+    const controller = player.createSessionController(mock.av, { scheduler: clock, allowUrl: allow });
+    return { clock, mock, paths, controller };
+  };
+  const srt = 'file:///pkg/media/a.srt';
+  const s = setup2(() => true); const subs = []; s.controller.onEvent(e => { if (e.type === 'subtitle') subs.push(e.text); });
+  const p = s.controller.start({ stableSourceId: 's', url: 'media/a.mp4', kind: 'vod', startPositionMs: null, externalSubtitle: { url: srt, language: 'eng' } });
+  await run(s.clock, s.mock, 5000); await p;
+  assert.deepEqual(s.paths, ['/pkg/media/a.srt']);
+  assert.deepEqual(s.controller.tracks().text, [{ index: player.EXTERNAL_TEXT, label: 'eng' }]);
+  s.mock.emit('onsubtitlechange', '6000', 'hidden');
+  assert.deepEqual(subs, [], 'off by default');
+  assert.equal(s.controller.selectSubtitle(player.EXTERNAL_TEXT), true);
+  s.mock.emit('onsubtitlechange', '6000', 'LORI subtitle test one');
+  assert.deepEqual(subs, ['LORI subtitle test one']);
+  assert.equal(s.controller.selectSubtitle('off'), true);
+  s.mock.emit('onsubtitlechange', '6000', 'after off');
+  assert.deepEqual(subs, ['LORI subtitle test one']);
+  const g = setup2(u => !u.endsWith('.srt'));
+  const q = g.controller.start({ stableSourceId: 's', url: 'media/a.mp4', kind: 'vod', startPositionMs: null, externalSubtitle: { url: srt, language: 'eng' } });
+  await run(g.clock, g.mock, 5000); await q;
+  assert.deepEqual(g.paths, [], 'subtitle refused by the final gate');
+});

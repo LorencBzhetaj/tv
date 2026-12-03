@@ -13,6 +13,8 @@ import type { CatalogEntry } from '../catalog/unified';
 import type { WorkKey } from '../identity/work-key';
 import type { CatalogService } from './catalog-service';
 
+/** Samsung IME keys (S1 K1-1 measured Done = 65376). */
+export const IME_DONE = 65376, IME_CANCEL = 65385;
 export type Screen = 'home' | 'movies' | 'series' | 'search' | 'watchlist' | 'settings' | 'details';
 export type NavScreen = Exclude<Screen, 'details'>;
 export const NAV_SCREENS: readonly NavScreen[] = ['home', 'movies', 'series', 'search', 'watchlist', 'settings'];
@@ -179,7 +181,13 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   async function renderSearch(mine: number): Promise<string[][]> {
     const input = el('input', 'search-input'); input.id = 'search-input'; input.type = 'search'; input.value = query; input.setAttribute('aria-label', t('search')); input.autocomplete = 'off';
     input.addEventListener('input', () => { query = input.value; void render('search-input', true); });
-    input.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.keyCode === 65376) void s.recent.add(s.profileId(), query); });
+    // S1 K1-1: the Samsung IME reports Done as keyCode 65376 (Cancel is 65385). Both close the keyboard by
+    // moving focus out of the field so the remote keeps working; Done also records the query.
+    input.addEventListener('keydown', ev => {
+      const done = ev.key === 'Enter' || ev.keyCode === IME_DONE, cancel = ev.keyCode === IME_CANCEL;
+      if (done) void s.recent.add(s.profileId(), query);
+      if ((done && ev.keyCode === IME_DONE) || cancel) { ev.preventDefault(); if (!f.focus.move('down')) f.focus.focus('frame-header-search'); }
+    });
     f.container.append(input);
     const rows: string[][] = [['search-input']];
     const chips = (ids: Array<[string, string, () => void]>) => { const r = el('div', 'chips'); f.container.append(r); rows.push(ids.map(([id, text, run]) => { const b = btn(id, text, 'chip'); b.addEventListener('click', run); r.append(b); return id; })); };
@@ -211,7 +219,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       const from = navOf(screen);
       if (!f.navigation.push({ screen: 'details', focus: null, state: { workKey: key, from } }, { screen, focus: f.focus.capture(), state: { workKey: detailsKey, from: navOf(screen) } })) return;
       detailsKey = key;
-    } else { f.navigation.replace({ screen: next, focus: null, state: {} }); detailsKey = null; }
+    } else { f.navigation.resetTo({ screen: next, focus: null, state: {} }); detailsKey = null; }
     screen = next;
     await render();
   }

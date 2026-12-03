@@ -20,6 +20,10 @@ export const PROGRESS_SAVE_MS = 30000;
  * ignores the package CSP, `<access>` and runtime narrowing, so this in-app check is the only
  * origin control for media. Packaged relative paths and exact listed URLs (the packaged clip's
  * file URI on the TV) pass; any other absolute URL must be https with a listed origin.
+ * Redirects: AVPlay follows HTTP redirects itself (S1 F2-1, Internet Archive 302), so approving an
+ * origin also trusts wherever it redirects. Approve only origins whose redirect targets belong to the
+ * same rights holder (DEC-29 review). Embedded user:pass is always refused; Lane B query-string
+ * credentials are a source-gate concern (M5) and are never logged or persisted (URLs stay in memory).
  */
 export function mediaOriginApproved(url: string, approved: ReadonlySet<string>): boolean {
   if (approved.has(url)) return true;

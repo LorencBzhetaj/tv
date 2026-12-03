@@ -37,3 +37,16 @@ export const PROPOSED_POLICY: PlaybackPolicy = Object.freeze({
   reopenDelayMs: 500,
   watchdogTickMs: 1000,
 });
+
+/**
+ * Policy measured on the UE50M70HAUXXH in S1 (2026-12-03, experiments/samsung-h/README.md):
+ * - H6: 60/60 releases reached NONE; worst p95 stop+close ≈ 470 ms, so the 5 s release bound stands.
+ * - H7-1: close() during a stuck prepareAsync reached NONE in 22 ms and the next session played, so
+ *   closeDuringPrepare is safe. H7-2/3: the native prepare gives up only after ≈ 30 s, so the 15 s
+ *   startup deadline keeps the decision in LORI's hands.
+ * The remaining values are unchanged proposals (no hardware row measured them).
+ */
+export const S1_POLICY: PlaybackPolicy = Object.freeze({
+  ...PROPOSED_POLICY,
+  verified: Object.freeze({ by: 'S1 H6/H7 on UE50M70HAUXXH (release, stuck prepare)', at: '2026-12-03' }),
+});

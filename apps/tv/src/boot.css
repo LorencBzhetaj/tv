@@ -99,3 +99,5 @@ video.player-surface { background:#000; object-fit:contain; }
 .player-status { min-height:calc(30 * var(--unit)); }
 .player-buttons { display:flex; flex-wrap:wrap; gap:var(--space-16); }
 @media(prefers-reduced-motion:reduce) { .card { transition:none; } .card:focus { transform:none; } }
+/* Subtitles (S1 H11): plain text from the player, above the control bar. */
+.player-caption{position:absolute;left:10%;right:10%;bottom:calc(var(--safe,48px) + 220px);margin:0;text-align:center;font-size:40px;line-height:1.3;color:#fff;text-shadow:0 2px 6px #000,0 0 2px #000;pointer-events:none}

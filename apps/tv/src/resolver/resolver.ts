@@ -68,7 +68,8 @@ export function createResolver(deps: ResolverDeps) {
       if (attempts > 1 || startPositionMs !== null && session?.midstream) status({ type: 'trying', attempt: attempts, of: Math.min(budget.maxAttempts, pending.length), name: candidate.name });
       session?.tried.add(candidate.stableSourceId);
       if (session) session.current = candidate;
-      const result = await deps.controller.start({ stableSourceId: candidate.stableSourceId, url: candidate.url, kind, startPositionMs });
+      const sub = candidate.subtitles.find(s => s.format === 'srt') ?? null;
+      const result = await deps.controller.start({ stableSourceId: candidate.stableSourceId, url: candidate.url, kind, startPositionMs, externalSubtitle: sub ? { url: sub.url, language: sub.language } : null });
       const at = new Date(deps.now()).toISOString();
       if (result.ok) {
         await deps.health.success(candidate.stableSourceId, at).catch(() => undefined);

@@ -2,7 +2,7 @@
   "version": "3.5",
   "package_version": "3.5",
   "edition": "Multi-Agent Ready — documentation corrections 2026-10-26",
-  "status": "s1_hardware_session_executed",
+  "status": "p2_dev_device_session_executed",
   "repository_url": "https://github.com/LorencBzhetaj/tv.git",
   "development_started": true,
   "generated_date": "2026-12-03",
@@ -60,8 +60,8 @@
     },
     {
       "path": "docs/HANDOFF.md",
-      "bytes": 150388,
-      "sha256": "4ca601102bbcb3a257ab577c9ffb8b5d708465ed3fbd2a6d05a7819933fd91df"
+      "bytes": 153412,
+      "sha256": "5aa170e6b1884e5dbb47bf2d4d3ba3d54f6ace10ec6477861fb8d2aeef016d9f"
     },
     {
       "path": "docs/HOW_TO_START_SQ.md",
@@ -100,8 +100,8 @@
     },
     {
       "path": "docs/PHASE_TRACKER.md",
-      "bytes": 50258,
-      "sha256": "262136a4a896550689765f9b6858abb349c7da65baaaeab2e3ca4d49a5aeebb2"
+      "bytes": 50765,
+      "sha256": "92bd3701f9a9173f9e992fcda3444586a444a0766129fe331a3299aa42a7cea2"
     },
     {
       "path": "docs/ROADMAP.md",

@@ -1,0 +1,4 @@
+    result.error = new ErrnoException(result.error, 'spawnSync ' + options.file);
+<ref *1> Error: spawnSync C:\Users\Krris\.tizen-extension-platform\server\sdktools\data\tools\tizen-core\tz.exe UNKNOWN
+  code: 'UNKNOWN',
+  error: [Circular *1],

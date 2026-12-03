@@ -33,6 +33,8 @@ export interface AvPlayPort {
   getTotalTrackInfo?(): AvPlayTrack[];
   setSelectTrack?(type: 'AUDIO' | 'TEXT', index: number): void;
   setSilentSubtitle?(silent: boolean): void;
+  /** S1 H11-3 / P2: takes a plain filesystem path (a file:// URI is rejected); call after open(), before prepare. */
+  setExternalSubtitlePath?(path: string): void;
 }
 
 /** Returns the platform player only when the documented API surface is present. */

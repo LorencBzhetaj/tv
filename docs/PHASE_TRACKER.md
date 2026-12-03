@@ -1,5 +1,14 @@
 # LORI TV — Phase tracker
 
+## P2 dev-device gate — 2026-12-03
+
+**P2 EXECUTED (user-authorized).**
+- LORI TV Dev was installed and tested on the UE50M70HAUXXH: browse, search, playback, audio and subtitles, resume, Back release, 30 cycles, and a 1 h soak, all PASS.
+- Four TV defects were found and fixed.
+- **BLOCKED:** Windows Application Control blocks `tz.exe`, so the final build is unsigned and the final-build regression has not run.
+- Physical-remote checks are pending.
+- See [HANDOFF](HANDOFF.md). DEC-24 remains BLOCKED.
+
 ## S1 hardware gate — 2026-12-03
 
 **S1 EXECUTED on the UE50M70HAUXXH (Tizen 10.0) with user approval.**

@@ -8,8 +8,10 @@ import { mountFrame } from './frame';
 import type { PreferenceStorage } from './preferences';
 import { createCatalogService, loadBundledCatalog, localClips, type CatalogPart } from './app/catalog-service';
 import { html5AvPlay } from './app/html5-port';
+import { mediaOriginApproved } from './app/playback';
 import type { PlayerHost } from './app/player-view';
 import { createSessionController, platformAvPlay } from './player/index';
+import { S1_POLICY } from './player/config';
 import { IndexedDbStore, MemoryStore, type KeyValueStore } from './storage/kv';
 import { createStores } from './storage/stores';
 import { createRecentSearches } from './search/index';
@@ -17,7 +19,7 @@ import { sha256Text } from './util/sha256';
 
 declare const __LORI_BUNDLED_CATALOG__: string;
 interface TizenFs { filesystem?: { toURI(path: string): string } }
-const CLIP = 'media/lori-test-clip.mp4';
+const CLIP = 'media/lori-test-clip.mp4', TRACKS = 'media/lori-tracks-test.mp4', TRACKS_SRT = 'media/lori-tracks-test.srt';
 /** Media origins this build's CSP and <access> allow. Empty until per-item rights approval (DEC-29). */
 const APPROVED_MEDIA_ORIGINS = new Set<string>();
 
@@ -37,17 +39,22 @@ async function start(): Promise<void> {
 
   const native = platformAvPlay(window as never);
   const tizen = (window as unknown as { tizen?: TizenFs }).tizen;
-  const clipUri = native && tizen?.filesystem ? tizen.filesystem.toURI(`wgt-package/${CLIP}`) : CLIP;
-  const parts: CatalogPart[] = [localClips([{ id: 'lori-test-clip', title: 'LORI Test Clip', description: 'Generated test pattern (CC0) with a public-domain tone. 12 seconds, H.264/AAC, packaged with the app.', year: 2026, genres: ['Test'], uri: clipUri }])];
+  const packaged = (p: string) => (native && tizen?.filesystem ? tizen.filesystem.toURI(`wgt-package/${p}`) : p);
+  const clipUri = packaged(CLIP), tracksUri = packaged(TRACKS), srtUri = packaged(TRACKS_SRT);
+  const parts: CatalogPart[] = [localClips([
+    { id: 'lori-test-clip', title: 'LORI Test Clip', description: 'Generated test pattern (CC0) with a public-domain tone. 12 seconds, H.264/AAC, packaged with the app.', year: 2026, genres: ['Test'], uri: clipUri },
+    { id: 'lori-tracks-test', title: 'LORI Track Test', description: 'Synthetic 60-second clip (CC0): English and Albanian audio tones and English subtitles, for audio, subtitle and resume checks.', year: 2026, genres: ['Test'], uri: tracksUri, subtitles: [{ language: 'eng', uri: srtUri }] },
+  ])];
   const bundled = await loadBundledCatalog({ files: JSON.parse(__LORI_BUNDLED_CATALOG__) as Record<string, string> }, { allowTestSignature: true, approvedMediaOrigins: APPROVED_MEDIA_ORIGINS, sha256: sha256Text });
   if (bundled.ok) parts.push(bundled.part); else console.warn('Bundled catalog rejected:', bundled.reason);
 
+  const mediaApproved: ReadonlySet<string> = new Set([...APPROVED_MEDIA_ORIGINS, clipUri, tracksUri, srtUri]);
   let surface: HTMLElement, port;
   if (native) { const object = document.createElement('object'); object.type = 'application/avplayer'; surface = object; port = native; }
   else { const video = document.createElement('video'); video.playsInline = true; video.preload = 'none'; surface = video; port = html5AvPlay(video); }
-  const player: PlayerHost = { controller: createSessionController(port, { rect: () => [0, 0, 1920, 1080] }), surface };
+  const player: PlayerHost = { controller: createSessionController(port, { rect: () => [0, 0, 1920, 1080], policy: S1_POLICY, allowUrl: url => mediaOriginApproved(url, mediaApproved) }), surface };
 
-  mountFrame(host, { build: 'dev', catalog: createCatalogService(parts), stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved: new Set([...APPROVED_MEDIA_ORIGINS, clipUri]),
+  mountFrame(host, { build: 'dev', catalog: createCatalogService(parts), stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
     profileId: () => 'default', now: () => new Date().toISOString() }, { storage, player });
   bootStatus.dataset.state = 'ready';
 }

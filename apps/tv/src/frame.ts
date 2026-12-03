@@ -60,7 +60,8 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
   const footer = element('footer'); const notes = element('span');
   notes.append(element('span',services.build==='dev'?'buildDev':'buildProduction'));
   if (!services.persistent) { const sep = element('span'); sep.textContent = ' · '; notes.append(sep,element('span','sessionOnly')); }
-  footer.append(notes,element('span','pcHelp','pc-help'));
+  // Keyboard help is for the PC preview only; on the TV (Tizen runtime present) the remote is self-evident.
+  const pcHelp=element('span','pcHelp','pc-help');pcHelp.hidden='tizen' in window;footer.append(notes,pcHelp);
   frame.append(sidebar,header,main,footer,scrim); host.append(frame);
   const focus=new FocusManager(12);const navigation=new NavigationStack({screen:'home',focus:null,state:{}});
   const optionalKeys=configureOptionalKeys(tizenInputDevice()); // No optional requirement: no query/registration/privilege.

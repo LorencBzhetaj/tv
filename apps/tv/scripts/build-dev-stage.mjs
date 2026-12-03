@@ -17,7 +17,9 @@ export const devStage = path.join(root, 'Build', 'dev');
 export const DEV_ID = 'LoriDv0001.LORITVDev';
 export const DEV_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'self'; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'";
 export const DEV_PRIVILEGES = ['http://tizen.org/privilege/filesystem.read'];
-export const devFiles = ['app.js', 'assets/icon.png', 'boot.css', 'config.xml', 'index.html', 'media/LICENSE.txt', 'media/lori-test-clip.mp4'];
+export const devFiles = ['app.js', 'assets/icon.png', 'boot.css', 'config.xml', 'index.html', 'media/LICENSE.txt', 'media/TRACKS-LICENSE.txt', 'media/lori-test-clip.mp4', 'media/lori-tracks-test.mp4', 'media/lori-tracks-test.srt'];
+/** Synthetic multi-track clip (scripts/gen-track-media.mjs): eng/sqi audio + eng mov_text, 60 s, CC0. */
+export const TRACKS_SHA = '17ca45fad546801c6bc7968ec769f76cc96b0a3ce1412280698a630ac6b6b8c5';
 const CLIP_SHA = 'c32fcd38d73e657a11c7192b3964633e8fe6ce1e1fc09aa00e176550544eaa75';
 /** Fixed so the bundled catalog (and app.js) is reproducible. */
 const GENERATED_AT = '2026-12-03T00:00:00.000Z';
@@ -53,6 +55,11 @@ export async function buildDevStage() {
   await fs.copyFile(path.join(root, 'assets/icon.png'), path.join(devStage, 'assets/icon.png'));
   await fs.writeFile(path.join(devStage, 'media/lori-test-clip.mp4'), clip);
   await fs.copyFile(path.resolve(root, '../../LORITVDiagnostic/media/LICENSE.txt'), path.join(devStage, 'media/LICENSE.txt'));
+  const tracks = await fs.readFile(path.join(root, 'media/lori-tracks-test.mp4'));
+  if (sha(tracks) !== TRACKS_SHA) throw new Error('Unexpected tracks clip SHA-256');
+  await fs.writeFile(path.join(devStage, 'media/lori-tracks-test.mp4'), tracks);
+  await fs.copyFile(path.join(root, 'media/lori-tracks-test.srt'), path.join(devStage, 'media/lori-tracks-test.srt'));
+  await fs.copyFile(path.join(root, 'media/LICENSE.txt'), path.join(devStage, 'media/TRACKS-LICENSE.txt'));
   const prod = await fs.readFile(path.join(root, 'index.html'), 'utf8');
   const html = prod.replace(/content="default-src[^"]*"/, `content="${DEV_CSP}"`).replace('<title>LORI TV</title>', '<title>LORI TV Dev</title>')
     .replace('<link rel="stylesheet" href="boot.css">', '<link rel="stylesheet" href="boot.css">\n  <script src="$WEBAPIS/webapis/webapis.js"></script>');
@@ -87,6 +94,7 @@ export async function verifyDevStage() {
   if (JSON.stringify(privileges) !== JSON.stringify(DEV_PRIVILEGES)) throw new Error(`Unexpected dev privileges: ${privileges.join(',')}`);
   if (!xml.includes(DEV_CSP) || !html.includes(DEV_CSP)) throw new Error('Dev CSP mismatch.');
   if (sha(await fs.readFile(path.join(devStage, 'media/lori-test-clip.mp4'))) !== CLIP_SHA) throw new Error('Test clip mismatch.');
+  if (sha(await fs.readFile(path.join(devStage, 'media/lori-tracks-test.mp4'))) !== TRACKS_SHA) throw new Error('Tracks clip mismatch.');
   return files;
 }
 

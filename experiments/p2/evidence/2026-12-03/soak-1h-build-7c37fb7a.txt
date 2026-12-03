@@ -1,0 +1,22 @@
+--- soakStatus
+{
+ "running": false,
+ "started": "2026-12-03T01:09:59.993Z",
+ "plays": 58,
+ "ended": 58,
+ "failures": [],
+ "mem": [
+  10,
+  10,
+  10,
+  10,
+  10,
+  10,
+  10
+ ],
+ "lastNative": "NONE",
+ "finished": "2026-12-03T02:10:14.738Z",
+ "failureCount": 0
+}
+
+[exited with code 0]

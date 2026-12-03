@@ -17,7 +17,19 @@ export type ControllerState = 'idle' | 'opening' | 'preparing' | 'starting' | 'p
   'recovering' | 'ended' | 'releasing' | 'stuck';
 export type FailureClass = 'OPEN_FAILED' | 'PREPARE_TIMEOUT' | 'NATIVE_ERROR' | 'NO_CLOCK_ADVANCE' |
   'FROZEN_FRAME' | 'STALL' | 'RELEASE_FAILED' | 'CANCELLED' | 'BUSY' | 'PLAYER_STUCK';
-export interface PlaybackRequest { stableSourceId: string; url: string; kind: 'vod' | 'live'; startPositionMs: number | null }
+export interface PlaybackRequest {
+  stableSourceId: string; url: string; kind: 'vod' | 'live'; startPositionMs: number | null;
+  /** Packaged sidecar subtitle (P2: in-stream mov_text produced no cue events on the UE50M70HAUXXH; an external SRT did). */
+  externalSubtitle?: { url: string; language: string } | null;
+}
+
+/** AVPlay wants a plain path for external subtitles: only packaged file URIs qualify. */
+export function subtitlePath(url: string): string | null {
+  const m = /^file:\/\/(\/[^?#]*)$/.exec(url);
+  if (!m) return null;
+  const p = decodeURIComponent(m[1]!);
+  return p.includes('..') || !/\.srt$/i.test(p) ? null : p;
+}
 export type StartResult = { ok: true; generation: number } | { ok: false; failure: FailureClass; code: string };
 export type SessionEvent =
   | { type: 'state'; state: ControllerState; generation: number }
@@ -25,14 +37,24 @@ export type SessionEvent =
   | { type: 'recovering'; reason: FailureClass; attempt: number; generation: number }
   | { type: 'recovered'; generation: number }
   | { type: 'failed'; failure: FailureClass; code: string; positionMs: number; generation: number }
-  | { type: 'ended'; generation: number };
+  | { type: 'ended'; generation: number }
+  /** S1 H11: in-stream subtitles arrive as text events; the app renders them (plain text only). */
+  | { type: 'subtitle'; text: string; durationMs: number; generation: number };
 export interface GenerationLogEntry { generation: number; event: 'open' | 'native-none' | 'release-stuck' }
 export interface TrackInfo { audio: Array<{ index: number; label: string }>; text: Array<{ index: number; label: string }> }
 
 type Waiter<T> = (value: T) => void;
+/** Track index used for the packaged external subtitle in TrackInfo.text. */
+export const EXTERNAL_TEXT = -1;
 
 export function createSessionController(port: AvPlayPort, options: {
   policy?: PlaybackPolicy; scheduler?: Scheduler; rect?: () => [number, number, number, number];
+  /**
+   * Final URL gate, checked immediately before every native open (first start and recovery reopens).
+   * S1 H1/H3: AVPlay ignores CSP and <access>, so this is the last enforceable boundary. A refused URL
+   * never reaches the native player.
+   */
+  allowUrl?: (url: string) => boolean;
 } = {}) {
   const policy = options.policy ?? PROPOSED_POLICY;
   const clock = options.scheduler ?? realScheduler;
@@ -110,6 +132,14 @@ export function createSessionController(port: AvPlayPort, options: {
         if (verifying) { const v = verifying; verifying = null; v.code = code; v.done('NATIVE_ERROR'); return; }
         if (state === 'playing' || state === 'paused') void midstream(gen, 'NATIVE_ERROR', code);
       },
+      onsubtitlechange: (duration: number, text: string) => {
+        if (gen !== generation) return;
+        if (external && !externalOn) return; // Packaged subtitles stay hidden until the viewer turns them on.
+        // Untrusted stream text: strip markup, collapse whitespace, bound the length.
+        const clean = String(text ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 300);
+        const ms = Number(duration);
+        emit({ type: 'subtitle', text: clean, durationMs: Number.isFinite(ms) && ms > 0 ? Math.min(ms, 10000) : 4000, generation: gen });
+      },
       onstreamcompleted: () => {
         if (gen !== generation || !current) return;
         if (current.kind === 'live') { void midstream(gen, 'STALL', 'live-stream-completed'); return; }
@@ -148,7 +178,9 @@ export function createSessionController(port: AvPlayPort, options: {
     return { ok: false, failure, code };
   }
 
+  let external: { label: string } | null = null, externalOn = false;
   async function openAndVerify(request: PlaybackRequest, positionMs: number | null): Promise<StartResult> {
+    if (options.allowUrl && !options.allowUrl(request.url)) return { ok: false, failure: 'OPEN_FAILED', code: 'url-not-approved' };
     let native = 'UNKNOWN';
     try { native = port.getState(); } catch { /* Handled below. */ }
     if (native !== 'NONE' && await releaseNative() === 'stuck') { setState('stuck'); return { ok: false, failure: 'PLAYER_STUCK', code: 'not-none-before-open' }; }
@@ -162,6 +194,11 @@ export function createSessionController(port: AvPlayPort, options: {
       port.setDisplayRect(...rect());
       port.setDisplayMethod?.('PLAYER_DISPLAY_MODE_LETTER_BOX');
     } catch (error) { return failWith('OPEN_FAILED', avPlayErrorCode(error)); }
+    external = null;
+    const sub = request.externalSubtitle, path = sub ? subtitlePath(sub.url) : null;
+    if (sub && path && port.setExternalSubtitlePath && (!options.allowUrl || options.allowUrl(sub.url))) {
+      try { port.setExternalSubtitlePath(path); external = { label: sub.language.slice(0, 16) || 'sub' }; } catch { external = null; }
+    }
     setState('preparing');
     let prepareError = 'unknown';
     const preparation = wait<'ready' | 'error' | 'timeout'>(resolve => {
@@ -280,7 +317,7 @@ export function createSessionController(port: AvPlayPort, options: {
     async start(request: PlaybackRequest): Promise<StartResult> {
       if (state === 'stuck') return { ok: false, failure: 'PLAYER_STUCK', code: 'stuck' };
       if (state !== 'idle' && state !== 'ended') return { ok: false, failure: 'BUSY', code: state };
-      current = request; reopenTimes = []; vodReopensUsed = 0; recoveryAttempt = 0;
+      current = request; reopenTimes = []; vodReopensUsed = 0; recoveryAttempt = 0; externalOn = false;
       return openAndVerify(request, request.startPositionMs);
     },
     release,
@@ -315,7 +352,7 @@ export function createSessionController(port: AvPlayPort, options: {
         try { const x = JSON.parse(raw) as Record<string, unknown>; const lang = String(x.language ?? x.track_lang ?? '').trim(); return lang && lang !== 'und' ? lang.slice(0, 16) : `${n + 1}`; } catch { return raw.slice(0, 16) || `${n + 1}`; }
       };
       const pick = (types: string[]) => info.filter(t => types.includes(t.type)).map((t, n) => ({ index: t.index, label: label(t, n) }));
-      return { audio: pick(['AUDIO']), text: pick(['TEXT', 'SUBTITLE']) };
+      return { audio: pick(['AUDIO']), text: external ? [{ index: EXTERNAL_TEXT, label: external.label }] : pick(['TEXT', 'SUBTITLE']) };
     },
     /** S1 H11: setSelectTrack throws InvalidStateError in READY; it works while PLAYING (and PAUSED per the API). */
     selectAudio(index: number): boolean {
@@ -325,7 +362,8 @@ export function createSessionController(port: AvPlayPort, options: {
     selectSubtitle(index: number | 'off'): boolean {
       if (state !== 'playing' && state !== 'paused') return false;
       try {
-        if (index === 'off') { if (!port.setSilentSubtitle) return false; port.setSilentSubtitle(true); return true; }
+        if (index === 'off') { if (!port.setSilentSubtitle) return false; port.setSilentSubtitle(true); externalOn = false; return true; }
+        if (index === EXTERNAL_TEXT) { if (!external || !port.setSilentSubtitle) return false; port.setSilentSubtitle(false); externalOn = true; return true; }
         if (!port.setSelectTrack) return false;
         port.setSelectTrack('TEXT', index); port.setSilentSubtitle?.(false); return true;
       } catch { return false; }
