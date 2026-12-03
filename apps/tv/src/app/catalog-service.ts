@@ -12,6 +12,7 @@ import { createAddonClient, type AddonTransport } from '../addons/stremio-client
 import { filterStream } from '../addons/stream-filter';
 import { movieKey, providerWorkKey, type WorkKey } from '../identity/work-key';
 import { createSearchIndex } from '../search/index';
+import { verifyPublication } from '../content/catalog-trust';
 
 export interface BundledCatalog { files: Readonly<Record<string, string>> }
 export interface CatalogTrust {
@@ -20,6 +21,10 @@ export interface CatalogTrust {
   /** Media origins the build's CSP/<access> allow; streams elsewhere are dropped. */
   approvedMediaOrigins: ReadonlySet<string>;
   sha256(text: string): string;
+  /** DEC-10 production keys (ECDSA P-256), by keyId. Empty until a key is approved: production signatures are refused. */
+  anchors?: ReadonlyMap<string, CryptoKey>;
+  /** Sticky revocations (stable source ids) from the catalog cache; merged with the control's own list. */
+  revoked?: ReadonlySet<string>;
 }
 export interface CatalogPart { id: string; entries: CatalogEntry[]; candidates: Map<WorkKey, Candidate[]>; report: string[] }
 export type LoadResult = { ok: true; part: CatalogPart } | { ok: false; reason: string };
@@ -48,8 +53,10 @@ export function verifyBundle(bundle: BundledCatalog, trust: CatalogTrust): { ok:
 }
 
 export async function loadBundledCatalog(bundle: BundledCatalog, trust: CatalogTrust): Promise<LoadResult> {
-  const verified = verifyBundle(bundle, trust);
-  if (!verified.ok) return verified;
+  const checked = await verifyPublication(bundle.files, { allowTestSignature: trust.allowTestSignature, anchors: trust.anchors ?? new Map(), sha256: trust.sha256 });
+  if (!checked.ok) return checked;
+  const verified = checked.control;
+  const revoked = new Set([...(trust.revoked ?? []), ...verified.revokedSourceIds]);
   const enc = new TextEncoder();
   const transport: AddonTransport = { async get(url) {
     if (!url.startsWith(BASE + '/')) throw new Error('OUTSIDE_BUNDLE');
@@ -73,7 +80,8 @@ export async function loadBundledCatalog(bundle: BundledCatalog, trust: CatalogT
         if (await client.supports('stream', 'movie', preview.id)) {
           for (const s of await client.streams('movie', preview.id).catch(() => [])) {
             const r = filterStream(s, { addonId: verified.addonId, lane: 'catalog', workKey, kind: 'vod', approvedMediaOrigins: trust.approvedMediaOrigins, approvedSubtitleOrigins: new Set(), allowPrivateHttp: false });
-            if ('accept' in r && r.accept) list.push({ ...r.candidate, catalogSourceId: r.candidate.stableSourceId });
+            if ('accept' in r && r.accept && revoked.has(r.candidate.stableSourceId)) report.push(`${preview.id}: REVOKED`);
+            else if ('accept' in r && r.accept) list.push({ ...r.candidate, catalogSourceId: r.candidate.stableSourceId });
             else if ('accept' in r) report.push(`${preview.id}: ${r.reason}`);
           }
         }

@@ -1,6 +1,7 @@
 // Publisher prototype (Final-Spec-03 S5, FR-A3): builds LORI's own static Stremio-compatible
 // add-on files from a reviewed seed list. Streams are emitted ONLY for items whose rights review is
-// 'approved'; metadata never implies playability. The signature scheme is test-only until DEC-10.
+// 'approved'; metadata never implies playability. Signatures: 'test-only' (dev builds) or
+// 'ecdsa-p256-sha256' (DEC-10 candidate; the private key never enters the repository).
 export interface SeedSource { url: string; quality: string | null }
 export interface SeedItem {
   providerRecordId: string; tmdb: number | null; imdb: string | null; type: 'movie';
@@ -10,10 +11,14 @@ export interface SeedItem {
 export interface Seed { addonId: string; name: string; version: string; description: string; mediaOrigins: string[]; items: SeedItem[] }
 export interface PublishOptions {
   policySequence: number; generatedAt: string; userAddonsAllowed: boolean;
+  /** Expiry of this publication (required by the TV for production signatures). */
+  validUntil?: string;
+  /** Stable source ids withdrawn by LORI; the TV keeps them revoked forever. */
+  revokedSourceIds?: string[];
   /** Test builds only: also emit streams for pending items, and mark the add-on as test-only. */
   includePending: boolean;
   sha256(text: string): string;
-  sign(bytes: string): { scheme: 'test-only'; keyId: string; value: string };
+  sign(bytes: string): { scheme: 'test-only' | 'ecdsa-p256-sha256'; keyId: string; value: string };
 }
 export interface PublishResult {
   files: Map<string, string>;
@@ -72,7 +77,8 @@ export function buildStaticAddon(seed: Seed, o: PublishOptions): PublishResult {
   files.set(`catalog/movie/${seed.addonId}.json`, json({ metas }));
   const digests: Record<string, string> = {};
   for (const [path, body] of [...files].sort((x, y) => x[0].localeCompare(y[0], 'en'))) digests[path] = o.sha256(body);
-  const payload = json({ schemaVersion: 2, addonId: seed.addonId, policySequence: o.policySequence, generatedAt: o.generatedAt, userAddonsAllowed: o.userAddonsAllowed, testOnly, files: digests });
+  const payload = json({ schemaVersion: 2, addonId: seed.addonId, policySequence: o.policySequence, generatedAt: o.generatedAt, userAddonsAllowed: o.userAddonsAllowed, testOnly,
+    ...(o.validUntil ? { validUntil: o.validUntil } : {}), ...(o.revokedSourceIds?.length ? { revokedSourceIds: [...new Set(o.revokedSourceIds)].sort() } : {}), files: digests });
   files.set('control.json', json({ payload, signature: o.sign(payload) }));
   return { files, report };
 }

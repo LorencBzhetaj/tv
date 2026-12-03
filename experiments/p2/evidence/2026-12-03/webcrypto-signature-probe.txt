@@ -1,0 +1,1 @@
+"{\n \"chrome\": \"\",\n \"subtle\": true,\n \"grv\": \"function\",\n \"ecdsaP256\": true,\n \"ed25519\": \"ERR NotSupportedError\",\n \"sha256\": 32\n}"
