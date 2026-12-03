@@ -1,0 +1,2 @@
+"{\"before\":\"auto\",\"open\":true,\"after\":\"720\",\"label\":\"Video quality\"}"
+"{\"afterRestart\":\"720\",\"resetTo\":\"auto\"}"

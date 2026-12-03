@@ -54,7 +54,10 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
     row.append(words,select); settings.append(row); return select;
   }
   const view = choice('frame-view','viewMode','viewCopy',[['full','full'],['standard','standard']]);
-  const locale = choice('frame-language','language','languageCopy',[['en','english'],['sq','albanian']]); main.append(settings);
+  const locale = choice('frame-language','language','languageCopy',[['en','english'],['sq','albanian']]);
+  // Smart quality (M7): caps the resolver's source ranking per profile (stores.ranking.qualityCap).
+  const quality = choice('frame-quality','quality','qualityCopy',[['auto','qualityAuto'],['1080','quality1080'],['720','quality720']]); main.append(settings);
+  let qualityValue: 'auto'|'1080'|'720' = 'auto';
   const warning = element('p','storageError','storage-warning'); warning.setAttribute('role','status'); warning.hidden = true; main.append(warning);
   const status = element('p',undefined,'app-status'); status.id = 'frame-status'; status.setAttribute('role','status'); main.append(status);
   const footer = element('footer'); const notes = element('span');
@@ -65,7 +68,7 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
   frame.append(sidebar,header,main,footer,scrim); host.append(frame);
   const focus=new FocusManager(12);const navigation=new NavigationStack({screen:'home',focus:null,state:{}});
   const optionalKeys=configureOptionalKeys(tizenInputDevice()); // No optional requirement: no query/registration/privilege.
-  let menuOpen = false; let dialog: 'view'|'language'|'exit'|null = null;let exitPending=false;let titleKey: MessageKey = 'home';let currentNav: NavScreen = 'home';let covered=false;
+  let menuOpen = false; let dialog: 'view'|'language'|'quality'|'exit'|null = null;let exitPending=false;let titleKey: MessageKey = 'home';let currentNav: NavScreen = 'home';let covered=false;
   const dialogs=new Map<string,HTMLElement>();
   function node(id:string,region:string,neighbors:FocusNode['neighbors']):FocusNode {return {id,region,neighbors,element:()=>document.getElementById(id)};}
   const scrollers={main:()=>main,sidebar:()=>sidebar};
@@ -83,7 +86,7 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
       node('frame-close-menu','menu',{down:navIds[0]!}),...navIds.map((id,i)=>node(id,'menu',{up:i?navIds[i-1]!:'frame-close-menu',...(navIds[i+1]?{down:navIds[i+1]!}:{})})),
     ]});
   }
-  function createDialog(id:'view'|'language'|'exit',titleKey:MessageKey,choices:Array<[string,MessageKey,()=>void]>):void {
+  function createDialog(id:'view'|'language'|'quality'|'exit',titleKey:MessageKey,choices:Array<[string,MessageKey,()=>void]>):void {
     const panel=element('section',undefined,'focus-dialog');panel.id=`frame-dialog-${id}`;panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby',`${panel.id}-title`);
     const heading=element('h2',titleKey);heading.id=`${panel.id}-title`;panel.append(heading);
     if(id==='exit')panel.append(element('p','exitCopy'));
@@ -96,6 +99,7 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
   }
   createDialog('view','viewMode',[['full','full',()=>{closeDialog();setView('full');}],['standard','standard',()=>{closeDialog();setView('standard');}]]);
   createDialog('language','language',[['en','english',()=>{closeDialog();setLocale('en');}],['sq','albanian',()=>{closeDialog();setLocale('sq');}]]);
+  createDialog('quality','quality',(['auto','1080','720'] as const).map(v=>[v,v==='auto'?'qualityAuto':v==='1080'?'quality1080':'quality720',()=>{closeDialog();setQuality(v);}] as [string,MessageKey,()=>void]));
   createDialog('exit','exitTitle',[['confirm','exitApp',()=>{if(exitPending)return;exitPending=true;try{if(onExit())return;}catch{/* Remain in a cancelable dialog if platform exit fails. */}exitPending=false;document.getElementById('frame-exit-error')!.hidden=false;}]]);
   function render(): void {
     document.documentElement.lang = prefs.locale; document.title = translate(prefs.locale,'appTitle');
@@ -103,21 +107,21 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
     for (const {node,attr,key} of named) node.setAttribute(attr,translate(prefs.locale,key));
     title.textContent = translate(prefs.locale,titleKey);
     document.getElementById('boot-status')!.textContent = translate(prefs.locale,'ready');
-    frame.dataset.view = prefs.viewMode; frame.dataset.menu = String(menuOpen); view.value = prefs.viewMode; locale.value = prefs.locale;
+    frame.dataset.view = prefs.viewMode; frame.dataset.menu = String(menuOpen); view.value = prefs.viewMode; locale.value = prefs.locale; quality.value = qualityValue;
     for (const [key,control] of navButtons) { const on=key===currentNav; control.className=on?'nav-item selected':'nav-item'; if(on)control.setAttribute('aria-current','page'); else control.removeAttribute('aria-current'); }
     sidebar.hidden = prefs.viewMode === 'full' && !menuOpen; closeButton.hidden = !menuOpen; menuButton.setAttribute('aria-expanded',String(menuOpen));
     const blocked=menuOpen||!!dialog||covered;
     header.inert = blocked; main.inert = blocked; footer.inert = blocked;sidebar.inert=!!dialog||covered;
     scrim.hidden=!menuOpen&&!dialog;
     for(const [id,panel]of dialogs)panel.hidden=id!==dialog;
-    view.setAttribute('aria-expanded',String(dialog==='view'));locale.setAttribute('aria-expanded',String(dialog==='language'));
-    for(const [id,value]of [['view',prefs.viewMode],['language',prefs.locale]])for(const suffix of (id==='view'?['full','standard']:['en','sq'])){const control=document.getElementById(`frame-dialog-${id}-${suffix}`)!;control.setAttribute('aria-pressed',String(suffix===value));control.className=suffix===value?'selected':'';}
+    view.setAttribute('aria-expanded',String(dialog==='view'));locale.setAttribute('aria-expanded',String(dialog==='language'));quality.setAttribute('aria-expanded',String(dialog==='quality'));
+    for(const [id,value]of [['view',prefs.viewMode],['language',prefs.locale],['quality',qualityValue]])for(const suffix of (id==='view'?['full','standard']:id==='language'?['en','sq']:['auto','1080','720'])){const control=document.getElementById(`frame-dialog-${id}-${suffix}`)!;control.setAttribute('aria-pressed',String(suffix===value));control.className=suffix===value?'selected':'';}
     if (menuOpen) { sidebar.setAttribute('role','dialog'); sidebar.setAttribute('aria-modal','true'); sidebar.setAttribute('aria-label',translate(prefs.locale,'navigation')); }
     else { sidebar.removeAttribute('role'); sidebar.removeAttribute('aria-modal'); sidebar.removeAttribute('aria-label'); }
   }
   const screens=createScreens({container,main,focus,navigation,locale:()=>prefs.locale,chrome,
     showing:(screen:Screen,current:NavScreen)=>{titleKey=current;currentNav=current;settings.hidden=screen!=='settings';render();},
-    settingsRows:()=>[['frame-view'],['frame-language']],
+    settingsRows:()=>[['frame-view'],['frame-language'],['frame-quality']],
     status:text=>{status.textContent=text;},
     play:(entry,action)=>{if(player)void player.play(entry,action.workKey,action.startMs);},
   },services);
@@ -131,10 +135,10 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
     menuOpen = open; render();
     if(open){if(!focus.push('menu')){menuOpen=false;render();focus.reconcile();}}else focus.pop();
   }
-  function openDialog(id:'view'|'language'|'exit'):void {
+  function openDialog(id:'view'|'language'|'quality'|'exit'):void {
     if(dialog)return;dialog=id;render();
     if(!focus.push(id)){dialog=null;render();return;}
-    if(id==='view'||id==='language')focus.focus(`frame-dialog-${id}-${id==='view'?prefs.viewMode:prefs.locale}`);
+    if(id!=='exit')focus.focus(`frame-dialog-${id}-${id==='view'?prefs.viewMode:id==='language'?prefs.locale:qualityValue}`);
   }
   function closeDialog():void {if(!dialog)return;dialog=null;render();focus.pop();document.getElementById('frame-exit-error')!.hidden=true;}
   function persist(): void { warning.hidden = savePreferences(storage,prefs); }
@@ -143,6 +147,11 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
     prefs.viewMode = value === 'standard' ? 'standard' : 'full'; persist(); render();
     if (previous instanceof HTMLElement && previous.closest('[hidden]')) focus.focus('frame-menu'); main.scrollTop = top;
   }
+  function setQuality(value:string):void {
+    const v=value==='1080'||value==='720'?value:'auto';qualityValue=v;render();const profile=services.profileId();
+    void services.stores.ranking.get(profile).then(p=>services.stores.ranking.put(profile,{...p,qualityCap:v==='auto'?null:Number(v)})).catch(()=>{warning.hidden=false;});
+  }
+  void services.stores.ranking.get(services.profileId()).then(p=>{qualityValue=p.qualityCap===1080?'1080':p.qualityCap===720?'720':'auto';render();}).catch(()=>undefined);
   function setLocale(value:string):void {const top=main.scrollTop;prefs.locale=value==='sq'?'sq':'en';persist();render();main.scrollTop=top;void screens.refresh();player?.relabel();}
   function goTo(screen:NavScreen):void { if (menuOpen) setMenu(false); void screens.go(screen); }
   menuButton.addEventListener('click',()=> { focus.sync(menuButton.id);if (prefs.viewMode === 'full') setMenu(!menuOpen); else focus.focus(`frame-nav-${currentNav}`); });
@@ -151,6 +160,8 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
   for (const screen of NAV_SCREENS) navButtons.get(screen)!.addEventListener('click',()=>goTo(screen));
   view.addEventListener('change',()=>setView(view.value));
   locale.addEventListener('change',()=>setLocale(locale.value));
+  quality.addEventListener('change',()=>setQuality(quality.value));
+  quality.addEventListener('mousedown',event=>{event.preventDefault();focus.focus(quality.id);openDialog('quality');});
   view.addEventListener('mousedown',event=>{event.preventDefault();focus.focus(view.id);openDialog('view');});
   locale.addEventListener('mousedown',event=>{event.preventDefault();focus.focus(locale.id);openDialog('language');});
   function dispatch(action:RemoteAction,event:KeyInput):boolean {
@@ -167,7 +178,7 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
     if(action==='menu'){if(!dialog&&!covered){if(prefs.viewMode==='full')setMenu(!menuOpen);else focus.focus(`frame-nav-${currentNav}`);}return true;}
     if(action==='toggleView'){if(dialog||menuOpen||covered||target.matches('select'))return false;setView(prefs.viewMode==='full'?'standard':'full');return true;}
     if(action==='tabNext'||action==='tabPrevious'){if(!menuOpen&&!dialog&&!covered)return false;focus.tab(action==='tabPrevious');return true;}
-    if(action==='ok'){if(target===view){openDialog('view');return true;}if(target===locale){openDialog('language');return true;}if(target.matches('button')){target.click();return true;}return false;}
+    if(action==='ok'){if(target===view){openDialog('view');return true;}if(target===locale){openDialog('language');return true;}if(target===quality){openDialog('quality');return true;}if(target.matches('button')){target.click();return true;}return false;}
     if(action==='up'||action==='down'||action==='left'||action==='right'){focus.move(action);return true;}
     return false;
   }

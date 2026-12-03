@@ -1,0 +1,108 @@
+--- boot
+{
+ "ready": "ready",
+ "avplay": true,
+ "surface": "OBJECT",
+ "footer": "LORI TV Dev · Test content only",
+ "focus": "rail-continue-0",
+ "rails": [
+  "Continue Watching",
+  "Movies",
+  "Watchlist"
+ ],
+ "mem": 10
+}
+--- settings
+{
+ "selects": [
+  "frame-view=full",
+  "frame-language=en",
+  "frame-quality=auto"
+ ],
+ "sq": {
+  "heading": null,
+  "nav": "Filma"
+ },
+ "en": {
+  "heading": null,
+  "nav": "Movies"
+ }
+}
+--- play
+{
+ "start": {
+  "ok": true,
+  "ms": 436
+ },
+ "native": {
+  "state": "PLAYING",
+  "t": 4117
+ },
+ "focus": "player-toggle",
+ "enabled": {
+  "ok": true,
+  "ms": 3257
+ },
+ "audioLabel": "Audio: eng",
+ "subLabel": "Subtitles: Off",
+ "streamsBefore": [
+  "VIDEO:",
+  "AUDIO:eng",
+  "TEXT:un  "
+ ],
+ "audioAfter": "Audio: sqi",
+ "streamsAfter": [
+  "VIDEO:",
+  "AUDIO:sqi",
+  "TEXT:un  "
+ ],
+ "subAfter": "Subtitles: eng",
+ "caption": {
+  "ok": true,
+  "ms": 5335
+ },
+ "captionText": "LORI subtitle test two",
+ "captionAt": 15021,
+ "pause": {
+  "p1": {
+   "state": "PAUSED",
+   "t": 15028
+  },
+  "p2": {
+   "state": "PAUSED",
+   "t": 15028
+  },
+  "label": "Play"
+ },
+ "resumed": {
+  "state": "PLAYING",
+  "t": 16888
+ },
+ "fwd10": {
+  "before": 16890,
+  "after": 29795
+ },
+ "back10": {
+  "before": 29797,
+  "after": 19793
+ },
+ "mem": 10
+}
+--- backRelease
+{
+ "openBefore": true,
+ "nativeBefore": {
+  "state": "PLAYING",
+  "t": 21592
+ },
+ "closed": {
+  "ok": true,
+  "ms": 193
+ },
+ "native": {
+  "state": "NONE",
+  "t": 0
+ },
+ "focus": "details-primary",
+ "primary": "Continue 00:02"
+}

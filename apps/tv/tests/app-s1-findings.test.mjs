@@ -60,3 +60,19 @@ test('sleep timer in the player: Off → 30 → 60 → 90 → Off, in both langu
   const seen = []; for (let i = 0; i < 4; i++) { btn.fire('click'); seen.push(btn.textContent); }
   assert.deepEqual(seen, ['Sleep: 30 min', 'Sleep: 60 min', 'Sleep: 90 min', 'Sleep: Off']);
 });
+
+test('M7 smart quality: Settings offers Automatic / 1080p / 720p through the focus dialog', async () => {
+  const app = await boot(undefined, path.join(devStage, 'app.js'));
+  await settle();
+  app.get('frame-nav-settings').fire('click'); await settle();
+  const select = app.get('frame-quality');
+  assert.equal(select.value, 'auto', 'default is automatic (no cap)');
+  select.fire('mousedown'); await settle();
+  assert.equal(app.get('frame-dialog-quality').hidden, false);
+  assert.equal(app.document.activeElement?.id, 'frame-dialog-quality-auto', 'focus starts on the current value');
+  app.get('frame-dialog-quality-720').fire('click'); await settle();
+  assert.equal(app.get('frame-dialog-quality').hidden, true);
+  assert.equal(app.get('frame-quality').value, '720');
+  assert.equal(app.get('frame-dialog-quality-720').getAttribute('aria-pressed'), 'true');
+  assert.equal(app.get('frame-dialog-quality-auto').getAttribute('aria-pressed'), 'false');
+});

@@ -5,7 +5,7 @@ import { createResolver, type ResolveOutcome, type ResolveStatus } from '../reso
 import { gateCandidate, type GateContext } from '../resolver/gate';
 import { rankCandidates } from '../resolver/ranking';
 import type { SessionController, SessionEvent } from '../player/session-controller';
-import type { Stores, SourceHealth } from '../storage/stores';
+import { DEFAULT_RANKING, type Stores, type SourceHealth, type RankingPrefs } from '../storage/stores';
 import type { MediaFormat } from '../providers/contracts';
 import { nextProgress } from '../progress/policy';
 import type { WorkKey } from '../identity/work-key';
@@ -46,10 +46,12 @@ export function createPlaybackEngine(o: {
     revoked: { urls: new Set(), stableIds: new Set() }, countryAlpha3: null, formats: PLAYABLE_FORMATS,
   };
   let healthCache = new Map<string, SourceHealth>();
+  let rankingPrefs: RankingPrefs = DEFAULT_RANKING;
   const resolver = createResolver({
     collect: async workKey => o.catalog.candidates(workKey as WorkKey),
     gate: c => (mediaOriginApproved(c.url, mediaOrigins) ? gateCandidate(c, gateCtx) : { ok: false, reason: 'MEDIA_ORIGIN_NOT_APPROVED' }),
-    rank: list => rankCandidates(list, { prefs: { sourceOrder: [], preferredLabels: [], qualityCap: null, preferredAudio: [], preferUserSources: false },
+    // Only the per-profile quality cap is user-settable so far (M7); source order and labels stay neutral.
+    rank: list => rankCandidates(list, { prefs: { ...DEFAULT_RANKING, qualityCap: rankingPrefs.qualityCap },
       health: healthCache, nowMs: nowMs(), preferredAudio: [], individualEvidence: new Set(), providerPriority: new Map() }),
     controller: o.controller, health: o.stores.health, now: nowMs,
     onStatus: s => { if (s.type === 'playing' && current) current.sourceId = s.stableSourceId; o.onStatus?.(s); },
@@ -75,6 +77,7 @@ export function createPlaybackEngine(o: {
     async play(workKey: WorkKey, startMs: number): Promise<ResolveOutcome> {
       const ids = o.catalog.candidates(workKey).map(c => c.stableSourceId);
       healthCache = new Map(await Promise.all(ids.map(async id => [id, await o.stores.health.get(id)] as const)));
+      rankingPrefs = await o.stores.ranking.get(o.profileId()).catch(() => DEFAULT_RANKING);
       current = { workKey, sourceId: null, positionMs: startMs, durationMs: 0, savedAt: nowMs() };
       const outcome = await resolver.resolve({ workKey, kind: 'vod', startPositionMs: startMs > 0 ? startMs : null });
       if (outcome.kind !== 'playing') { current = null; resolver.end(); }

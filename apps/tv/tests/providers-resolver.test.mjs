@@ -210,3 +210,12 @@ test('resolver: midstream failure after the ladder falls back to the next source
   assert.ok(seeks.length >= 2 && seeks.every(ms => ms > 0), 'resumed near the last position');
   assert.ok(s.statuses.some(x => x.type === 'trying' && x.name === 'second'));
 });
+
+test('ranking (M7 smart quality): a per-profile cap demotes sources above it but never removes them', () => {
+  const base = { prefs: { ...c.DEFAULT_RANKING }, health: new Map(), nowMs: Date.parse('2026-12-01T00:00:00Z'), preferredAudio: [], individualEvidence: new Set(), providerPriority: new Map() };
+  const list = [cand('q1080', { qualityLabel: '1080p' }), cand('q720', { qualityLabel: '720p' })];
+  const ids = r => r.map(x => x.stableSourceId);
+  assert.equal(ids(c.rankCandidates(list, base))[0], 'q1080', 'automatic prefers the highest quality');
+  const capped = ids(c.rankCandidates(list, { ...base, prefs: { ...base.prefs, qualityCap: 720 } }));
+  assert.deepEqual(capped, ['q720', 'q1080'], 'capped: 720p first, 1080p kept as a fallback');
+});

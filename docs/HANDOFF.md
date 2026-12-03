@@ -34,20 +34,33 @@
 - `profiles/pin.ts`, `profiles/profiles.ts`, `providers/xtream.ts`.
 
 **Blocked or open:**
-- **Windows Application Control now blocks `tz.exe`.** The final build (with the Sleep button) could not be signed or installed. Not bypassed. The user must allow the SDK tool, or confirm it, in Windows Security.
+- **RESOLVED (2026-12-03): the official standalone Tizen Studio 6.1 CLI replaces the blocked `tz.exe`.** No Windows protection was changed, and Smart App Control stays on.
   - **Diagnosis (2026-12-03):**
     - **Cause:** Smart App Control blocks the file (CodeIntegrity events 3033/3077/3118, policy `{0283ac0f-fff1-49ae-ada1-8a933130cad6}`, VerifiedAndReputablePolicyState=1). `tz.exe` is unsigned (sha256 `45A31452…6ED08`, unchanged since 2026-10-26). It ran earlier on a cached Defender reputation verdict, which expired (TTLValid=false). Defender is now classing it as unknown reputation and makes no cloud call.
     - **Not affected:** `sdb.exe` still runs, and the SDK's own `package-manager-cli.exe` is Samsung-signed.
     - **No narrow fix:** Smart App Control has no per-file exception. The only Windows-side change is turning it off system-wide, which was not done.
     - **Not usable:** the bundled Java `tizen-cli.jar` signer is incomplete in this SDK (commons-lang3 is missing, and it prompts for the certificate password), and the extension carries no other `tz.exe`.
-    - **Options for the user:** submit the file to Microsoft as a clean-file reputation request, update the SDK tools, or install the official Tizen Studio CLI. Each needs approval.
-- The final-build TV regression is not run.
+    - **Resolution:**
+      - The user approved and downloaded `web-cli_Tizen_Studio_6.1_windows-64.exe` from download.tizen.org (Samsung Authenticode signature valid, sha256 `4055F0E4…0D0043`) and installed it as administrator to `C:/tizen-studio`, with data in `C:/tizen-studio-data`. CLI 2.5.25, sdb 4.2.25.
+      - The existing `LORI_TV_Development` profile was registered by copying the old SDK's `profiles.xml` into `C:/tizen-studio-data/profile/` (the empty original is kept as `profiles.xml.empty-backup-2026-12-03`). The profile references the certificates and the SDK-encrypted `.pwd` files; nothing was regenerated and no password was read.
+      - Certificates, profile and SDB keys are backed up to `Documents/LORI-signing-backup-2026-12-03` (14 files, hashes match). No extra Samsung certificate extension was needed for signing: the TV accepted the author and distributor chain.
+      - `apps/tv/scripts/package-dev.mjs --signer cli` (the default; `--signer tz` is kept) copies only the audited files and runs `tizen package -t wgt -s LORI_TV_Development`.
+      - `checkDevWgt` now also checks that both signatures cover every file with matching SHA-512 digests, that the roles are author/distributor, and that the author certificate is LORI_TV_Development.
+- **Final regression on the TV PASS**, build `1b7fcc52` (CLI-signed, `tizen install`; the install kept the app's IndexedDB data):
+  - boot, remote navigation, all screens, Details/Watchlist, Search plus IME Done, Settings EN/SQ;
+  - playback: start 1.7 s, audio eng→sqi, SRT caption at 15.0 s, pause, ±10 s seek;
+  - Sleep button Off→30→60→90→Off; Back release 220 ms to NONE; Continue rail;
+  - after a restart: resume "Continue 00:11", Back during prepare 5/5, round trips 40/40;
+  - **30/30 cycles** (start p95 912 ms, close p95 193 ms, memory flat at 10 MB).
+  - Evidence: `regression-build-1b7fcc52/`, `final-wgt-check-cli-1b7fcc52.txt`.
+- **M7 smart quality integrated:** a Settings "Video quality" choice (Automatic / Up to 1080p / Up to 720p, EN/SQ), stored per profile in `stores.ranking.qualityCap`. The resolver's ranking demotes sources above the cap but keeps them as fallback. Build `03d79851` on the TV: smoke PASS (boot, settings, play, Back release); 720 selected and persisted across an app restart, then reset to Automatic. Evidence: `smoke-build-03d79851/`.
+- Physical-remote checks are still pending (real remote arrows, OK and Back; the Home key during playback; IME on the remote; subtitles and audio by eye).
 - No live source (DEC-30), so the Live/Guide/Zapping UI is not built.
 - The Profiles/PIN UI waits on DEC-12/ADR-006.
 - Lane B/C need the network gate and data (DEC-09).
 - Physical-remote batch checks are still pending.
 
-**Tests:** 292/292 including `uri-security`; `tsc` exit 0; production and dev stages verify PASS.
+**Tests:** 294/294 including `uri-security`; `tsc` exit 0; production and dev stages verify PASS.
 
 ## Previous handoff — S1 Samsung hardware session executed, 2026-12-03
 

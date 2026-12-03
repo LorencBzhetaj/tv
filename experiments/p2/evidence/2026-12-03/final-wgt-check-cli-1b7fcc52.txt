@@ -1,0 +1,14 @@
+LORI TV Dev, build 1b7fcc52 (app.js sha256 1b7fcc52d564c537...), signed 2026-12-03 with the official
+standalone Tizen Studio 6.1 CLI (tizen.bat 2.5.25), profile LORI_TV_Development (existing certificates).
+WGT sha256 21f859a7e044439e94966d5e27b2658d46059303f11114f15a1aec03ed5cb65f, 12 entries.
+
+checkDevWgt at signing time (scripts/package-dev.mjs, run right after `tizen package`):
+  problems: []   (entries = 10 audited files + author-signature.xml + signature1.xml; byte-identical to
+  the audited stage; identity LoriDv0001.LORITVDev; privileges [filesystem.read]; dev CSP; no <access>;
+  both signatures cover every file with matching SHA-512 digests; roles author/distributor; author
+  certificate = LORI_TV_Development author.crt)
+Negative check: wrong digests / missing certificate directory are reported as problems.
+TV install: `tizen install` -> "install completed" (the TV verified the author and distributor chain).
+
+A later re-check against the rebuilt stage reports "changed app.js": expected, because the stage was
+rebuilt with the M7 quality setting after this package was signed. Not a package defect.

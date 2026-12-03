@@ -2,12 +2,18 @@
 // never the production identity. Steps: build + verify the stage, add the SDK project file, run
 // `tz pack-chain`, then prove the WGT carries exactly the audited files (byte-identical, except the
 // SDK-reformatted config.xml, which must keep the same identity, CSP and privileges).
-// Usage: node scripts/package-dev.mjs [--check-only <wgt>]
+// Signers: --signer cli (default; official standalone Tizen Studio CLI, `tizen package -t wgt -s`)
+// or --signer tz (VS Code SDK tz.exe; blocked by Smart App Control since 2026-12-03, see HANDOFF).
+// Both sign with the same registered LORI_TV_Development profile; passwords stay in the SDK's
+// encrypted .pwd files and are never read here.
+// Usage: node scripts/package-dev.mjs [--signer cli|tz] [--check-only <wgt>]
 import fs from 'node:fs/promises';
+import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { tz } from './lib.mjs';
+import os from 'node:os';
 import { buildDevStage, devStage, devFiles, DEV_ID, DEV_CSP, DEV_PRIVILEGES } from './build-dev-stage.mjs';
 
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
@@ -34,17 +40,48 @@ deps: []
 
 /** Lists a WGT with .NET ZipFile (local headers use data descriptors) and returns name → sha256. */
 function wgtHashes(wgt) {
-  const ps = `Add-Type -AssemblyName System.IO.Compression.FileSystem; $z=[IO.Compression.ZipFile]::OpenRead('${wgt.replace(/'/g, "''")}'); try { foreach($e in $z.Entries){ if($e.Length -ge 0 -and -not $e.FullName.EndsWith('/')){ $s=$e.Open(); $h=[Security.Cryptography.SHA256]::Create().ComputeHash($s); $s.Close(); $e.FullName + ' ' + (($h|%{$_.ToString('x2')}) -join '') } } } finally { $z.Dispose() }`;
+  const ps = `Add-Type -AssemblyName System.IO.Compression.FileSystem; $z=[IO.Compression.ZipFile]::OpenRead('${wgt.replace(/'/g, "''")}'); try { foreach($e in $z.Entries){ if($e.Length -ge 0 -and -not $e.FullName.EndsWith('/')){ $m=New-Object IO.MemoryStream; $s=$e.Open(); $s.CopyTo($m); $s.Close(); $b=$m.ToArray(); $h=[Security.Cryptography.SHA256]::Create().ComputeHash($b); $e.FullName + ' ' + (($h|%{$_.ToString('x2')}) -join '') + ' ' + [Convert]::ToBase64String([Security.Cryptography.SHA512]::Create().ComputeHash($b)) } } } finally { $z.Dispose() }`;
   const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { encoding: 'utf8' });
-  return Object.fromEntries(out.trim().split(/\r?\n/).map(l => { const i = l.lastIndexOf(' '); return [l.slice(0, i), l.slice(i + 1)]; }));
+  const sha512 = {};
+  const hashes = Object.fromEntries(out.trim().split(/\r?\n/).map(l => { const p = l.split(' '), b64 = p.pop(), hex = p.pop(), name = p.join(' '); sha512[name] = b64; return [name, hex]; }));
+  return { hashes, sha512 };
 }
 function readEntry(wgt, name) {
   const ps = `Add-Type -AssemblyName System.IO.Compression.FileSystem; $z=[IO.Compression.ZipFile]::OpenRead('${wgt.replace(/'/g, "''")}'); try { $r=New-Object IO.StreamReader($z.GetEntry('${name}').Open()); $r.ReadToEnd() } finally { $z.Dispose() }`;
   return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { encoding: 'utf8' });
 }
 
+const certB64 = pem => pem.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+/** Widget digital signature structure (W3C widgets-digsig): each signature covers every content
+ *  file with a matching SHA-512 digest, the distributor signature also covers the author signature,
+ *  roles are right, and the author certificate is the registered LORI_TV_Development one.
+ *  Cryptographic verification of the chain is done by the TV at install (it rejects bad packages). */
+export function signatureProblems(wgt, sha512, certDir = path.join(os.homedir(), 'SamsungCertificate', 'LORI_TV_Development')) {
+  const problems = [];
+  for (const [sig, role, extra] of [['author-signature.xml', 'role-author', []], ['signature1.xml', 'role-distributor', ['author-signature.xml']]]) {
+    if (!sha512[sig]) continue;
+    const xml = readEntry(wgt, sig);
+    if (!xml.includes(`widgets-digsig#${role}`)) problems.push(`${sig} role`);
+    const refs = new Map([...xml.matchAll(/<Reference URI="([^"#]+)">[\s\S]*?<DigestMethod Algorithm="([^"]+)"[\s\S]*?<DigestValue>([^<]+)<\/DigestValue>/g)]
+      .map(m => [decodeURIComponent(m[1]), { alg: m[2], digest: m[3].replace(/\s+/g, '') }]));
+    for (const name of [...devFiles, ...extra]) {
+      const r = refs.get(name);
+      if (!r) problems.push(`${sig} does not cover ${name}`);
+      else if (!r.alg.endsWith('#sha512') && !r.alg.endsWith('#sha256')) problems.push(`${sig} weak digest ${name}`);
+      else if (r.alg.endsWith('#sha512') && r.digest !== sha512[name]) problems.push(`${sig} digest mismatch ${name}`);
+    }
+    for (const name of refs.keys()) if (!devFiles.includes(name) && !extra.includes(name)) problems.push(`${sig} covers unexpected ${name}`);
+    if (sig === 'author-signature.xml') {
+      const first = /<X509Certificate>([^<]+)<\/X509Certificate>/.exec(xml)?.[1]?.replace(/\s+/g, '');
+      let expected = null; try { expected = certB64(readFileSync(path.join(certDir, 'author.crt'), 'utf8')); } catch { problems.push('author.crt not readable'); }
+      if (expected && first !== expected) problems.push('author certificate is not LORI_TV_Development');
+    }
+  }
+  return problems;
+}
+
 export async function checkDevWgt(wgt) {
-  const hashes = wgtHashes(wgt), problems = [];
+  const { hashes, sha512 } = wgtHashes(wgt), problems = [];
   const expected = new Set([...devFiles, 'author-signature.xml', 'signature1.xml']);
   for (const name of Object.keys(hashes)) if (!expected.has(name)) problems.push(`unexpected entry ${name}`);
   for (const name of devFiles) {
@@ -52,6 +89,7 @@ export async function checkDevWgt(wgt) {
     if (name !== 'config.xml' && hashes[name] !== sha(await fs.readFile(path.join(devStage, name)))) problems.push(`changed ${name}`);
   }
   for (const sig of ['author-signature.xml', 'signature1.xml']) if (!hashes[sig]) problems.push(`missing ${sig}`);
+  problems.push(...signatureProblems(wgt, sha512));
   const xml = readEntry(wgt, 'config.xml');
   if (!xml.includes(`id="${DEV_ID}"`) || xml.includes('O12p0Tvvrb')) problems.push('identity');
   if (/<access\b/.test(xml) || /privilege\/internet/.test(xml)) problems.push('network opened');
@@ -61,15 +99,35 @@ export async function checkDevWgt(wgt) {
   return { problems, sha256: sha(await fs.readFile(wgt)), entries: Object.keys(hashes).length };
 }
 
+export const tizenCli = process.env.TIZEN_CLI ?? 'C:\\tizen-studio\\tools\\ide\\bin\\tizen.bat';
+/** Copies exactly the audited files to a clean directory (the CLI signs every file it finds) and
+ *  signs it with the standalone CLI and the registered LORI_TV_Development profile. */
+async function signWithCli() {
+  if (!existsSync(tizenCli)) throw new Error(`Tizen Studio CLI not found at ${tizenCli}`);
+  const work = path.join(path.dirname(devStage), 'dev-signed'), app = path.join(work, 'app'), out = path.join(work, 'out');
+  await fs.rm(work, { recursive: true, force: true });
+  for (const f of devFiles) { await fs.mkdir(path.dirname(path.join(app, f)), { recursive: true }); await fs.copyFile(path.join(devStage, f), path.join(app, f)); }
+  await fs.mkdir(out, { recursive: true });
+  execFileSync('cmd.exe', ['/d', '/s', '/c', `""${tizenCli}" package -t wgt -s LORI_TV_Development -o "${out}" -- "${app}""`], { stdio: 'inherit', windowsVerbatimArguments: true });
+  const name = (await fs.readdir(out)).find(f => f.endsWith('.wgt'));
+  if (!name) throw new Error('CLI produced no WGT');
+  const wgt = path.join(out, 'LORITVDev.wgt'); await fs.rename(path.join(out, name), wgt);
+  return wgt;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))) {
   const i = process.argv.indexOf('--check-only');
   let wgt = i > 0 ? process.argv[i + 1] : null;
   if (!wgt) {
     await buildDevStage();
-    await fs.writeFile(path.join(devStage, 'tizen_web_project.yaml'), YAML);
-    execFileSync(tz, ['pack-chain', `--proj-dir=${devStage}`], { stdio: 'inherit' });
-    const out = path.join(devStage, 'Debug');
-    wgt = path.join(out, (await fs.readdir(out)).find(f => f.endsWith('.wgt')));
+    const s = process.argv.indexOf('--signer'), signer = s > 0 ? process.argv[s + 1] : 'cli';
+    if (signer === 'tz') {
+      await fs.writeFile(path.join(devStage, 'tizen_web_project.yaml'), YAML);
+      execFileSync(tz, ['pack-chain', `--proj-dir=${devStage}`], { stdio: 'inherit' });
+      const out = path.join(devStage, 'Debug');
+      wgt = path.join(out, (await fs.readdir(out)).find(f => f.endsWith('.wgt')));
+    } else if (signer === 'cli') wgt = await signWithCli();
+    else throw new Error(`unknown signer ${signer}`);
   }
   const result = await checkDevWgt(wgt);
   console.log(JSON.stringify({ wgt, ...result }, null, 1));
