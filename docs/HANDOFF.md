@@ -43,7 +43,7 @@
 
 Evidence: `regression-build-586fc95a/`.
 
-**Physical checks for the user:** press the real CH+/CH− keys during a live channel; play/pause on the remote's media keys. Handoff to a real installed app needs a title with a Lane C offer, so it waits for catalog data.
+**Physical checks (user, 2026-12-03):** PASS. The real CH+/CH− keys zap during a live channel, and the remote's play/pause works. Still waiting: handoff to a real installed app, which needs a title with a Lane C offer in the catalog.
 
 **Needs a user decision (genuine):**
 - **DEC-30:** a legal live source. **DEC-09/DEC-24:** the network gate for Lane B.

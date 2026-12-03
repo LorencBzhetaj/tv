@@ -4,7 +4,7 @@
 
 - M4 Live/Guide/zapping/health (synthetic fixture, verified on the TV), M5 Source Manager (network-gated), M6 handoff UI, and M7 quality and profiles are integrated in the dev identity.
 - Production keeps all of these disabled.
-- ADR-006 PIN accepted and integrated; dev privileges (tv.inputdevice, application.launch/info, keymanager) approved and verified on the TV (build 586fc95a).
+- ADR-006 PIN accepted and integrated; dev privileges (tv.inputdevice, application.launch/info, keymanager) approved and verified on the TV (build 586fc95a); the user confirmed the physical CH±/play-pause keys.
 - Open: DEC-30, DEC-09/24.
 - E1–E8 not started. See [HANDOFF](HANDOFF.md).
 
