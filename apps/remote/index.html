@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070C18">
+<meta name="referrer" content="no-referrer">
+<title>LORI Remote</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img src="/icon.svg" alt="" width="32" height="32"><span data-i18n="title">LORI Remote</span></div>
+  <button type="button" id="lang" class="chip" aria-label="Language">SQ</button>
+</header>
+
+<main>
+  <section id="view-pair" class="view" hidden>
+    <h1 data-i18n="pairTitle">Pair with your TV</h1>
+    <p class="muted" data-i18n="pairHint">Open LORI TV, choose Pair phone, then type the code shown on the TV.</p>
+    <label for="code" data-i18n="code">Code</label>
+    <input id="code" class="field code" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="ABCD-2345">
+    <label for="device" data-i18n="deviceName">Phone name</label>
+    <input id="device" class="field" maxlength="40" autocomplete="off" spellcheck="false">
+    <button type="button" id="pair" class="primary" data-i18n="pair">Pair</button>
+    <button type="button" id="scan" class="secondary" data-i18n="scan" hidden>Scan QR code</button>
+    <div id="scanner" class="scanner" hidden><video id="camera" playsinline muted></video><button type="button" id="scan-stop" class="secondary" data-i18n="cancel">Cancel</button></div>
+  </section>
+
+  <section id="view-wait" class="view" hidden>
+    <h1 data-i18n="confirmTitle">Confirm on your TV</h1>
+    <p class="muted" data-i18n="confirmHint">Your TV is asking whether to allow this phone. Choose Allow on the TV.</p>
+    <div class="spinner" aria-hidden="true"></div>
+    <button type="button" id="wait-cancel" class="secondary" data-i18n="cancel">Cancel</button>
+  </section>
+
+  <section id="view-remote" class="view" hidden>
+    <p id="tv-line" class="muted small"></p>
+    <div class="dpad" role="group" aria-label="Navigation">
+      <button type="button" class="pad up" data-nav="up" aria-label="Up">&#9650;</button>
+      <button type="button" class="pad left" data-nav="left" aria-label="Left">&#9664;</button>
+      <button type="button" class="pad ok" data-nav="ok" data-i18n="ok">OK</button>
+      <button type="button" class="pad right" data-nav="right" aria-label="Right">&#9654;</button>
+      <button type="button" class="pad down" data-nav="down" aria-label="Down">&#9660;</button>
+    </div>
+    <div class="row">
+      <button type="button" class="key" data-nav="back" data-i18n="back">Back</button>
+      <button type="button" class="key" data-nav="home" data-i18n="home">Home</button>
+    </div>
+    <div class="row media" role="group" aria-label="Playback">
+      <button type="button" class="key" data-seek="-10" aria-label="-10 s">&#8722;10</button>
+      <button type="button" class="key" data-play="play" data-i18n="play">Play</button>
+      <button type="button" class="key" data-play="pause" data-i18n="pause">Pause</button>
+      <button type="button" class="key" data-play="stop" data-i18n="stop">Stop</button>
+      <button type="button" class="key" data-seek="10" aria-label="+10 s">+10</button>
+    </div>
+    <div class="row">
+      <button type="button" class="key" data-play="ch-" data-i18n="chDown">CH &#8722;</button>
+      <button type="button" class="key" data-play="ch+" data-i18n="chUp">CH +</button>
+    </div>
+
+    <h2 data-i18n="search">Search</h2>
+    <div class="search">
+      <input id="query" class="field" type="search" maxlength="80" enterkeyhint="search" autocomplete="off" spellcheck="false">
+      <button type="button" id="mic" class="icon" aria-label="Voice search" hidden>&#127908;</button>
+      <button type="button" id="go" class="primary small" data-i18n="searchGo">Search</button>
+    </div>
+    <p id="voice-note" class="muted small" hidden></p>
+    <ul id="results" class="results"></ul>
+
+    <h2 data-i18n="sendTitle">Send to TV</h2>
+    <p class="muted small" data-i18n="sendHint">Paste a LORI catalog key. The TV asks before it changes what is playing.</p>
+    <div class="search">
+      <input id="workkey" class="field" maxlength="200" autocomplete="off" spellcheck="false" placeholder="m:tmdb:10378">
+      <button type="button" id="send" class="primary small" data-i18n="send">Send</button>
+    </div>
+
+    <button type="button" id="unpair" class="danger" data-i18n="unpair">Unpair this phone</button>
+  </section>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

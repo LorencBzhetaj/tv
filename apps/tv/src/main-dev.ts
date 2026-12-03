@@ -25,10 +25,15 @@ import { syntheticLive } from './live/synthetic-fixture';
 import { createSourceRegistry } from './sources/source-registry';
 import { createProfileService } from './profiles/profile-service';
 import { selectCredentialStore } from './storage/credentials';
+import { readPreferences } from './preferences';
+import { mountRelayBridge } from './remote/relay-dom';
 
 declare const __LORI_BUNDLED_CATALOG__: string;
 /** TMDB metadata packaged by `build-dev-stage.mjs --tmdb <dir>` (JSON text, or 'null' when not packaged). */
 declare const __LORI_TMDB__: string;
+/** LORI Remote relay origin. Empty (the default) removes the relay client from the bundle entirely.
+ *  Set only by `LORI_REMOTE_RELAY=<origin> node scripts/build-dev-stage.mjs`; production never has it. */
+declare const __LORI_REMOTE_RELAY__: string;
 interface TizenFs { filesystem?: { toURI(path: string): string } }
 const CLIP = 'media/lori-test-clip.mp4', TRACKS = 'media/lori-tracks-test.mp4', TRACKS_SRT = 'media/lori-tracks-test.srt';
 /** Media origins this build's CSP and <access> allow. Empty until per-item rights approval (DEC-29). */
@@ -82,8 +87,14 @@ async function start(): Promise<void> {
   const appPort = tizenAppCatalog(window as never), handoff = createHandoff(appPort);
   const apps = appPort ? createAppsService({ port: appPort, kv, selfId: 'LoriDv0001.LORITVDev', profileId: () => profiles.activeId() }) : null;
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { apps?.refresh(); handoff.refresh(); } });
-  mountFrame(host, { build: 'dev', live, sources, profiles, apps, handoff, catalog: createCatalogService(parts), stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
-    profileId: () => profiles.activeId(), now: () => new Date().toISOString() }, { storage, player, optionalKeys: ['ChannelUp', 'ChannelDown', 'MediaPlayPause', 'MediaPlay', 'MediaPause'] });
+  const catalog = createCatalogService(parts);
+  mountFrame(host, { build: 'dev', live, sources, profiles, apps, handoff, catalog, stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
+    profileId: () => profiles.activeId(), now: () => new Date().toISOString() }, { storage, player, optionalKeys: ['ChannelUp', 'ChannelDown', 'MediaPlayPause', 'MediaPlay', 'MediaPause', ...(__LORI_REMOTE_RELAY__ ? ['ColorF2Yellow'] : [])] });
+  // LORI Remote (dev flag only). The network gate stays closed (connect-src 'none') until DEC-24.
+  if (__LORI_REMOTE_RELAY__) {
+    const frameEl = host.querySelector<HTMLElement>('.app-frame');
+    if (frameEl) mountRelayBridge({ frame: frameEl, catalog, origin: __LORI_REMOTE_RELAY__, locale: () => readPreferences(storage).locale, restricted: async () => !!(await profiles.active()).kids });
+  }
   bootStatus.dataset.state = 'ready';
 }
 void start().catch(error => { const s = document.getElementById('boot-status'); if (s) { s.textContent = `LORI TV Dev failed to start: ${String((error as Error)?.message ?? error)}`; s.className = ''; } });
