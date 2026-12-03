@@ -8,7 +8,7 @@
 - The `tz.exe` Smart App Control blocker is resolved: the official Tizen Studio 6.1 CLI signs with the existing profile, and no security setting was changed.
 - **Final-build regression PASS** on build 1b7fcc52 (30/30 cycles).
 - The M7 quality setting is verified on the TV (build 03d79851).
-- Physical-remote checks are pending.
+- Physical-remote checks A–E PASS (user-reported, build 03d79851). **P2 COMPLETE.**
 - See [HANDOFF](HANDOFF.md). DEC-24 remains BLOCKED.
 
 ## S1 hardware gate — 2026-12-03

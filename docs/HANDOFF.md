@@ -54,7 +54,7 @@
   - **30/30 cycles** (start p95 912 ms, close p95 193 ms, memory flat at 10 MB).
   - Evidence: `regression-build-1b7fcc52/`, `final-wgt-check-cli-1b7fcc52.txt`.
 - **M7 smart quality integrated:** a Settings "Video quality" choice (Automatic / Up to 1080p / Up to 720p, EN/SQ), stored per profile in `stores.ranking.qualityCap`. The resolver's ranking demotes sources above the cap but keeps them as fallback. Build `03d79851` on the TV: smoke PASS (boot, settings, play, Back release); 720 selected and persisted across an app restart, then reset to Automatic. Evidence: `smoke-build-03d79851/`.
-- Physical-remote checks are still pending (real remote arrows, OK and Back; the Home key during playback; IME on the remote; subtitles and audio by eye).
+- **Physical-remote checks PASS** (user-reported 2026-12-03, build 03d79851): A. remote navigation, focus, Back and the exit dialog; B. the Samsung IME (Done, Back/Cancel); C. playback seen and heard (start, eng→sqi tone change, legible eng subtitle at about 15 s, pause, seek, Back with no residual audio or video); D. the Home key during playback stops audio and video, and the relaunch shows Continue; E. EN/SQ and the quality dialog. **P2 acceptance is complete.**
 - No live source (DEC-30), so the Live/Guide/Zapping UI is not built.
 - The Profiles/PIN UI waits on DEC-12/ADR-006.
 - Lane B/C need the network gate and data (DEC-09).
