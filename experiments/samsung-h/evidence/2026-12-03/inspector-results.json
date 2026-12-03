@@ -1,0 +1,37 @@
+{
+ "note": "Recorded from the TV web inspector during the session; the TV screen photos are the primary record.",
+ "narrow": {
+  "H1-A": "PASS (played)",
+  "H1-B": "OBSERVED: AVPlay played B despite CSP and no <access>",
+  "H1-L": "OBSERVED: AVPlay played L; lab log shows samsung-agent/1.1 requests",
+  "H2-N1": "PASS (A loads, B blocked by config.xml CSP)",
+  "H2-N2": "PASS (meta cannot allow B; A blocked too)",
+  "H3-1": "BLOCKED by CSP",
+  "H3-2": "BLOCKED by CSP"
+ },
+ "storage": {
+  "H8-1": "PASS: getVersion, readWidgetData, read, writeWidgetData, write, removeWidgetData, remove",
+  "H8-2": "HARNESS DEFECT (harness assumed named keys). Corrected inspector run: write(data, ok, err) / read(ok, err) on a single unnamed slot round-trips",
+  "H8-3": "PASS (corrected read after app restart: marker h8-1796256818536); also survived the TV power cycle (read 2026-12-03T00:41:32Z)",
+  "H8-4": "HARNESS DEFECT. Corrected: 19 982 characters round-trip; a 20 000-character write reports success but read fails with DOMStringSizeError MAX_WRITING_SIZE_LIMIT",
+  "H8-6": "HARNESS DEFECT. Corrected: remove(ok, err) ok; read then fails with NotFoundError",
+  "H9-1": "PASS",
+  "H9-2": "PASS",
+  "H9-3": "PASS after app restart and again after the TV power cycle (h9-1796256778352)",
+  "H9-4": "PASS (read then fails with NotFoundError)",
+  "K1-1": "Typed on the TV; Storage does not upload, see photo. Wide K1-1 PASS (Done = keyCode 65376)",
+  "S1-1": "PASS",
+  "S1-2": "PASS",
+  "S1-3": "PASS after power-off at the wall (marker lori-s1-2026-12-03T00:12:59.069Z; page loaded 2026-12-03T00:41:06Z; SDB had dropped and needed reconnecting)",
+  "S1-4": "PASS (deleted)"
+ },
+ "wideCorrected": {
+  "H8-5": "Harness gave TypeMismatchError (named-key call). Corrected read(ok, err) in Wide: NotFoundError, so the Storage slot is app-private",
+  "H11": "Harness selected tracks in READY: InvalidStateError. Corrected run while PLAYING: setSelectTrack AUDIO eng->sqi accepted for MP4 and HLS; TEXT select and setSilentSubtitle ok; subtitle events arrived; release NONE. setExternalSubtitlePath accepts a plain path, rejects a file:// URI (InvalidValuesError)"
+ },
+ "launch": {
+  "L1-1": "PASS: getAppsInfo listed 444 apps. Present: YouTube 9Ur5IzDKqV.TizenYouTube, Netflix org.tizen.netflix-app, Disney+ MCmYXNxgcu.DisneyPlus, Prime Video org.tizen.primevideo",
+  "L1-2..L1-4": "SKIP: Tubi, Plex and Samsung TV Plus are not installed",
+  "L1-5": "NOT RUN: eden_resume stays disabled"
+ }
+}

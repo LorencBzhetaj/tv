@@ -1,0 +1,123 @@
+[
+  {
+    "variant": "narrow",
+    "stage": "C:\\Users\\Krris\\AppData\\Local\\Temp\\lori-exp-h-narrow-8Ycmtr",
+    "application": "LoriXpN001.LORIExpNarrow",
+    "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'self'; base-uri 'none'; form-action 'none'; connect-src https://hls-test.onlinemenu.al; media-src https://hls-test.onlinemenu.al",
+    "access": [
+      "https://hls-test.onlinemenu.al"
+    ],
+    "privileges": [
+      "internet"
+    ],
+    "hashes": {
+      "index.html": "17fdcb7a62d0a2eab0dd9046e870c768ec3cfa01ad563ecbc696a98a8dd05afd",
+      "config.js": "1dbeab31452739d83128c939f5f314770458448add6aa99074c2ae58d6eb26d5",
+      "policy.js": "7832f33e94576105b58928a4f7047b5b5aa4e97ebc9b3b022218564d582eb1f5",
+      "boot.js": "3feafbab0d8aa3178ce6a3f095da6c3017ed597cddd3601d37524b11f91372c4",
+      "probes.js": "f79a729f16430a615cb16774f1b9131b537e3eb9539c724f5af5697f9f26820b",
+      "tests.js": "e771ad39bb675ae2522c092685f05ae001925c78264948dbe12e16f30d62b59b",
+      "harness.js": "d837efb9d039718ae30e7f2e8d5a8d5ed6b861d572e5b862da63c7c1f07e5c16",
+      "style.css": "23dd658e4d62f5ce97af503507dd59c587c46b16ff9ff3895fb0c4f0b1b5fdc5",
+      "icon.png": "b4362dc9cb32d50c263a4333cbae1c102ea515a826b4d40322102bba9c3a24a5",
+      "config.xml": "7957a0094345e5060c1bc90611c151a12a0fa29e4bbd25faa00209925b6a0eab"
+    }
+  },
+  {
+    "variant": "access",
+    "stage": "C:\\Users\\Krris\\AppData\\Local\\Temp\\lori-exp-h-access-pL5ZPn",
+    "application": "LoriXpX001.LORIExpAccess",
+    "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'self'; base-uri 'none'; form-action 'none'; connect-src https: http:; media-src https: http:",
+    "access": [
+      "https://hls-test.onlinemenu.al"
+    ],
+    "privileges": [
+      "internet"
+    ],
+    "hashes": {
+      "index.html": "0fff6e89c910b1f6c765bd96bd787fa6da1e3004d304630d069d8bced17b72d0",
+      "config.js": "75098ad3a3a097faf6b1f4badcccf5b801c6ad6bd72b4c9022293ac4ed233454",
+      "policy.js": "7832f33e94576105b58928a4f7047b5b5aa4e97ebc9b3b022218564d582eb1f5",
+      "boot.js": "3feafbab0d8aa3178ce6a3f095da6c3017ed597cddd3601d37524b11f91372c4",
+      "probes.js": "f79a729f16430a615cb16774f1b9131b537e3eb9539c724f5af5697f9f26820b",
+      "tests.js": "e771ad39bb675ae2522c092685f05ae001925c78264948dbe12e16f30d62b59b",
+      "harness.js": "d837efb9d039718ae30e7f2e8d5a8d5ed6b861d572e5b862da63c7c1f07e5c16",
+      "style.css": "23dd658e4d62f5ce97af503507dd59c587c46b16ff9ff3895fb0c4f0b1b5fdc5",
+      "icon.png": "b4362dc9cb32d50c263a4333cbae1c102ea515a826b4d40322102bba9c3a24a5",
+      "config.xml": "ce57a39c7b8ca3d2aa3225e6a7c6ddfdf1560db294e05e30d54ea7b08b665071"
+    }
+  },
+  {
+    "variant": "wide",
+    "stage": "C:\\Users\\Krris\\AppData\\Local\\Temp\\lori-exp-h-wide-Ub07YB",
+    "application": "LoriXpW001.LORIExpWide",
+    "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'self'; base-uri 'none'; form-action 'none'; connect-src https: http:; media-src https: http:",
+    "access": [
+      "* +subdomains"
+    ],
+    "privileges": [
+      "internet",
+      "filesystem.read",
+      "samsung:widgetdata"
+    ],
+    "hashes": {
+      "index.html": "28ff6fc66a60d2243882e3da99b0aafe0aca935b547705b431f00dd6c3e734af",
+      "config.js": "4ad82e4380efc91f1e4189144d24ba5df5b5c7ca6d61c46a00253ee45a787635",
+      "policy.js": "7832f33e94576105b58928a4f7047b5b5aa4e97ebc9b3b022218564d582eb1f5",
+      "boot.js": "3feafbab0d8aa3178ce6a3f095da6c3017ed597cddd3601d37524b11f91372c4",
+      "probes.js": "f79a729f16430a615cb16774f1b9131b537e3eb9539c724f5af5697f9f26820b",
+      "tests.js": "e771ad39bb675ae2522c092685f05ae001925c78264948dbe12e16f30d62b59b",
+      "harness.js": "d837efb9d039718ae30e7f2e8d5a8d5ed6b861d572e5b862da63c7c1f07e5c16",
+      "style.css": "23dd658e4d62f5ce97af503507dd59c587c46b16ff9ff3895fb0c4f0b1b5fdc5",
+      "icon.png": "b4362dc9cb32d50c263a4333cbae1c102ea515a826b4d40322102bba9c3a24a5",
+      "test.srt": "48a4ff6730b308fa4fdcb2ffb7e3012e8a6dd8e92d620a16108069d03f900abd",
+      "config.xml": "f243de1df4c95c1b4686b0cf0c8800772c57ad2b3f1363ea28db5427df75e5ef"
+    }
+  },
+  {
+    "variant": "storage",
+    "stage": "C:\\Users\\Krris\\AppData\\Local\\Temp\\lori-exp-h-storage-8gcoPG",
+    "application": "LoriXpS001.LORIExpStorage",
+    "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'; media-src 'none'",
+    "access": [],
+    "privileges": [
+      "keymanager",
+      "samsung:widgetdata"
+    ],
+    "hashes": {
+      "index.html": "b0530b818d7461afc9a46d12b85a720d9cde762ac766d210817a19d71641bedc",
+      "config.js": "768df835a217d5b4488875c3498244cc29be3af762dc90bb2183b32c65ed7dc7",
+      "policy.js": "7832f33e94576105b58928a4f7047b5b5aa4e97ebc9b3b022218564d582eb1f5",
+      "boot.js": "3feafbab0d8aa3178ce6a3f095da6c3017ed597cddd3601d37524b11f91372c4",
+      "probes.js": "f79a729f16430a615cb16774f1b9131b537e3eb9539c724f5af5697f9f26820b",
+      "tests.js": "e771ad39bb675ae2522c092685f05ae001925c78264948dbe12e16f30d62b59b",
+      "harness.js": "d837efb9d039718ae30e7f2e8d5a8d5ed6b861d572e5b862da63c7c1f07e5c16",
+      "style.css": "23dd658e4d62f5ce97af503507dd59c587c46b16ff9ff3895fb0c4f0b1b5fdc5",
+      "icon.png": "b4362dc9cb32d50c263a4333cbae1c102ea515a826b4d40322102bba9c3a24a5",
+      "config.xml": "efa73605380bff59411b193361c56009e371b1e2b0f36044a9db2d3a65aca253"
+    }
+  },
+  {
+    "variant": "launch",
+    "stage": "C:\\Users\\Krris\\AppData\\Local\\Temp\\lori-exp-h-launch-GkM2Zl",
+    "application": "LoriXpL001.LORIExpLaunch",
+    "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'; media-src 'none'",
+    "access": [],
+    "privileges": [
+      "application.launch",
+      "application.info"
+    ],
+    "hashes": {
+      "index.html": "5ac0fe1ed93137dd043e25f184072873384beffe3bb6ffbaadab2a55c3062c8e",
+      "config.js": "165bdb779c1a9bb49600d1d0ec26094744452d74fa1fd9b576d817333fe87768",
+      "policy.js": "7832f33e94576105b58928a4f7047b5b5aa4e97ebc9b3b022218564d582eb1f5",
+      "boot.js": "3feafbab0d8aa3178ce6a3f095da6c3017ed597cddd3601d37524b11f91372c4",
+      "probes.js": "f79a729f16430a615cb16774f1b9131b537e3eb9539c724f5af5697f9f26820b",
+      "tests.js": "e771ad39bb675ae2522c092685f05ae001925c78264948dbe12e16f30d62b59b",
+      "harness.js": "d837efb9d039718ae30e7f2e8d5a8d5ed6b861d572e5b862da63c7c1f07e5c16",
+      "style.css": "23dd658e4d62f5ce97af503507dd59c587c46b16ff9ff3895fb0c4f0b1b5fdc5",
+      "icon.png": "b4362dc9cb32d50c263a4333cbae1c102ea515a826b4d40322102bba9c3a24a5",
+      "config.xml": "40b5fb3902a4d97d52416e046dd7c3e52a46a36d56dad33d6a7fa0d00341b41c"
+    }
+  }
+]

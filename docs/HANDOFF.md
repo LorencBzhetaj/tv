@@ -1,6 +1,53 @@
 # LORI TV — Agent handoff
 
-## Current handoff — Integrated LORI TV app (M0–M3 host scope), 2026-12-03
+## Current handoff — S1 Samsung hardware session executed, 2026-12-03
+
+**Branch:** `checkpoint/b0-2026-11-21`, local commit only, **not pushed**.
+
+**What happened (user-approved Steps A–D):**
+- Five experiment apps were signed with the test-only `LORI_TV_Development` profile and installed on the UE50M70HAUXXH (Tizen 10.0, armv7).
+- A temporary lab server ran on the PC, behind a temporary inbound firewall rule limited to the TV address.
+- Rows were driven over the web inspector, plus the user's remote for K1 and a wall power-off for S1-3.
+- **Results and decisions:** [experiments/samsung-h/README.md](../experiments/samsung-h/README.md). **Evidence** (LAN addresses redacted): [experiments/samsung-h/evidence/2026-12-03/](../experiments/samsung-h/evidence/2026-12-03/). The TV screen photos are the primary record.
+
+**Key findings:**
+- **Security finding: AVPlay is bound by neither the package CSP, nor `<access>`, nor runtime narrowing** (H1-B, H1-L, H1-R). On Tizen 10, `<access>` restricts nothing beyond CSP for fetch, XHR or `<video>` (H3). The in-app check is therefore the only media origin control.
+  - Nothing was widened.
+  - New hardening: `mediaOriginApproved()` in `app/playback.ts` re-checks every candidate URL right before the player opens it. It allows only packaged relative paths, exact listed URLs, and https origins on the list.
+  - The dev build lists only the packaged clip URI.
+- **Runtime narrowing:** a meta CSP narrows fetch, XHR and `<video>` correctly (H2 all PASS, H2-N2 PASS). D1 still needs a security review.
+- **Release timing:** release always reached NONE, 60 of 60 times; the worst p95 for stop plus close was about 470 ms, so the 5 s bound stands.
+- **Stuck prepare:** Close works during a stuck prepare (removes the A3 wedge). The native prepare gives up after about 30 s.
+- **Storage:**
+  - IndexedDB survives an app restart and a TV power cycle (DEC-08 → IndexedDB).
+  - WidgetData is a single unnamed slot, `write(data, ok, err)` / `read(ok, err)`, private to each app, with a usable limit of 19 982 characters. KeyManager works as the fallback.
+- **Formats:** MOV, MKV and raw TS play; the Internet Archive 302 is followed; NASA MP4 plays.
+- **Network:** self-signed LAN HTTPS is rejected; plain LAN HTTP works.
+- **Xtream:** the path, query and userinfo URL forms all play; userinfo sends Basic auth.
+- **Tracks:** they can be selected only while PLAYING or PAUSED (InvalidStateError in READY). `session-controller.ts` now enforces this and reads labels from `extra_info`. An external SRT needs a plain path, not a `file://` URI.
+- **IME:** the Done key arrives as keyCode 65376.
+- **Handoff:** L1-1 listed 444 apps. Tubi, Plex and TV Plus are not installed (L1-2..4 SKIP). L1-5 is not run (disabled).
+- **Harness defects:** H8-2, H8-4 and H8-6 assumed named WidgetData keys, and the H11 harness selected tracks in READY. All were re-run with the corrected API; the README records both.
+
+**Host evidence after the changes:**
+- `node --test tests/*.test.mjs`, including `uri-security`: 275/275 PASS.
+- `tsc --noEmit`: exit 0.
+- The production and dev stages verify PASS.
+- In the browser preview, the dev clip still plays.
+
+**Cleanup still owed (user):**
+1. Uninstall the five "LORI Exp H …" apps on the TV.
+2. Run `Remove-NetFirewallRule -DisplayName "LORI Exp Lab"` as administrator.
+
+The agent stops the lab server; the sdb forward is already removed.
+
+**Next:**
+- Apply the S1 decisions in code (formats, credential store, track and subtitle paths); this is autonomous host work.
+- P2: sign and install LORI TV Dev (needs approval).
+- Per-item rights approval for remote titles.
+- A YouTube or Netflix plain launch as the L1 substitute needs approval.
+
+## Previous handoff — Integrated LORI TV app (M0–M3 host scope), 2026-12-03
 
 **Branch:** `checkpoint/b0-2026-11-21`, local commit only, **not pushed**. The previous HEAD was `0fb5246`.
 

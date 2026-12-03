@@ -15,10 +15,25 @@ import type { CatalogService } from './catalog-service';
 export const PLAYABLE_FORMATS: ReadonlySet<MediaFormat> = new Set<MediaFormat>(['mp4', 'hls']);
 export const PROGRESS_SAVE_MS = 30000;
 
+/**
+ * Last check before a URL reaches AVPlay. S1 (2026-12-03, H1/H3) showed that AVPlay on Tizen 10
+ * ignores the package CSP, `<access>` and runtime narrowing, so this in-app check is the only
+ * origin control for media. Packaged relative paths and exact listed URLs (the packaged clip's
+ * file URI on the TV) pass; any other absolute URL must be https with a listed origin.
+ */
+export function mediaOriginApproved(url: string, approved: ReadonlySet<string>): boolean {
+  if (approved.has(url)) return true;
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) return !url.startsWith('/') && !url.includes('..') && !url.includes('\\');
+  try { const u = new URL(url); return u.protocol === 'https:' && !u.username && !u.password && approved.has(u.origin); } catch { return false; }
+}
+
 export function createPlaybackEngine(o: {
   controller: SessionController; catalog: CatalogService; stores: Stores; profileId: () => string;
+  /** Approved media origins and exact packaged URLs for this build (empty: relative packaged paths only). */
+  mediaOrigins?: ReadonlySet<string>;
   nowMs?: () => number; onStatus?: (s: ResolveStatus) => void; onEvent?: (e: SessionEvent) => void;
 }) {
+  const mediaOrigins = o.mediaOrigins ?? new Set<string>();
   const nowMs = o.nowMs ?? (() => Date.now());
   const iso = () => new Date(nowMs()).toISOString();
   let current: { workKey: WorkKey; sourceId: string | null; positionMs: number; durationMs: number; savedAt: number } | null = null;
@@ -29,7 +44,7 @@ export function createPlaybackEngine(o: {
   let healthCache = new Map<string, SourceHealth>();
   const resolver = createResolver({
     collect: async workKey => o.catalog.candidates(workKey as WorkKey),
-    gate: c => gateCandidate(c, gateCtx),
+    gate: c => (mediaOriginApproved(c.url, mediaOrigins) ? gateCandidate(c, gateCtx) : { ok: false, reason: 'MEDIA_ORIGIN_NOT_APPROVED' }),
     rank: list => rankCandidates(list, { prefs: { sourceOrder: [], preferredLabels: [], qualityCap: null, preferredAudio: [], preferUserSources: false },
       health: healthCache, nowMs: nowMs(), preferredAudio: [], individualEvidence: new Set(), providerPriority: new Map() }),
     controller: o.controller, health: o.stores.health, now: nowMs,

@@ -309,14 +309,21 @@ export function createSessionController(port: AvPlayPort, options: {
     tracks(): TrackInfo {
       let info: AvPlayTrack[] = [];
       try { info = port.getTotalTrackInfo?.() ?? []; } catch { info = []; }
-      const pick = (types: string[]) => info.filter(t => types.includes(t.type)).map(t => ({ index: t.index, label: String(t.extra_info ?? '').slice(0, 120) }));
+      // S1 H11 (UE50M70HAUXXH): extra_info is a JSON string carrying `language` (audio) or `track_lang` (text).
+      const label = (t: AvPlayTrack, n: number) => {
+        const raw = String(t.extra_info ?? '');
+        try { const x = JSON.parse(raw) as Record<string, unknown>; const lang = String(x.language ?? x.track_lang ?? '').trim(); return lang && lang !== 'und' ? lang.slice(0, 16) : `${n + 1}`; } catch { return raw.slice(0, 16) || `${n + 1}`; }
+      };
+      const pick = (types: string[]) => info.filter(t => types.includes(t.type)).map((t, n) => ({ index: t.index, label: label(t, n) }));
       return { audio: pick(['AUDIO']), text: pick(['TEXT', 'SUBTITLE']) };
     },
+    /** S1 H11: setSelectTrack throws InvalidStateError in READY; it works while PLAYING (and PAUSED per the API). */
     selectAudio(index: number): boolean {
-      if (!port.setSelectTrack) return false;
+      if (!port.setSelectTrack || (state !== 'playing' && state !== 'paused')) return false;
       try { port.setSelectTrack('AUDIO', index); return true; } catch { return false; }
     },
     selectSubtitle(index: number | 'off'): boolean {
+      if (state !== 'playing' && state !== 'paused') return false;
       try {
         if (index === 'off') { if (!port.setSilentSubtitle) return false; port.setSilentSubtitle(true); return true; }
         if (!port.setSelectTrack) return false;

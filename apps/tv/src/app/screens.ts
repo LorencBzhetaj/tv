@@ -24,6 +24,8 @@ export interface AppServices {
   recent: ReturnType<typeof createRecentSearches>;
   /** False when the store is session-only (IndexedDB unavailable or not yet verified for this build). */
   persistent: boolean;
+  /** Media origins and exact packaged URLs the player may open (S1: the package CSP does not bind the native player). */
+  mediaApproved: ReadonlySet<string>;
   profileId(): string;
   now(): string;
 }

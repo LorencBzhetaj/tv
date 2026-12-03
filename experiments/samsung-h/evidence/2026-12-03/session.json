@@ -1,0 +1,17 @@
+{
+ "date": "2026-12-03",
+ "tv": "UE50M70HAUXXH",
+ "firmware": "T-X22UDHDEUC-0100-1 (user-reported)",
+ "platform": "Tizen 10.0, armv7 (sdb capability)",
+ "signingProfile": "LORI_TV_Development (test only)",
+ "labServer": "PC-LAN:8090 (HTTP), :8443 (self-signed HTTPS, CN=lori-exp-lab)",
+ "firewall": "temporary inbound rule, TCP 8090/8443, remote address = TV only",
+ "addresses": "redacted (PC-LAN, TV-LAN)",
+ "wgtSha256": {
+  "narrow": "312ae93d85d983e8b232588f2e3a41caca1d9c202eb007f14cf15aa9d65eef84",
+  "access": "b7d8105eba0f25eafd3d1ce7dba394830a7707b8c0315922b88b2ba6a1214a32",
+  "wide": "1bbc5132a74cd2b653d77e3e614c1c123fa7b67c3aae39151c119128eee1bbf4",
+  "storage": "d94866682e99946294571c528638648572fdb3f4a3b6d078e92c0b48cd84fc3c",
+  "launch": "829f96a2336335cdf35cd90ab2d5e07072e93403ea278ea4f3b0f4f6a40b858b"
+ }
+}

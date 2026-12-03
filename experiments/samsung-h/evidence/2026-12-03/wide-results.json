@@ -1,0 +1,326 @@
+{
+ "app": "wide",
+ "uploads": 40,
+ "rows": [
+  {
+   "id": "H2-1",
+   "at": "2026-12-03T00:15:19.526Z",
+   "expected": "all three fetches load; no violations",
+   "observed": "[\"LOADED (response basic)\",\"LOADED (response basic)\",\"LOADED (response basic)\"]",
+   "verdict": "PASS",
+   "detail": "video B: LOADED (metadata) [[],[],[],[]]"
+  },
+  {
+   "id": "A1-1",
+   "at": "2026-12-03T00:15:19.963Z",
+   "expected": "HTTP 200, body readable under CORS, JSON parses",
+   "observed": "status 200 / 268477 chars / json true / 175 ms",
+   "verdict": "PASS",
+   "detail": ""
+  },
+  {
+   "id": "H1-A",
+   "at": "2026-12-03T00:15:24.651Z",
+   "expected": "READY and clock advances",
+   "observed": "OPENED / READY / ADVANCED / release NONE",
+   "verdict": "PASS",
+   "detail": "[\"bufferingstart\",\"bufferingcomplete\"]"
+  },
+  {
+   "id": "H1-B",
+   "at": "2026-12-03T00:15:29.432Z",
+   "expected": "plays (allowed by package ceiling)",
+   "observed": "OPENED / READY / ADVANCED / release NONE",
+   "verdict": "PASS",
+   "detail": "[\"bufferingstart\",\"bufferingcomplete\"]"
+  },
+  {
+   "id": "H1-L",
+   "at": "2026-12-03T00:15:33.099Z",
+   "expected": "plays",
+   "observed": "OPENED / READY / ADVANCED / release NONE",
+   "verdict": "PASS",
+   "detail": "[\"bufferingstart\",\"bufferingcomplete\"]"
+  },
+  {
+   "id": "F1-1",
+   "at": "2026-12-03T00:15:38.595Z",
+   "expected": "unknown: QuickTime MOV from a public HTTPS host",
+   "observed": "OPENED / READY / ADVANCED / release NONE",
+   "verdict": "OBSERVED",
+   "detail": "played; [\"bufferingstart\",\"bufferingcomplete\"]"
+  },
+  {
+   "id": "F1-2",
+   "at": "2026-12-03T00:15:43.212Z",
+   "expected": "unknown: QuickTime MOV from a public HTTPS host",
+   "observed": "OPENED / READY / ADVANCED / release NONE",
+   "verdict": "OBSERVED",
+   "detail": "played; [\"bufferingstart\",\"bufferingcomplete\"]"
+  },
+  {
+   "id": "F1-3",
+   "at": "2026-12-03T00:15:49.995Z",
+   "expected": "unknown: MKV container; seeking may fail without Range",
+   "observed": "OPENED / READY / ADVANCED / release NONE",
+   "verdict": "OBSERVED",
+   "detail": "played; [\"bufferingstart\",\"bufferingcomplete\"]"
+  },
+  {
+   "id": "F2-1",
+   "at": "2026-12-03T00:15:57.120Z",
+   "expected": "unknown: does AVPlay follow the 302 to dn*.archive.org",
+   "observed": "OPENED / READY / ADVANCED / release NONE",
+   "verdict": "OBSERVED",
+   "detail": "played; [\"bufferingstart\",\"bufferingcomplete\"]"
+  },
+  {
+   "id": "F2-2",
+   "at": "2026-12-03T00:16:02.886Z",
+   "expected": "expected to play: H.264 MP4, direct HTTPS with Range",
+   "observed": "OPENED / READY / ADVANCED / release NONE",
+   "verdict": "OBSERVED",
+   "detail": "played; [\"bufferingstart\",\"bufferingcomplete\"]"
+  },
+  {
+   "id": "H2-2",
+   "at": "2026-12-03T00:16:09.331Z",
+   "expected": "A and LAN load, B blocked with a connect-src violation",
+   "observed": "[\"LOADED (response basic)\",\"BLOCKED (rejected TypeError)\",\"LOADED (response basic)\"]",
+   "verdict": "PASS",
+   "detail": "[\"connect-src https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/gear1/pr\"]"
+  },
+  {
+   "id": "H1-R",
+   "at": "2026-12-03T00:16:13.380Z",
+   "expected": "unknown: does a runtime meta CSP bind AVPlay?",
+   "observed": "OPENED / READY / ADVANCED / release NONE",
+   "verdict": "OBSERVED",
+   "detail": "[\"bufferingstart\",\"bufferingcomplete\"]"
+  },
+  {
+   "id": "H2-3",
+   "at": "2026-12-03T00:16:13.898Z",
+   "expected": "B still blocked (policies intersect)",
+   "observed": "BLOCKED (rejected TypeError)",
+   "verdict": "PASS",
+   "detail": "[\"connect-src https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/gear1/pr\",\"connect-src https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/gear1/pr\"]"
+  },
+  {
+   "id": "H2-4",
+   "at": "2026-12-03T00:16:14.467Z",
+   "expected": "B still blocked (a removed meta policy stays in force)",
+   "observed": "BLOCKED (rejected TypeError)",
+   "verdict": "PASS",
+   "detail": "[\"connect-src https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/gear1/pr\",\"connect-src https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/gear1/pr\"]"
+  },
+  {
+   "id": "H2-5",
+   "at": "2026-12-03T00:16:15.358Z",
+   "expected": "both blocked with violations",
+   "observed": "BLOCKED (error) / BLOCKED (media error 4)",
+   "verdict": "PASS",
+   "detail": "[[\"connect-src https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/gear1/pr\",\"connect-src https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/gear1/pr\"],[\"media-src https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/gear1/pr\",\"media-src https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/gear1/pr\"]]"
+  },
+  {
+   "id": "A1-2",
+   "at": "2026-12-03T00:16:15.910Z",
+   "expected": "BLOCKED: github.io is not in the narrowed list",
+   "observed": "BLOCKED (rejected TypeError)",
+   "verdict": "PASS",
+   "detail": "[\"connect-src https://iptv-org.github.io/api/languages.json\",\"connect-src https://iptv-org.github.io/api/languages.json\"]"
+  },
+  {
+   "id": "H2-6",
+   "at": "2026-12-03T00:16:22.778Z",
+   "expected": "page reloads",
+   "observed": "reloading",
+   "verdict": "OBSERVED",
+   "detail": ""
+  },
+  {
+   "id": "H2-7",
+   "at": "2026-12-03T00:16:26.546Z",
+   "expected": "A and LAN load, B blocked",
+   "observed": "[\"LOADED (response basic)\",\"BLOCKED (rejected TypeError)\",\"LOADED (response basic)\"]",
+   "verdict": "PASS",
+   "detail": "[\"connect-src https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/gear1/pr\"]"
+  },
+  {
+   "id": "H8-1",
+   "at": "2026-12-03T00:16:38.915Z",
+   "expected": "read, write, remove present",
+   "observed": "getVersion,readWidgetData,read,writeWidgetData,write,removeWidgetData,remove",
+   "verdict": "PASS",
+   "detail": ""
+  },
+  {
+   "id": "H8-5",
+   "at": "2026-12-03T00:16:39.177Z",
+   "expected": "not readable (app-private storage)",
+   "observed": "{\"ok\":false,\"value\":\"THROW TypeMismatchError\"}",
+   "verdict": "PASS",
+   "detail": ""
+  },
+  {
+   "id": "H4-1",
+   "at": "2026-12-03T00:16:39.428Z",
+   "expected": "ok",
+   "observed": "ok",
+   "verdict": "PASS",
+   "detail": ""
+  },
+  {
+   "id": "H4-2",
+   "at": "2026-12-03T00:16:43.511Z",
+   "expected": "READY and clock advances",
+   "observed": "OPENED / READY / ADVANCED / release NONE",
+   "verdict": "PASS",
+   "detail": "[\"bufferingstart\",\"bufferingcomplete\"]"
+  },
+  {
+   "id": "H4-3",
+   "at": "2026-12-03T00:16:46.937Z",
+   "expected": "READY and clock advances",
+   "observed": "OPENED / READY / ADVANCED / release NONE",
+   "verdict": "PASS",
+   "detail": "[\"bufferingstart\",\"bufferingcomplete\"]"
+  },
+  {
+   "id": "H5-1",
+   "at": "2026-12-03T00:16:47.198Z",
+   "expected": "unknown (likely certificate rejection)",
+   "observed": "REJECTED TypeError",
+   "verdict": "OBSERVED",
+   "detail": ""
+  },
+  {
+   "id": "H5-2",
+   "at": "2026-12-03T00:16:47.573Z",
+   "expected": "unknown (likely error)",
+   "observed": "OPENED / PREPARE_ERROR InvalidAccessError / - / release NONE",
+   "verdict": "OBSERVED",
+   "detail": "[]"
+  },
+  {
+   "id": "H6-1",
+   "at": "2026-12-03T00:18:14.864Z",
+   "expected": "every release reaches NONE; record timings",
+   "observed": "stop n=20 min=234 p50=260 p95=280 max=280 ms | close n=20 min=9 p50=14 p95=16 max=16 ms",
+   "verdict": "PASS",
+   "detail": "prepare n=20 min=912 p50=950 p95=1048 max=1048 ms | failures 0"
+  },
+  {
+   "id": "H6-2",
+   "at": "2026-12-03T00:19:41.637Z",
+   "expected": "every release reaches NONE; record timings",
+   "observed": "stop n=20 min=188 p50=204 p95=236 max=236 ms | close n=20 min=10 p50=11 p95=12 max=12 ms",
+   "verdict": "PASS",
+   "detail": "prepare n=20 min=396 p50=429 p95=1311 max=1311 ms | failures 0"
+  },
+  {
+   "id": "H6-3",
+   "at": "2026-12-03T00:20:05.042Z",
+   "expected": "every release reaches NONE; record timings",
+   "observed": "stop n=20 min=385 p50=408 p95=454 max=454 ms | close n=20 min=10 p50=11 p95=15 max=15 ms",
+   "verdict": "PASS",
+   "detail": "prepare n=20 min=375 p50=417 p95=457 max=457 ms | failures 0"
+  },
+  {
+   "id": "H7-1",
+   "at": "2026-12-03T00:20:19.969Z",
+   "expected": "close reaches NONE and the next session plays",
+   "observed": "PREPARE_TIMEOUT / release {\"before\":\"IDLE\",\"stopMs\":0,\"closeMs\":22,\"after\":\"NONE\"} / next OPENED / READY / ADVANCED / release NONE",
+   "verdict": "PASS",
+   "detail": "[\"bufferingstart\",\"bufferingcomplete\"]"
+  },
+  {
+   "id": "H7-3",
+   "at": "2026-12-03T00:20:50.220Z",
+   "expected": "unknown: READY late, or native timeout",
+   "observed": "OPENED / PREPARE_ERROR InvalidAccessError / - / release NONE prepare 30008 ms",
+   "verdict": "OBSERVED",
+   "detail": "[]"
+  },
+  {
+   "id": "H7-2",
+   "at": "2026-12-03T00:21:20.517Z",
+   "expected": "unknown: does AVPlay fail on its own, and when?",
+   "observed": "PREPARE_ERROR InvalidAccessError after 30008 ms / release {\"before\":\"IDLE\",\"stopMs\":0,\"closeMs\":77,\"after\":\"NONE\"}",
+   "verdict": "OBSERVED",
+   "detail": "[]"
+  },
+  {
+   "id": "H10-1",
+   "at": "2026-12-03T00:21:29.516Z",
+   "expected": "plays",
+   "observed": "OPENED / READY / ADVANCED / release NONE",
+   "verdict": "PASS",
+   "detail": "[\"bufferingstart\",\"bufferingcomplete\"]"
+  },
+  {
+   "id": "H10-3",
+   "at": "2026-12-03T00:21:32.343Z",
+   "expected": "controlled error, release reaches NONE",
+   "observed": "OPENED / PREPARE_ERROR InvalidAccessError / - / release NONE",
+   "verdict": "PASS",
+   "detail": "[\"error PLAYER_ERROR_CONNECTION_FAILED\"]"
+  },
+  {
+   "id": "H10-5",
+   "at": "2026-12-03T00:21:36.458Z",
+   "expected": "plays (query forwarded)",
+   "observed": "OPENED / READY / ADVANCED / release NONE",
+   "verdict": "PASS",
+   "detail": "[\"bufferingstart\",\"bufferingcomplete\"]"
+  },
+  {
+   "id": "H10-4",
+   "at": "2026-12-03T00:21:40.612Z",
+   "expected": "unknown: does AVPlay send Basic auth? (see lab log: 200 or 401)",
+   "observed": "OPENED / READY / ADVANCED / release NONE",
+   "verdict": "OBSERVED",
+   "detail": "[\"bufferingstart\",\"bufferingcomplete\"]"
+  },
+  {
+   "id": "H10-2",
+   "at": "2026-12-03T00:21:44.300Z",
+   "expected": "unknown: AVPlay with raw TS over HTTP",
+   "observed": "OPENED / READY / ADVANCED / release NONE",
+   "verdict": "OBSERVED",
+   "detail": "[\"bufferingstart\",\"bufferingcomplete\"]"
+  },
+  {
+   "id": "H11-1",
+   "at": "2026-12-03T00:21:52.204Z",
+   "expected": "2 audio + 1 text track listed; audio switch accepted; subtitle events",
+   "observed": "VIDEO#0 {\"fourCC\":\"video/x-h264\",\"Width\":\"1280\",\"Height\":\"720\",\"Bit_ | AUDIO#1 {\"language\":\"eng\",\"channels\":\"2\",\"sample_rate\":\"48000\",\"bit_ | AUDIO#2 {\"language\":\"sqi\",\"channels\":\"2\",\"sample_rate\":\"48000\",\"bit_ | TEXT#3 {\"track_num\":\"0\",\"track_lang\":\"eng\",\"subtitle_type\":\"-1\",\"fo / play ADVANCED / subtitle events 2",
+   "verdict": "OBSERVED",
+   "detail": "select audio InvalidStateError; select text InvalidStateError / current [{\"extra_info\":\"{\\\"fourCC\\\":\\\"video/x-h264\\\",\\\"Width\\\":\\\"1280\\\",\\\"Height\\\":\\\"720\\\",\\\"Bit_rate\\\":\\\"2989952\\\"}\",\"index\":0,\"type\":\"VIDEO\"},{\"extra_info\":\"{\\\"language\\\":\\\"eng\\\",\\\"channels\\\":\\\"2\\\",\\\"sample / release NONE"
+  },
+  {
+   "id": "H11-2",
+   "at": "2026-12-03T00:21:59.706Z",
+   "expected": "2 audio + 1 text track listed; audio switch accepted; subtitle events",
+   "observed": "AUDIO#1 {\"language\":\"eng\",\"channels\":\"2\",\"sample_rate\":\"48000\",\"bit_ | AUDIO#2 {\"language\":\"sqi\",\"channels\":\"2\",\"sample_rate\":\"48000\",\"bit_ | VIDEO#0 {\"fourCC\":\"video/x-h264\",\"Width\":\"1280\",\"Height\":\"720\",\"Bit_ | TEXT#3 {\"track_num\":\"0\",\"track_lang\":\"\",\"subtitle_type\":\"-1\",\"fourC / play ADVANCED / subtitle events 1",
+   "verdict": "OBSERVED",
+   "detail": "select audio InvalidStateError; select text InvalidStateError / current [{\"extra_info\":\"{\\\"language\\\":\\\"eng\\\",\\\"channels\\\":\\\"2\\\",\\\"sample_rate\\\":\\\"48000\\\",\\\"bit_rate\\\":\\\"96165\\\",\\\"fourCC\\\":\\\"audio/mpeg\\\"}\",\"index\":1,\"type\":\"AUDIO\"},{\"extra_info\":\"{\\\"fourCC\\\":\\\"video/x-h26 / release NONE"
+  },
+  {
+   "id": "H11-3",
+   "at": "2026-12-03T00:22:08.777Z",
+   "expected": "2 audio + 1 text track listed; audio switch accepted; subtitle events",
+   "observed": "AUDIO#1 {\"language\":\"und\",\"channels\":\"2\",\"sample_rate\":\"48000\",\"bit_ | VIDEO#0 {\"fourCC\":\"video/x-h264\",\"Width\":\"1280\",\"Height\":\"720\",\"Bit_ | TEXT#2 {\"track_num\":\"0\",\"track_lang\":\"un  \",\"subtitle_type\":\"-1\",\"f / play ADVANCED / subtitle events 1",
+   "verdict": "OBSERVED",
+   "detail": "uri file:///home/owner/apps_rw/LoriXpW001/res/wgt/test.srt; external uri InvalidValuesError; external path ok; select text InvalidStateError / current [{\"extra_info\":\"{\\\"language\\\":\\\"und\\\",\\\"channels\\\":\\\"2\\\",\\\"sample_rate\\\":\\\"48000\\\",\\\"bit_rate\\\":\\\"96165\\\",\\\"fourCC\\\":\\\"audio/mpeg\\\"}\",\"index\":1,\"type\":\"AUDIO\"},{\"extra_info\":\"{\\\"fourCC\\\":\\\"video/x-h26 / release NONE"
+  },
+  {
+   "id": "K1-1",
+   "at": "2026-12-03T00:39:06.381Z",
+   "expected": "the Done key reaches the page as keyCode 65376",
+   "observed": "a/229 b/229 c/229 /229 /229 Select/65376",
+   "verdict": "PASS",
+   "detail": "ended by Done key; typed length 3"
+  }
+ ]
+}

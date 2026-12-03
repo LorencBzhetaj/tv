@@ -38,7 +38,7 @@ export function createPlayerView(o: {
   let open = false, closing = false, current: CatalogEntry | null = null, audio = 0, text: number | 'off' = 'off', statusKey: MessageKey | null = null, statusArgs: Array<string | number> = [];
   const say = (key: MessageKey | null, ...args: Array<string | number>) => { statusKey = key; statusArgs = args; status.textContent = key ? format(o.locale(), key, ...args) : ''; };
   const engine = createPlaybackEngine({
-    controller: o.host.controller, catalog: o.services.catalog, stores: o.services.stores, profileId: o.services.profileId,
+    controller: o.host.controller, catalog: o.services.catalog, stores: o.services.stores, profileId: o.services.profileId, mediaOrigins: o.services.mediaApproved,
     onStatus: s => { if (!open || closing) return; if (s.type === 'trying') say('trying', s.attempt, s.of); if (s.type === 'playing') say(null); },
     onEvent: e => {
       if (!open) return;

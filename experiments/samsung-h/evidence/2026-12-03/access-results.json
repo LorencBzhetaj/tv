@@ -1,0 +1,46 @@
+{
+ "app": "access",
+ "uploads": 5,
+ "rows": [
+  {
+   "id": "H1-A",
+   "at": "2026-12-03T00:14:51.243Z",
+   "expected": "READY and clock advances",
+   "observed": "OPENED / READY / ADVANCED / release NONE",
+   "verdict": "PASS",
+   "detail": "[\"bufferingstart\",\"bufferingcomplete\"]"
+  },
+  {
+   "id": "H1-B",
+   "at": "2026-12-03T00:14:55.354Z",
+   "expected": "unknown: does CSP/access bind AVPlay?",
+   "observed": "OPENED / READY / ADVANCED / release NONE",
+   "verdict": "OBSERVED",
+   "detail": "[\"bufferingstart\",\"bufferingcomplete\"]"
+  },
+  {
+   "id": "H1-L",
+   "at": "2026-12-03T00:14:59.035Z",
+   "expected": "unknown; compare with lab request log",
+   "observed": "OPENED / READY / ADVANCED / release NONE",
+   "verdict": "OBSERVED",
+   "detail": "[\"bufferingstart\",\"bufferingcomplete\"]"
+  },
+  {
+   "id": "H3-1",
+   "at": "2026-12-03T00:15:03.159Z",
+   "expected": "unknown: what <access> blocks on Tizen 10",
+   "observed": "LOADED (response basic) / LOADED (status 200) / LOADED (metadata)",
+   "verdict": "OBSERVED",
+   "detail": "[[],[],[]]"
+  },
+  {
+   "id": "H3-2",
+   "at": "2026-12-03T00:15:03.682Z",
+   "expected": "unknown; compare with lab request log",
+   "observed": "LOADED (response basic)",
+   "verdict": "OBSERVED",
+   "detail": "[]"
+  }
+ ]
+}

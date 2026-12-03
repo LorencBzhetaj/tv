@@ -1,0 +1,330 @@
+{"at":"2026-12-03T00:11:53.995Z","from":"PC-LAN","method":"GET","url":"/","status":404,"range":null,"auth":null,"ua":"curl/8.15.0","note":null}
+{"at":"2026-12-03T00:11:54.069Z","from":"PC-LAN","method":"GET","url":"/","status":404,"range":null,"auth":null,"ua":"curl/8.15.0","note":null}
+{"at":"2026-12-03T00:14:31.954Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:14:32.109Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:14:32.396Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:14:32.879Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:14:33.310Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:14:34.183Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:14:53.661Z","from":"TV-LAN","method":"POST","url":"/results/access","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved access-1796256893659.json"}
+{"at":"2026-12-03T00:14:57.310Z","from":"TV-LAN","method":"POST","url":"/results/access","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved access-1796256897309.json"}
+{"at":"2026-12-03T00:14:57.508Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:14:57.677Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:14:58.082Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:14:58.364Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:14:58.625Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:14:58.917Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:15:00.987Z","from":"TV-LAN","method":"POST","url":"/results/access","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved access-1796256900986.json"}
+{"at":"2026-12-03T00:15:05.115Z","from":"TV-LAN","method":"POST","url":"/results/access","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved access-1796256905114.json"}
+{"at":"2026-12-03T00:15:05.321Z","from":"TV-LAN","method":"GET","url":"/ping","status":200,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":null}
+{"at":"2026-12-03T00:15:05.640Z","from":"TV-LAN","method":"POST","url":"/results/access","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved access-1796256905639.json"}
+{"at":"2026-12-03T00:15:19.251Z","from":"TV-LAN","method":"GET","url":"/ping","status":200,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":null}
+{"at":"2026-12-03T00:15:21.534Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796256921533.json"}
+{"at":"2026-12-03T00:15:21.916Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796256921915.json"}
+{"at":"2026-12-03T00:15:26.662Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796256926661.json"}
+{"at":"2026-12-03T00:15:31.391Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796256931390.json"}
+{"at":"2026-12-03T00:15:31.572Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:15:31.735Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:15:32.145Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:15:32.502Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:15:32.875Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:15:33.229Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:15:35.054Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796256935054.json"}
+{"at":"2026-12-03T00:15:40.550Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796256940549.json"}
+{"at":"2026-12-03T00:15:45.188Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796256945186.json"}
+{"at":"2026-12-03T00:15:51.958Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796256951957.json"}
+{"at":"2026-12-03T00:15:59.080Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796256959078.json"}
+{"at":"2026-12-03T00:16:04.859Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796256964858.json"}
+{"at":"2026-12-03T00:16:10.972Z","from":"TV-LAN","method":"GET","url":"/ping","status":200,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":null}
+{"at":"2026-12-03T00:16:11.287Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796256971286.json"}
+{"at":"2026-12-03T00:16:15.335Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796256975335.json"}
+{"at":"2026-12-03T00:16:15.854Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796256975853.json"}
+{"at":"2026-12-03T00:16:16.423Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796256976422.json"}
+{"at":"2026-12-03T00:16:17.314Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796256977313.json"}
+{"at":"2026-12-03T00:16:17.892Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796256977891.json"}
+{"at":"2026-12-03T00:16:24.789Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796256984788.json"}
+{"at":"2026-12-03T00:16:28.186Z","from":"TV-LAN","method":"GET","url":"/ping","status":200,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":null}
+{"at":"2026-12-03T00:16:28.512Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796256988510.json"}
+{"at":"2026-12-03T00:16:40.929Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796257000928.json"}
+{"at":"2026-12-03T00:16:41.131Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796257001130.json"}
+{"at":"2026-12-03T00:16:41.362Z","from":"TV-LAN","method":"GET","url":"/ping","status":200,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":null}
+{"at":"2026-12-03T00:16:41.386Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796257001385.json"}
+{"at":"2026-12-03T00:16:41.954Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:16:42.231Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:16:42.594Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:16:42.913Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:16:43.248Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:16:43.569Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:16:45.466Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796257005465.json"}
+{"at":"2026-12-03T00:16:45.689Z","from":"TV-LAN","method":"GET","url":"/media/test.mp4","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:16:48.898Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796257008896.json"}
+{"at":"2026-12-03T00:16:49.153Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796257009152.json"}
+{"at":"2026-12-03T00:16:49.551Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796257009550.json"}
+{"at":"2026-12-03T00:18:16.854Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796257096852.json"}
+{"at":"2026-12-03T00:18:18.339Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:18.555Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:19.563Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:19.864Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:20.176Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:20.592Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:22.822Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:23.119Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:30.339Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:30.888Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:31.230Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:31.588Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:33.691Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:33.847Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:34.212Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:34.535Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:34.826Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:35.414Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:37.420Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:37.576Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:37.970Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:38.306Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:38.621Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:39.018Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:41.144Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:41.295Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:41.687Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:42.052Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:42.368Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:42.694Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:44.905Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:45.090Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:45.545Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:45.927Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:46.247Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:46.614Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:48.718Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:48.871Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:49.204Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:49.542Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:49.824Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:50.119Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:52.452Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:52.602Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:52.984Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:53.331Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:53.707Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:54.181Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:56.246Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:56.403Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:56.827Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:57.299Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:57.818Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:18:58.315Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:00.247Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:00.398Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:00.963Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:01.442Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:01.926Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:02.382Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:04.522Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:04.675Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:05.203Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:05.709Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:06.216Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:06.613Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:08.744Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:08.900Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:09.408Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:09.875Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:10.279Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:10.887Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:12.747Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:12.920Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:13.415Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:13.873Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:14.302Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:14.657Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:16.777Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:16.926Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:17.349Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:17.653Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:17.938Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:18.232Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:20.506Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:20.661Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:21.007Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:21.317Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:21.632Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:22.135Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:24.226Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:24.378Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:24.734Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:25.069Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:25.410Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:25.723Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:28.008Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:28.163Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:28.852Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:29.183Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:29.476Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:29.801Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:32.118Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:32.272Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:32.658Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:33.063Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:33.513Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:34.009Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:36.112Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:36.268Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:36.612Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:36.909Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:37.210Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:37.529Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:39.827Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:40.022Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:40.482Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:40.840Z","from":"TV-LAN","method":"GET","url":"/vod/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:41.135Z","from":"TV-LAN","method":"GET","url":"/vod/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:41.441Z","from":"TV-LAN","method":"GET","url":"/vod/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:43.605Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796257183604.json"}
+{"at":"2026-12-03T00:19:43.814Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:43.969Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:44.417Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:44.959Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:45.122Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:45.678Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:46.151Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:46.303Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:46.686Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:47.278Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:47.432Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:48.440Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:48.596Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:48.932Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:49.584Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:49.757Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:50.164Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:50.780Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:50.933Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:51.321Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:51.920Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:52.070Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:52.409Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:53.062Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:53.228Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:53.579Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:54.237Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:54.388Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:54.756Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:55.417Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:55.566Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:55.985Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:56.557Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:56.734Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:57.096Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:57.713Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:57.882Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:58.370Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:58.917Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:59.071Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:19:59.564Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:20:00.042Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:20:00.195Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:20:00.575Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:20:01.221Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:20:01.380Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:20:01.954Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:20:02.408Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:20:02.557Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:20:02.923Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:20:03.552Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:20:03.705Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:20:04.056Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:20:04.690Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:20:04.844Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:20:05.182Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:20:05.855Z","from":"TV-LAN","method":"GET","url":"/vod/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:20:06.010Z","from":"TV-LAN","method":"GET","url":"/vod/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:20:06.363Z","from":"TV-LAN","method":"GET","url":"/vod/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:20:07.007Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796257207006.json"}
+{"at":"2026-12-03T00:20:12.705Z","from":"TV-LAN","method":"GET","url":"/hang/index.m3u8","status":0,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":"holding"}
+{"at":"2026-12-03T00:20:21.939Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796257221938.json"}
+{"at":"2026-12-03T00:20:22.138Z","from":"TV-LAN","method":"GET","url":"/slow/index.m3u8","status":0,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":"delaying 25 s"}
+{"at":"2026-12-03T00:20:32.162Z","from":"TV-LAN","method":"GET","url":"/slow/index.m3u8","status":0,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":"delaying 25 s"}
+{"at":"2026-12-03T00:20:42.177Z","from":"TV-LAN","method":"GET","url":"/slow/index.m3u8","status":0,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":"delaying 25 s"}
+{"at":"2026-12-03T00:20:47.147Z","from":"TV-LAN","method":"GET","url":"/slow/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":"slow"}
+{"at":"2026-12-03T00:20:52.199Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796257252198.json"}
+{"at":"2026-12-03T00:20:52.425Z","from":"TV-LAN","method":"GET","url":"/hang/index.m3u8","status":0,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":"holding"}
+{"at":"2026-12-03T00:20:57.172Z","from":"TV-LAN","method":"GET","url":"/slow/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":"slow"}
+{"at":"2026-12-03T00:21:02.454Z","from":"TV-LAN","method":"GET","url":"/hang/index.m3u8","status":0,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":"holding"}
+{"at":"2026-12-03T00:21:07.187Z","from":"TV-LAN","method":"GET","url":"/slow/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":"slow"}
+{"at":"2026-12-03T00:21:12.467Z","from":"TV-LAN","method":"GET","url":"/hang/index.m3u8","status":0,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":"holding"}
+{"at":"2026-12-03T00:21:22.482Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796257282481.json"}
+{"at":"2026-12-03T00:21:27.781Z","from":"TV-LAN","method":"GET","url":"/live/lori/<ok>/index.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":"path credentials"}
+{"at":"2026-12-03T00:21:27.956Z","from":"TV-LAN","method":"GET","url":"/live/lori/<ok>/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":"path credentials"}
+{"at":"2026-12-03T00:21:28.364Z","from":"TV-LAN","method":"GET","url":"/live/lori/<ok>/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":"path credentials"}
+{"at":"2026-12-03T00:21:28.772Z","from":"TV-LAN","method":"GET","url":"/live/lori/<ok>/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":"path credentials"}
+{"at":"2026-12-03T00:21:29.219Z","from":"TV-LAN","method":"GET","url":"/live/lori/<ok>/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":"path credentials"}
+{"at":"2026-12-03T00:21:29.585Z","from":"TV-LAN","method":"GET","url":"/live/lori/<ok>/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":"path credentials"}
+{"at":"2026-12-03T00:21:31.483Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796257291483.json"}
+{"at":"2026-12-03T00:21:31.697Z","from":"TV-LAN","method":"GET","url":"/live/lori/<wrong>/index.m3u8","status":403,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":"wrong credentials"}
+{"at":"2026-12-03T00:21:32.206Z","from":"TV-LAN","method":"GET","url":"/live/lori/<wrong>/index.m3u8","status":403,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":"wrong credentials"}
+{"at":"2026-12-03T00:21:32.712Z","from":"TV-LAN","method":"GET","url":"/live/lori/<wrong>/index.m3u8","status":403,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":"wrong credentials"}
+{"at":"2026-12-03T00:21:33.218Z","from":"TV-LAN","method":"GET","url":"/live/lori/<wrong>/index.m3u8","status":403,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":"wrong credentials"}
+{"at":"2026-12-03T00:21:33.725Z","from":"TV-LAN","method":"GET","url":"/live/lori/<wrong>/index.m3u8","status":403,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":"wrong credentials"}
+{"at":"2026-12-03T00:21:34.236Z","from":"TV-LAN","method":"GET","url":"/live/lori/<wrong>/index.m3u8","status":403,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":"wrong credentials"}
+{"at":"2026-12-03T00:21:34.305Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796257294304.json"}
+{"at":"2026-12-03T00:21:34.497Z","from":"TV-LAN","method":"GET","url":"/xq/index.m3u8?username=lori&password=<redacted>","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":"query credentials"}
+{"at":"2026-12-03T00:21:34.651Z","from":"TV-LAN","method":"GET","url":"/xq/segment-000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":"query credentials"}
+{"at":"2026-12-03T00:21:35.285Z","from":"TV-LAN","method":"GET","url":"/xq/segment-001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":"query credentials"}
+{"at":"2026-12-03T00:21:35.681Z","from":"TV-LAN","method":"GET","url":"/xq/segment-002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":"query credentials"}
+{"at":"2026-12-03T00:21:36.139Z","from":"TV-LAN","method":"GET","url":"/xq/segment-003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":"query credentials"}
+{"at":"2026-12-03T00:21:36.644Z","from":"TV-LAN","method":"GET","url":"/xq/segment-004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":"query credentials"}
+{"at":"2026-12-03T00:21:38.441Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796257298440.json"}
+{"at":"2026-12-03T00:21:38.657Z","from":"TV-LAN","method":"GET","url":"/basic/index.m3u8","status":206,"range":"bytes=0-","auth":"present","ua":"samsung-agent/1.1","note":"basic auth"}
+{"at":"2026-12-03T00:21:38.812Z","from":"TV-LAN","method":"GET","url":"/basic/segment-000.ts","status":200,"range":null,"auth":"present","ua":"samsung-agent/1.1","note":"basic auth"}
+{"at":"2026-12-03T00:21:39.404Z","from":"TV-LAN","method":"GET","url":"/basic/segment-001.ts","status":200,"range":null,"auth":"present","ua":"samsung-agent/1.1","note":"basic auth"}
+{"at":"2026-12-03T00:21:39.916Z","from":"TV-LAN","method":"GET","url":"/basic/segment-002.ts","status":200,"range":null,"auth":"present","ua":"samsung-agent/1.1","note":"basic auth"}
+{"at":"2026-12-03T00:21:40.408Z","from":"TV-LAN","method":"GET","url":"/basic/segment-003.ts","status":200,"range":null,"auth":"present","ua":"samsung-agent/1.1","note":"basic auth"}
+{"at":"2026-12-03T00:21:40.896Z","from":"TV-LAN","method":"GET","url":"/basic/segment-004.ts","status":200,"range":null,"auth":"present","ua":"samsung-agent/1.1","note":"basic auth"}
+{"at":"2026-12-03T00:21:42.582Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796257302580.json"}
+{"at":"2026-12-03T00:21:42.780Z","from":"TV-LAN","method":"GET","url":"/live/lori/<ok>/stream.ts","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":"path credentials"}
+{"at":"2026-12-03T00:21:42.835Z","from":"TV-LAN","method":"GET","url":"/live/lori/<ok>/stream.ts","status":206,"range":"bytes=2311836-","auth":null,"ua":"samsung-agent/1.1","note":"path credentials"}
+{"at":"2026-12-03T00:21:42.878Z","from":"TV-LAN","method":"GET","url":"/live/lori/<ok>/stream.ts","status":206,"range":"bytes=32768-","auth":null,"ua":"samsung-agent/1.1","note":"path credentials"}
+{"at":"2026-12-03T00:21:43.273Z","from":"TV-LAN","method":"GET","url":"/live/lori/<ok>/stream.ts","status":206,"range":"bytes=22861968-","auth":null,"ua":"samsung-agent/1.1","note":"path credentials"}
+{"at":"2026-12-03T00:21:43.366Z","from":"TV-LAN","method":"GET","url":"/live/lori/<ok>/stream.ts","status":206,"range":"bytes=1245184-","auth":null,"ua":"samsung-agent/1.1","note":"path credentials"}
+{"at":"2026-12-03T00:21:46.555Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796257306554.json"}
+{"at":"2026-12-03T00:21:46.769Z","from":"TV-LAN","method":"GET","url":"/tracks/master.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:21:46.842Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_0.m3u8","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:21:46.851Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_en.m3u8","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:21:46.853Z","from":"TV-LAN","method":"GET","url":"/tracks/subs.m3u8","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:21:46.928Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_0_000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:21:46.942Z","from":"TV-LAN","method":"GET","url":"/tracks/subs_000.vtt","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:21:46.952Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_en_000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:21:47.289Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_0_001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:21:47.322Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_en_001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:21:47.645Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_0_002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:21:47.703Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_en_002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:21:47.973Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_0_003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:21:47.974Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_en_003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:21:48.301Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_0_004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:21:48.355Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_en_004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:21:54.172Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796257314171.json"}
+{"at":"2026-12-03T00:21:54.365Z","from":"TV-LAN","method":"GET","url":"/tracks/multi.mp4","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:22:01.683Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796257321682.json"}
+{"at":"2026-12-03T00:22:01.982Z","from":"TV-LAN","method":"GET","url":"/media/test.mp4","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:22:10.745Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796257330744.json"}
+{"at":"2026-12-03T00:22:28.918Z","from":"TV-LAN","method":"GET","url":"/tracks/multi.mp4","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:22:41.076Z","from":"TV-LAN","method":"GET","url":"/tracks/master.m3u8","status":206,"range":"bytes=0-","auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:22:41.136Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_0.m3u8","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:22:41.149Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_en.m3u8","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:22:41.158Z","from":"TV-LAN","method":"GET","url":"/tracks/subs.m3u8","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:22:41.227Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_0_000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:22:41.237Z","from":"TV-LAN","method":"GET","url":"/tracks/subs_000.vtt","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:22:41.266Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_en_000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:22:41.653Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_0_001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:22:41.653Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_en_001.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:22:41.953Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_0_002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:22:41.954Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_en_002.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:22:42.311Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_0_003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:22:42.312Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_en_003.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:22:42.912Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_0_004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:22:42.913Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_en_004.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:22:45.327Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_sq.m3u8","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:22:45.344Z","from":"TV-LAN","method":"GET","url":"/tracks/stream_sq_000.ts","status":200,"range":null,"auth":null,"ua":"samsung-agent/1.1","note":null}
+{"at":"2026-12-03T00:39:08.526Z","from":"TV-LAN","method":"POST","url":"/results/wide","status":204,"range":null,"auth":null,"ua":"Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36","note":"saved wide-1796258348523.json"}

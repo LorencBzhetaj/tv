@@ -1,5 +1,15 @@
 # LORI TV — Phase tracker
 
+## S1 hardware gate — 2026-12-03
+
+**S1 EXECUTED on the UE50M70HAUXXH (Tizen 10.0) with user approval.**
+- All planned rows were recorded, except L1-2..4, which were skipped because the apps are not installed, and L1-5, which stays disabled.
+- Harness defects in H8 and H11 were re-run with the corrected API.
+- Results and decisions: [experiments/samsung-h/README.md](../experiments/samsung-h/README.md). Evidence: `experiments/samsung-h/evidence/2026-12-03/`.
+- **Security finding:** AVPlay ignores CSP, `<access>` and runtime narrowing. The media origin is controlled in-app only, and a play-time `mediaOriginApproved` check was added. Nothing was widened.
+- IndexedDB is durable across a power cycle; WidgetData is the credential store.
+- The integrated app is still not installed (P2 needs approval). DEC-24 remains BLOCKED.
+
 ## Integrated app gate — 2026-12-03
 
 **M0–M3 host scope COMPLETE locally (not pushed). Nothing is physically verified.**

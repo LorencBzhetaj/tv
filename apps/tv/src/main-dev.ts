@@ -47,7 +47,7 @@ async function start(): Promise<void> {
   else { const video = document.createElement('video'); video.playsInline = true; video.preload = 'none'; surface = video; port = html5AvPlay(video); }
   const player: PlayerHost = { controller: createSessionController(port, { rect: () => [0, 0, 1920, 1080] }), surface };
 
-  mountFrame(host, { build: 'dev', catalog: createCatalogService(parts), stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb',
+  mountFrame(host, { build: 'dev', catalog: createCatalogService(parts), stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved: new Set([...APPROVED_MEDIA_ORIGINS, clipUri]),
     profileId: () => 'default', now: () => new Date().toISOString() }, { storage, player });
   bootStatus.dataset.state = 'ready';
 }

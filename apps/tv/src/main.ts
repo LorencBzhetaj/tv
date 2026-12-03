@@ -17,6 +17,6 @@ if (!host) throw new Error('Required application host is missing.');
 let storage: PreferenceStorage | undefined;
 try { storage = window.localStorage; } catch { /* Session-only preferences remain usable. */ }
 const kv = new MemoryStore();
-mountFrame(host, { build: 'production', catalog: createCatalogService([]), stores: createStores(kv), recent: createRecentSearches(kv), persistent: false,
+mountFrame(host, { build: 'production', catalog: createCatalogService([]), stores: createStores(kv), recent: createRecentSearches(kv), persistent: false, mediaApproved: new Set<string>(),
   profileId: () => 'default', now: () => new Date().toISOString() }, { storage });
 bootStatus.dataset.state = 'ready';
