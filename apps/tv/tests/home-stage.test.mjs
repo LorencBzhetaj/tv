@@ -9,7 +9,7 @@ import { homeStage, verifyHomeStage, HOME_ID } from '../scripts/build-home-stage
 const settle = async (n = 40) => { for (let i = 0; i < n; i++) await new Promise(r => setTimeout(r, 0)); };
 const APPS = [
   { id: HOME_ID, name: 'LORI Home', show: true }, { id: 'O12p0Tvvrb.LORITVProduction', name: 'LORI TV', show: true },
-  { id: 'Ahx1yV6i2O.Netflix', name: 'Netflix', show: true }, { id: 'org.tizen.e-manual', name: 'e-Manual', show: true },
+  { id: 'Ahx1yV6i2O.Netflix', name: 'Netflix', show: true }, { id: 'AvP09LoriT.LORIAVPlayTest', name: 'LORI TV AVPlay Test', show: true }, { id: 'org.tizen.e-manual', name: 'e-Manual', show: true },
 ];
 function fakeTizen(apps = APPS) {
   const calls = [];
@@ -31,7 +31,12 @@ test('home boot: apps listed (self and system excluded), LORI TV opens, Back kee
   assert.equal(app.status.dataset.state, 'ready');
   const names = []; for (let i = 0; app.get(`app-${i}`); i++) names.push(app.get(`app-${i}`).textContent || app.get(`app-${i}`).children.map(c => c.textContent).join(' '));
   assert.ok(names.some(n => /Netflix/.test(n)), names.join('|'));
-  assert.ok(!names.some(n => /LORI Home|e-Manual/.test(n)), 'self and system apps are not listed');
+  assert.ok(!names.some(n => /LORI Home|e-Manual|AVPlay Test/.test(n)), 'self, system and developer apps are not listed by default');
+  app.get('apps-edit').click(); await settle(); app.get('apps-developer').click(); await settle();
+  const devNames = []; for (let i = 0; app.get(`app-${i}`); i++) devNames.push(app.get(`app-${i}`).children.map(c => c.textContent).join(' '));
+  assert.ok(devNames.some(n => /AVPlay Test/.test(n)), 'developer view shows them');
+  assert.equal(app.window.localStorage.getItem('lori-home-developer'), '1', 'developer view is remembered');
+  app.get('apps-developer').click(); await settle(); app.get('apps-edit').click(); await settle();
   app.get('home-lori').click(); await settle();
   assert.deepEqual(t.calls, ['O12p0Tvvrb.LORITVProduction']);
   const ev = app.get('home-lori').fire('keydown', { key: 'Escape', keyCode: 10009 }); await settle();

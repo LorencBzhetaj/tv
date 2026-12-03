@@ -36,6 +36,8 @@ async function start(): Promise<void> {
   const port = tizenAppCatalog(window as never);
   const apps = port ? createAppsService({ port, kv, selfId: HOME_ID, profileId: () => 'home' }) : null;
   const state = newAppsViewState(), focus = new FocusManager(12);
+  try { state.developer = window.localStorage.getItem('lori-home-developer') === '1'; } catch { /* default off */ }
+  state.onDeveloper = on => { try { window.localStorage.setItem('lori-home-developer', on ? '1' : '0'); } catch { /* session only */ } };
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 
   const shell = el('div', 'frame home-shell'), header = el('header', 'header home-header'), main = el('main', 'main home-main');
@@ -51,7 +53,7 @@ async function start(): Promise<void> {
   async function render(preferred: string | null = null): Promise<void> {
     const mine = ++seq;
     title.textContent = t('homeTitle'); lang.textContent = locale === 'en' ? t('albanian') : t('english'); document.documentElement.lang = locale;
-    while (main.firstChild) main.firstChild.remove();
+    for (const c of [...main.children]) c.remove();
     const lori = el('button', 'app-tile home-lori'); lori.type = 'button'; lori.id = 'home-lori';
     lori.append(el('span', 'app-initial', 'L'), el('span', 'app-name', t('homeOpenLori')));
     lori.addEventListener('click', async () => {

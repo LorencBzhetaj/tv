@@ -14,12 +14,12 @@ export function createAppsService(o: { port: AppCatalogPort; kv: KeyValueStore; 
   const load = async () => { installed ??= await o.port.list().catch(() => []); return installed; };
   const edit = (change: (l: HomeLayout) => Omit<HomeLayout, 'schema' | 'sequence'>) => layouts.edit(o.profileId(), change);
   const move = <T>(list: T[], i: number, by: -1 | 1): T[] => { const j = i + by; if (i < 0 || j < 0 || j >= list.length) return list; const c = [...list]; [c[i], c[j]] = [c[j]!, c[i]!]; return c; };
-  async function listing(showHidden: boolean): Promise<AppsListing> {
+  async function listing(showHidden: boolean, developer = false): Promise<AppsListing> {
     const all = await load();
     // An empty list means the platform list could not be read (no application.info), not "no apps".
     if (!all.length) { installed = null; return { ok: false, reason: 'APPS_UNKNOWN' }; }
     const layout = await layouts.current(o.profileId()), hidden = new Set(layout.hidden);
-    return { ok: true, apps: visibleApps(all, layout, o.selfId, { showHidden }).map(a => ({ ...a, hidden: hidden.has(a.id) })) };
+    return { ok: true, apps: visibleApps(all, layout, o.selfId, { showHidden, developer }).map(a => ({ ...a, hidden: hidden.has(a.id) })) };
   }
   return {
     listing,
@@ -37,7 +37,7 @@ export function createAppsService(o: { port: AppCatalogPort; kv: KeyValueStore; 
     },
     /** Moves an app one place within its group (favourites, or the rest) as currently shown. */
     async move(appId: string, by: -1 | 1): Promise<boolean> {
-      const r = await listing(true); if (!r.ok) return false;
+      const r = await listing(true, true); if (!r.ok) return false;
       return edit(l => {
         if (l.favorites.includes(appId)) return { ...l, favorites: move(l.favorites, l.favorites.indexOf(appId), by) };
         const rest = r.apps.filter(a => !a.favorite).map(a => a.id);

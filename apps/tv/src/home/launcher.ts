@@ -49,13 +49,19 @@ export interface ShownApp extends InstalledApp { favorite: boolean; storeHint: b
  * Apps for the launcher: drops this app, system entries, apps the platform marks hidden (unless the
  * user pinned them), and the user's hidden list; then favorites, the user's order, and the name.
  */
-export function visibleApps(all: readonly InstalledApp[], layout: HomeLayout, selfId: string, options: { showHidden?: boolean } = {}): ShownApp[] {
+/** LORI's own development, diagnostic and test packages. Hidden from the default layout (even when
+ *  pinned); shown only in the optional developer view. Production LORI TV is not listed here. */
+export const DEV_APP_ID = /^(LoriDv0001|LoriRp0001|LoriHm0001|AvB09LoriX|AvP09LoriT|HsA10LoriX)./;
+export const isDevApp = (a: Pick<InstalledApp, 'id'>): boolean => DEV_APP_ID.test(a.id);
+
+export function visibleApps(all: readonly InstalledApp[], layout: HomeLayout, selfId: string, options: { showHidden?: boolean; developer?: boolean } = {}): ShownApp[] {
   const hidden = new Set(layout.hidden), fav = new Map(layout.favorites.map((id, i) => [id, i])), pos = new Map(layout.order.map((id, i) => [id, i]));
   const seen = new Set<string>();
   const out: ShownApp[] = [];
   for (const a of all) {
     if (!APP_ID.test(a.id) || seen.has(a.id) || a.id === selfId) continue;
     seen.add(a.id);
+    if (isDevApp(a) && !options.developer) continue;
     const pinned = fav.has(a.id) || pos.has(a.id);
     if (isSystemApp(a) && !pinned) continue;
     if (a.show === false && !pinned) continue;

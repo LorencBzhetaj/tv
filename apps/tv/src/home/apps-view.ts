@@ -3,15 +3,15 @@
 import type { AppsService } from './apps-service';
 import { format, translate, type Locale, type MessageKey } from '../locales';
 
-export interface AppsViewState { editing: boolean; showHidden: boolean; selected: string | null }
+export interface AppsViewState { editing: boolean; showHidden: boolean; developer: boolean; selected: string | null; onDeveloper?: (on: boolean) => void }
 export interface AppsViewHost { container: HTMLElement; locale(): Locale; status(text: string): void; rerender(preferred: string | null): Promise<void>; isCurrent(): boolean }
-export const newAppsViewState = (): AppsViewState => ({ editing: false, showHidden: false, selected: null });
+export const newAppsViewState = (): AppsViewState => ({ editing: false, showHidden: false, developer: false, selected: null });
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 const btn = (id: string, text: string, cls = '') => { const b = el('button', cls, text); b.type = 'button'; b.id = id; return b; };
 
 export async function renderAppsView(a: AppsService, h: AppsViewHost, st: AppsViewState): Promise<string[][]> {
 const t = (key: MessageKey) => translate(h.locale(), key);
-  const r = await a.listing(st.showHidden); if (!h.isCurrent()) return [];
+  const r = await a.listing(st.showHidden, st.developer); if (!h.isCurrent()) return [];
   h.container.append(el('p', 'muted', t('appsNote')));
   const bar = el('div', 'apps-bar'), rows: string[][] = [];
   const tool = (id: string, key: MessageKey, run: () => Promise<void>) => { const b = btn(id, t(key), 'chip'); b.addEventListener('click', () => { void run(); }); bar.append(b); return id; };
@@ -20,6 +20,7 @@ const t = (key: MessageKey) => translate(h.locale(), key);
     tool('apps-show-hidden', st.showHidden ? 'appsHideHidden' : 'appsShowHidden', async () => { st.showHidden = !st.showHidden; await h.rerender('apps-show-hidden'); }),
     ...(st.editing ? [
       tool('apps-undo', 'appsUndo', async () => { h.status(t((await a.undo()) ? 'appsUndone' : 'appsNothingToUndo')); await h.rerender('apps-undo'); }),
+      tool('apps-developer', st.developer ? 'appsDeveloperOff' : 'appsDeveloperOn', async () => { st.developer = !st.developer; st.onDeveloper?.(st.developer); await h.rerender('apps-developer'); }),
       tool('apps-reset', 'appsReset', async () => { await a.reset(); h.status(t('appsResetDone')); await h.rerender('apps-reset'); }),
     ] : []),
   ]);

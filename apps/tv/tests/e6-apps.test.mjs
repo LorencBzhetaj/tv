@@ -80,7 +80,11 @@ test('filter on the real UE50M70HAUXXH app list: user-facing apps only (hospital
   const { visibleApps, DEFAULT_LAYOUT } = await loadTs('src/home/launcher.ts');
   const { apps } = JSON.parse(fs.readFileSync(new URL('./fixtures/ue50m70-apps-2026-12-03.json', import.meta.url), 'utf8'));
   const shown = visibleApps(apps.map(a => ({ ...a, show: true, iconPath: null })), DEFAULT_LAYOUT, 'LoriDv0001.LORITVDev').map(a => a.name);
-  assert.deepEqual(shown, ['Apps', 'Disney+', 'GamingHub', 'Internet', 'LORI TV', 'LORI TV AVPlay 09B Test', 'LORI TV AVPlay Test', 'LORI TV HLS 10A Test', 'Netflix', 'Prime Video', 'SkyShowtime', 'SmartThings', 'Spotify - Music and Podcasts', 'YouTube']);
+  assert.deepEqual(shown, ['Apps', 'Disney+', 'GamingHub', 'Internet', 'LORI TV', 'Netflix', 'Prime Video', 'SkyShowtime', 'SmartThings', 'Spotify - Music and Podcasts', 'YouTube']);
+  const dev = visibleApps(apps.map(a => ({ ...a, show: true, iconPath: null })), { ...DEFAULT_LAYOUT, favorites: ['AvP09LoriT.LORIAVPlayTest'] }, 'LoriHm0001.LORIHome', { developer: true }).map(a => a.name);
+  assert.ok(['LORI TV AVPlay 09B Test', 'LORI TV AVPlay Test', 'LORI TV HLS 10A Test', 'LORI TV Dev'].every(n => dev.includes(n)), 'developer view lists dev/test apps');
+  const pinnedDev = visibleApps(apps.map(a => ({ ...a, show: true, iconPath: null })), { ...DEFAULT_LAYOUT, favorites: ['AvP09LoriT.LORIAVPlayTest'] }, 'LoriHm0001.LORIHome').map(a => a.name);
+  assert.ok(!pinnedDev.some(n => /Test|Dev/.test(n)), 'default view excludes dev/test apps even when pinned');
 });
 
 test('UI: focus starts on the first app tile, never launching it', async () => {
