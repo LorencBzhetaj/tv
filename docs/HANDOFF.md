@@ -1,6 +1,32 @@
 # LORI TV — Agent handoff
 
-## Current handoff — M4–M7 integrated into LORI TV Dev, 2026-12-03
+## Current handoff — security, M8 trust, DEC-24 prerequisites, E6 Apps, Remote probe, 2026-12-03
+
+**Branch:** `checkpoint/b0-2026-11-21`, local commits only, **not pushed**. Decisions waiting for the user: [APPROVALS-2026-12-03.md](APPROVALS-2026-12-03.md).
+
+- **Secure randomness:** PIN salts, profile ids and credential handles use Web Crypto only and fail closed. A guard test forbids `Math.random` in `src/`. The TV has `crypto.getRandomValues`.
+- **DEC-24 prerequisites:** `src/net/media-preflight.ts` checks, before AVPlay opens anything:
+  - the entry URL and the final URL after redirects;
+  - the HLS master, variants, renditions, segments, keys and init maps;
+  - revocation, with size, count and time bounds.
+
+  Playback opens the checked final URL. Remote URLs are refused while the gate is closed, and no request is made.
+- **M8 catalog trust:** `src/content/catalog-trust.ts`.
+  - ECDSA P-256 verifier (TV probe: ECDSA works, Ed25519 NotSupported).
+  - Expiry required for production signatures; anti-rollback and replay checks.
+  - Sticky revocation that drops sources, and a last-known-good cache.
+  - `publish-addon.mjs --sign-key` signs with an external key. Production has no anchor until DEC-10.
+- **E6 Apps screen (LORI TV Dev):**
+  - lists installed apps, with favourites, ordering, hiding, undo and reset per profile;
+  - OK launches; kids profiles are blocked;
+  - the system filter is tuned to the real app list on this TV (fixture test).
+  - **TV (build `9e3812b1`):** 14 user-facing apps; favourite and undo work; OK opened Samsung "Apps", then LORI returned.
+- **Remote feasibility:** `experiments/remote-probe/`. A separate diagnostic package hosts the Multiscreen channel on localhost (PASS); LAN clients are not admitted (two attempts, stopped). The next step needs a user check of the TV, or the relay.
+- **Not started:** Sports Center, Trailers, Manager, Cast, PiP, debloat. Mirroring conflicts with the approved Cast scope (see APPROVALS §7).
+
+**Tests:** 329/329 including `uri-security`; `tsc` clean; production and dev stages PASS.
+
+## Previous handoff — M4–M7 integrated into LORI TV Dev, 2026-12-03
 
 **Branch:** `checkpoint/b0-2026-11-21`, local commits only, **not pushed**. P2 is complete; physical checks A–E passed.
 

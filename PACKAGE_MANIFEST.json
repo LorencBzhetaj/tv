@@ -60,8 +60,8 @@
     },
     {
       "path": "docs/HANDOFF.md",
-      "bytes": 162254,
-      "sha256": "c12af2e02985b011b1b5204cb1d19ad4188a4cc8e6ce4d1a07ca6f1be4d98105"
+      "bytes": 164327,
+      "sha256": "f7e683eac676f0c5c389f03f93147d57c326e861ac8540f5fbd56c10a2108d9e"
     },
     {
       "path": "docs/HOW_TO_START_SQ.md",
@@ -100,8 +100,8 @@
     },
     {
       "path": "docs/PHASE_TRACKER.md",
-      "bytes": 51526,
-      "sha256": "3b4e27cb3ce7de19dc90eb8a423d48c19a91ba7f06f64362448a5dea187cdb5e"
+      "bytes": 51917,
+      "sha256": "164d4ed3c75984b31644c4411051309f5857a1aea0dfaf13e8e7e4d8df674e52"
     },
     {
       "path": "docs/ROADMAP.md",

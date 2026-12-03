@@ -1,5 +1,13 @@
 # LORI TV — Phase tracker
 
+## M8 trust, DEC-24 prerequisites, E6 Apps, Remote probe — 2026-12-03
+
+- M8: catalog verifier and cache done (ECDSA P-256). Waiting for DEC-10 key and DEC-19 host.
+- DEC-24 media preflight done; the gate stays closed.
+- E6: Apps screen verified on the TV.
+- Remote: TV-side channel PASS; LAN admission BLOCKED, pending a user check.
+- See [APPROVALS-2026-12-03](APPROVALS-2026-12-03.md).
+
 ## M4–M7 integration — 2026-12-03
 
 - M4 Live/Guide/zapping/health (synthetic fixture, verified on the TV), M5 Source Manager (network-gated), M6 handoff UI, and M7 quality and profiles are integrated in the dev identity.
