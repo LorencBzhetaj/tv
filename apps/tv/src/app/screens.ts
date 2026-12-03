@@ -16,6 +16,8 @@ import type { LiveService } from '../live/live-service';
 import type { SourceRegistry, AddError, SourceStatus } from '../sources/source-registry';
 import type { Handoff, HandoffResult } from '../home/handoff';
 import { kidsVisible, PROFILE_LIMITS, type Profile } from '../profiles/profiles';
+import type { ProfileService, GateResult } from '../profiles/profile-service';
+import type { PinCheck } from '../profiles/pin';
 
 /** Samsung IME keys (S1 K1-1 measured Done = 65376). */
 export const IME_DONE = 65376, IME_CANCEL = 65385;
@@ -43,15 +45,8 @@ export interface AppServices {
   sources?: SourceRegistry | null;
   /** Official-app handoff (M6). Null when the platform has no application API (PC preview). */
   handoff?: Handoff | null;
-  /** Profiles (M7). The parental PIN gate is not enabled until ADR-006/DEC-12 is decided (pinSet() false). */
-  profiles?: ProfilesService | null;
-}
-export interface ProfilesService {
-  list(): Promise<Profile[]>; active(): Promise<Profile>;
-  create(name: string, kids: boolean): Promise<Profile | { error: 'LIMIT' | 'NAME' }>;
-  remove(id: string): Promise<boolean>;
-  switchTo(id: string): Promise<'ok' | 'PIN_REQUIRED' | 'UNKNOWN'>;
-  pinSet(): boolean;
+  /** Profiles and parental PIN (M7, ADR-006). */
+  profiles?: ProfileService | null;
 }
 export interface ScreenFrame {
   container: HTMLElement;
@@ -274,37 +269,67 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     return rows;
   }
 
-  /** Profiles (M7): pick, add (optionally kids), two-step remove. Honest about the missing PIN gate. */
-  async function renderProfiles(p: ProfilesService, active: Profile, mine: number): Promise<string[][]> {
+  /** Profiles (M7, ADR-006): pick, add (optionally kids), two-step remove, parental PIN. */
+  let gate: { label: string; run: (pin: string) => Promise<GateResult>; done: () => Promise<void> } | null = null;
+  const pinMessage = (r: GateResult | PinCheck): string | null => {
+    const c = typeof r === 'object' && 'pin' in r ? r.pin : typeof r === 'object' && !r.ok ? r : null;
+    if (!c) return null;
+    if (c.reason === 'WRONG') return format(f.locale(), 'pinWrong', c.left ?? 0);
+    if (c.reason === 'LOCKED') return format(f.locale(), 'pinLocked', Math.max(1, Math.ceil((c.retryAfterMs ?? 60000) / 60000)));
+    if (c.reason === 'INVALID') return t('pinInvalid');
+    return t('pinNotSet');
+  };
+  async function guarded(label: string, run: (pin?: string) => Promise<GateResult>, done: () => Promise<void>) {
+    const r = await run();
+    if (r === 'PIN_REQUIRED') { gate = { label, run: pin => run(pin), done }; await render('pin-gate-input', true); return; }
+    if (r === 'ok') { await done(); return; }
+    f.status(r === 'UNKNOWN' ? t('profileUnknown') : pinMessage(r) ?? '');
+  }
+  async function renderProfiles(p: ProfileService, active: Profile, mine: number): Promise<string[][]> {
     const list = await p.list(); if (mine !== seq) return [];
-    const rows: string[][] = [], row = el('div', 'profile-row'), ids: string[] = [];
-    if (!p.pinSet()) f.container.append(el('p', 'muted', t('pinNotEnabled')));
+    const rows: string[][] = [];
+    if (gate) {
+      const g = gate, sec = el('section', 'source-form pin-gate'), input = field('pin-gate-input', t('pinEnter'), 'password');
+      input.input.setAttribute('inputmode', 'numeric'); input.input.maxLength = 4;
+      const ok = btn('pin-gate-ok', t('pinUnlock'), 'primary'), cancel = btn('pin-gate-cancel', t('cancel'));
+      ok.addEventListener('click', async () => {
+        const r = await g.run(input.input.value); input.input.value = '';
+        if (r === 'ok') { gate = null; await g.done(); return; }
+        f.status(pinMessage(r) ?? t('profileUnknown'));
+      });
+      cancel.addEventListener('click', async () => { gate = null; await render('profile-0', true); });
+      sec.append(el('h3', '', g.label), input.wrap, ok, cancel); f.container.append(sec);
+      rows.push([input.input.id], [ok.id, cancel.id]);
+      return rows;
+    }
+    f.container.append(el('p', 'muted', t(p.pinSet() ? 'pinOnNote' : 'pinNotEnabled')));
+    const row = el('div', 'profile-row'), ids: string[] = [];
     list.forEach((x, i) => {
       const b = btn(`profile-${i}`, '', `profile${x.id === active.id ? ' active' : ''}`);
       b.append(el('span', 'profile-avatar', x.name.slice(0, 1).toUpperCase()), el('span', 'profile-name', x.name));
       if (x.kids) b.append(el('span', 'badge', t('kids')));
       b.setAttribute('aria-pressed', String(x.id === active.id));
-      b.addEventListener('click', async () => {
-        const r = await p.switchTo(x.id);
-        if (r !== 'ok') { f.status(t(r === 'PIN_REQUIRED' ? 'pinRequired' : 'profileUnknown')); return; }
+      b.addEventListener('click', () => guarded(format(f.locale(), 'pinToSwitch', x.name), pin => p.switchTo(x.id, pin), async () => {
         f.profileChanged(); await go('home'); f.status(format(f.locale(), 'profileSwitched', x.name));
-      });
+      }));
       row.append(b); ids.push(b.id);
     });
     f.container.append(row); rows.push(ids);
     const others = list.filter(x => x.id !== 'default' && x.id !== active.id);
-    if (others.length) {
+    if (others.length && !active.kids) {
       const rm = el('div', 'chips'), rmIds: string[] = [];
       others.forEach((x, i) => {
         const b = btn(`profile-remove-${i}`, pendingRemove === x.id ? t('srcConfirmRemove') : format(f.locale(), 'removeProfile', x.name), 'chip');
         b.addEventListener('click', async () => {
           if (pendingRemove !== x.id) { pendingRemove = x.id; b.textContent = t('srcConfirmRemove'); return; }
-          pendingRemove = null; await p.remove(x.id); f.status(t('profileRemoved')); await render('profile-0', true);
+          pendingRemove = null;
+          await guarded(format(f.locale(), 'pinToRemove', x.name), pin => p.remove(x.id, pin), async () => { await render('profile-0', true); f.status(t('profileRemoved')); });
         });
         rm.append(b); rmIds.push(b.id);
       });
       f.container.append(rm); rows.push(rmIds);
     }
+    if (active.kids) return rows; // Kids profiles cannot add profiles or change the PIN.
     if (list.length < PROFILE_LIMITS.max) {
       const sec = el('section', 'source-form'), name = field('profile-name', t('srcName'));
       let kidsOn = false;
@@ -314,11 +339,32 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       add.addEventListener('click', async () => {
         const r = await p.create(name.input.value, kidsOn);
         if ('error' in r) { f.status(t(r.error === 'NAME' ? 'srcErrName' : 'profileLimit')); return; }
-        f.status(format(f.locale(), 'profileAdded', r.name)); await render('profile-0', true);
+        await render('profile-0', true); f.status(format(f.locale(), 'profileAdded', r.name));
       });
       sec.append(el('h3', '', t('addProfile')), name.wrap, kidsBtn, add); f.container.append(sec);
       rows.push([name.input.id], [kidsBtn.id], [add.id]);
     }
+    // Parental PIN (ADR-006): set, change, clear. Reset when forgotten = clear app data (said on screen).
+    const pinSec = el('section', 'source-form'); pinSec.append(el('h3', '', t('pinTitle')), el('p', 'muted', t('pinResetNote')));
+    const numeric = (x: ReturnType<typeof field>) => { x.input.setAttribute('inputmode', 'numeric'); x.input.maxLength = 4; return x; };
+    const current = p.pinSet() ? numeric(field('pin-current', t('pinCurrent'), 'password')) : null;
+    const next = numeric(field('pin-new', t('pinNew'), 'password')), again = numeric(field('pin-repeat', t('pinRepeat'), 'password'));
+    const save = btn('pin-save', t(p.pinSet() ? 'pinChange' : 'pinSetButton'), 'primary');
+    const clearAll = () => { for (const x of [current, next, again]) if (x) x.input.value = ''; };
+    save.addEventListener('click', async () => {
+      if (next.input.value !== again.input.value) { f.status(t('pinMismatch')); return; }
+      const r = await p.setPin(next.input.value, current?.input.value); clearAll();
+      if (!r.ok) { f.status(pinMessage(r) ?? ''); return; }
+      await render('profile-0', true); f.status(t('pinSaved'));
+    });
+    for (const x of [current, next, again]) if (x) { pinSec.append(x.wrap); rows.push([x.input.id]); }
+    pinSec.append(save); const last = [save.id];
+    if (current) {
+      const off = btn('pin-clear', t('pinClear'));
+      off.addEventListener('click', async () => { const r = await p.clearPin(current.input.value); clearAll(); if (!r.ok) { f.status(pinMessage(r) ?? ''); return; } await render('profile-0', true); f.status(t('pinCleared')); });
+      pinSec.append(off); last.push(off.id);
+    }
+    rows.push(last); f.container.append(pinSec);
     return rows;
   }
 
@@ -416,8 +462,8 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     if (next === 'details' || next === 'sources') {
       const from = navOf(screen);
       if (!f.navigation.push({ screen: next, focus: null, state: { workKey: key, from } }, { screen, focus: f.focus.capture(), state: { workKey: detailsKey, from: navOf(screen) } })) return;
-      detailsKey = key; pendingRemove = null;
-    } else { f.navigation.resetTo({ screen: next, focus: null, state: {} }); detailsKey = null; }
+      detailsKey = key; pendingRemove = null; gate = null;
+    } else { f.navigation.resetTo({ screen: next, focus: null, state: {} }); detailsKey = null; gate = null; pendingRemove = null; }
     screen = next;
     await render();
   }

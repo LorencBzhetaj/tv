@@ -16,7 +16,8 @@ import { root, sha, inventory } from './lib.mjs';
 export const devStage = path.join(root, 'Build', 'dev');
 export const DEV_ID = 'LoriDv0001.LORITVDev';
 export const DEV_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'self'; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'";
-export const DEV_PRIVILEGES = ['http://tizen.org/privilege/filesystem.read'];
+// User decision 2026-12-03 (ARCHITECTURE_DECISIONS "Dev-identity privileges"): dev identity only; no internet.
+export const DEV_PRIVILEGES = ['http://tizen.org/privilege/filesystem.read', 'http://tizen.org/privilege/tv.inputdevice', 'http://tizen.org/privilege/application.launch', 'http://tizen.org/privilege/application.info', 'http://tizen.org/privilege/keymanager'];
 export const devFiles = ['app.js', 'assets/icon.png', 'boot.css', 'config.xml', 'index.html', 'media/LICENSE.txt', 'media/TRACKS-LICENSE.txt', 'media/lori-test-clip.mp4', 'media/lori-tracks-test.mp4', 'media/lori-tracks-test.srt'];
 /** Synthetic multi-track clip (scripts/gen-track-media.mjs): eng/sqi audio + eng mov_text, 60 s, CC0. */
 export const TRACKS_SHA = '17ca45fad546801c6bc7968ec769f76cc96b0a3ce1412280698a630ac6b6b8c5';

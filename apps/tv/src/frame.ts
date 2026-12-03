@@ -7,7 +7,9 @@ import { NavigationStack } from './navigation/navigation-stack';
 import { createScreens, NAV_SCREENS, LIVE_SCREENS, type AppServices, type NavScreen, type Screen } from './app/screens';
 import { createPlayerView, type PlayerHost } from './app/player-view';
 
-export interface FrameOptions { storage?: PreferenceStorage | undefined; onExit?: ()=>boolean; player?: PlayerHost }
+export interface FrameOptions { storage?: PreferenceStorage | undefined; onExit?: ()=>boolean; player?: PlayerHost;
+  /** Optional remote keys to register (needs the tv.inputdevice privilege; dev identity only, 2026-12-03). */
+  optionalKeys?: readonly string[] }
 
 export function mountFrame(host: HTMLElement, services: AppServices, options: FrameOptions = {}): ()=>void {
   const storage = options.storage, onExit = options.onExit ?? requestApplicationExit;
@@ -68,7 +70,7 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
   const pcHelp=element('span','pcHelp','pc-help');pcHelp.hidden='tizen' in window;footer.append(notes,pcHelp);
   frame.append(sidebar,header,main,footer,scrim); host.append(frame);
   const focus=new FocusManager(12);const navigation=new NavigationStack({screen:'home',focus:null,state:{}});
-  const optionalKeys=configureOptionalKeys(tizenInputDevice()); // No optional requirement: no query/registration/privilege.
+  const optionalKeys=configureOptionalKeys(tizenInputDevice(),options.optionalKeys??[],!!options.optionalKeys?.length); // Production passes none: no query, registration or privilege.
   let menuOpen = false; let dialog: 'view'|'language'|'quality'|'exit'|null = null;let exitPending=false;let titleKey: MessageKey = 'home';let currentNav: NavScreen = 'home';let covered=false;
   const dialogs=new Map<string,HTMLElement>();
   function node(id:string,region:string,neighbors:FocusNode['neighbors']):FocusNode {return {id,region,neighbors,element:()=>document.getElementById(id)};}

@@ -169,3 +169,27 @@ test('user M3U (Lane B): tolerant of real attributes, skips bad entries, bounded
   const b = m.parseUserM3u(big, { allowPrivateHttp: false });
   assert.equal(b.channels.length, m.USER_M3U_LIMITS.entries); assert.equal(b.truncated, true);
 });
+
+test('profile service (ADR-006): PIN gates kids escape and profile removal, lockout persists, clear requires the PIN', async () => {
+  const ps = await loadTs('src/profiles/profile-service.ts');
+  const kv = new MemoryStore(); let t = 1000, n = 0;
+  const svc = await ps.createProfileService({ kv, sha256: sha256Text, now: () => t, randomId: () => `id${++n}`, randomSalt: () => 'salt' + n });
+  const kid = await svc.create('Kid', true), adult = await svc.create('Adult', false);
+  assert.equal(await svc.switchTo(kid.id), 'ok');
+  assert.equal(await svc.switchTo(adult.id), 'ok', 'no PIN set: not locked (screen says so)');
+  assert.equal((await svc.setPin('2468')).ok, true);
+  assert.equal(await svc.switchTo(kid.id), 'ok'); assert.equal(svc.activeId(), kid.id);
+  assert.equal(await svc.switchTo(adult.id), 'PIN_REQUIRED');
+  for (let i = 0; i < 4; i++) assert.equal((await svc.switchTo(adult.id, '0000')).pin.reason, 'WRONG');
+  assert.equal((await svc.switchTo(adult.id, '0000')).pin.reason, 'LOCKED');
+  assert.equal((await svc.switchTo(adult.id, '2468')).pin.reason, 'LOCKED', 'locked even with the right PIN');
+  const again = await ps.createProfileService({ kv, sha256: sha256Text, now: () => t, randomId: () => 'x', randomSalt: () => 's' });
+  assert.equal((await again.switchTo(adult.id, '2468')).pin.reason, 'LOCKED', 'lockout survives a restart');
+  t += 61000;
+  assert.equal(await again.switchTo(adult.id, '2468'), 'ok'); assert.equal(again.activeId(), adult.id);
+  assert.equal(await again.remove(kid.id), 'PIN_REQUIRED');
+  assert.equal(await again.remove(kid.id, '2468'), 'ok');
+  assert.equal((await again.clearPin('1111')).reason, 'WRONG');
+  assert.equal((await again.clearPin('2468')).ok, true); assert.equal(again.pinSet(), false);
+  assert.ok(!JSON.stringify(await kv.get('pin:record') ?? '').includes('2468'), 'PIN never stored');
+});

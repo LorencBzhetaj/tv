@@ -40,5 +40,11 @@ export function createPinService(o: { kv: KeyValueStore; sha256: (text: string) 
       await o.kv.put(ATT, { ...a, failures });
       return { ok: false, reason: 'WRONG', left: PIN_RULES.maxAttempts - failures };
     },
+    /** Clearing the PIN requires the current PIN (ADR-006). */
+    async clear(current: string): Promise<PinCheck> {
+      const c = await this.verify(current); if (!c.ok) return c;
+      await o.kv.delete(KEY); await o.kv.put(ATT, { failures: 0, lockedUntil: 0, lockouts: 0 } satisfies AttemptRecord);
+      return { ok: true };
+    },
   };
 }

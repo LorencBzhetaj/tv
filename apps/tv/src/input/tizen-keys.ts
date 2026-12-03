@@ -7,7 +7,7 @@ export function requestApplicationExit(api?:ApplicationLifecycle):boolean {
     if(!lifecycle)return false;lifecycle.getCurrentApplication().exit();return true;
   } catch {return false;}
 }
-const optional: Readonly<Record<string,RemoteAction>> = {Menu:'menu',MediaPlay:'play',MediaPause:'pause',MediaPlayPause:'playPause',ColorF0Red:'red',ColorF1Green:'green',ColorF2Yellow:'yellow',ColorF3Blue:'blue'};
+const optional: Readonly<Record<string,RemoteAction>> = {Menu:'menu',MediaPlay:'play',MediaPause:'pause',MediaPlayPause:'playPause',ColorF0Red:'red',ColorF1Green:'green',ColorF2Yellow:'yellow',ColorF3Blue:'blue',ChannelUp:'channelUp',ChannelDown:'channelDown'};
 export function tizenInputDevice(): TVInputDevice | undefined {
   try {const api=(window as Window & {tizen?:{tvinputdevice?:TVInputDevice}}).tizen?.tvinputdevice;
     return api && typeof api.getSupportedKeys==='function' && typeof api.registerKey==='function' && typeof api.unregisterKey==='function' ? api : undefined;

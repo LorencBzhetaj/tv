@@ -10,11 +10,12 @@ import { buildDevStage, devStage, DEV_ID, devFiles } from '../scripts/build-dev-
 const settle = async (n = 20) => { for (let i = 0; i < n; i++) await new Promise(r => setTimeout(r, 0)); };
 const files = await buildDevStage();
 
-test('dev stage: own identity, filesystem.read only, no <access>, connect-src none, media-src self', async () => {
+test('dev stage: own identity, approved dev privileges only (no internet), no <access>, connect-src none, media-src self', async () => {
   assert.deepEqual(files, devFiles);
   const xml = await fs.readFile(path.join(devStage, 'config.xml'), 'utf8');
   assert.match(xml, new RegExp(`<tizen:application id="${DEV_ID.replace('.', '\\.')}" package="LoriDv0001"`));
-  assert.doesNotMatch(xml, /O12p0Tvvrb|<access|privilege\/internet|application\.launch/);
+  assert.doesNotMatch(xml, /O12p0Tvvrb|<access|privilege\/internet/);
+  assert.deepEqual([...xml.matchAll(/<tizen:privilege name="([^"]+)"/g)].map(m => m[1].replace('http://tizen.org/privilege/', '')), ['filesystem.read', 'tv.inputdevice', 'application.launch', 'application.info', 'keymanager']);
   assert.match(xml, /connect-src 'none'; base-uri/); assert.match(xml, /media-src 'self'/);
 });
 

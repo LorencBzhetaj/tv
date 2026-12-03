@@ -20,8 +20,8 @@ import { sha256Text } from './util/sha256';
 import { createLiveService } from './live/live-service';
 import { syntheticLive } from './live/synthetic-fixture';
 import { createSourceRegistry } from './sources/source-registry';
-import { createProfiles } from './profiles/profiles';
-import { SessionCredentialStore } from './storage/credentials';
+import { createProfileService } from './profiles/profile-service';
+import { selectCredentialStore } from './storage/credentials';
 
 declare const __LORI_BUNDLED_CATALOG__: string;
 interface TizenFs { filesystem?: { toURI(path: string): string } }
@@ -64,15 +64,17 @@ async function start(): Promise<void> {
   const fixture = syntheticLive({ clipUrl: clipUri, tracksUrl: tracksUri, nowMs: Date.now() });
   const live = createLiveService({ ...fixture, playable: url => mediaOriginApproved(url, mediaApproved), origin: 'synthetic' });
   // M5: the user's own sources are saved but never fetched or played: this build's network gate is closed
-  // (connect-src 'none', no internet privilege). Credentials stay in memory until KeyManager is enabled.
-  const sources = createSourceRegistry({ kv, credentials: new SessionCredentialStore(), networkAllowed: () => false, allowPrivateHttp: () => false, now: () => new Date().toISOString() });
-  // M7 profiles: every store is keyed by the active profile id. No PIN gate until ADR-006 (pinSet false).
-  const profileStore = createProfiles({ kv, now: () => new Date().toISOString(), newId: () => `p-${Math.random().toString(36).slice(2, 12)}` });
-  let activeProfile = (await profileStore.active()).id;
-  const profiles = { list: profileStore.list, active: profileStore.active, create: profileStore.create, remove: profileStore.remove, pinSet: () => false,
-    async switchTo(id: string) { const r = await profileStore.switchTo(id, false, false); if (r === 'ok') activeProfile = id; return r; } };
+  // (connect-src 'none', no internet privilege). Credentials go to KeyManager (S1 H9; keymanager privilege
+  // approved for the dev identity 2026-12-03); session memory if it is unavailable.
+  const credentials = selectCredentialStore({ widgetData: false, keyManager: true }, window as never);
+  const sources = createSourceRegistry({ kv, credentials, networkAllowed: () => false, allowPrivateHttp: () => false, now: () => new Date().toISOString() });
+  // M7 profiles and parental PIN (ADR-006, accepted 2026-12-03): every store follows the active profile.
+  // Salt and ids: Web Crypto on the TV; Math.random only where it is absent (host DOM double).
+  const bytes = (n: number) => { const c = (globalThis as { crypto?: Crypto }).crypto; return c?.getRandomValues ? c.getRandomValues(new Uint8Array(n)) : Uint8Array.from({ length: n }, () => Math.floor(Math.random() * 256)); };
+  const hex = (n: number) => Array.from(bytes(n), b => b.toString(16).padStart(2, '0')).join('');
+  const profiles = await createProfileService({ kv, sha256: sha256Text, now: () => Date.now(), randomId: () => hex(5), randomSalt: () => hex(16) });
   mountFrame(host, { build: 'dev', live, sources, profiles, handoff: createHandoff(tizenAppCatalog(window as never)), catalog: createCatalogService(parts), stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
-    profileId: () => activeProfile, now: () => new Date().toISOString() }, { storage, player });
+    profileId: () => profiles.activeId(), now: () => new Date().toISOString() }, { storage, player, optionalKeys: ['ChannelUp', 'ChannelDown', 'MediaPlayPause', 'MediaPlay', 'MediaPause'] });
   bootStatus.dataset.state = 'ready';
 }
 void start().catch(error => { const s = document.getElementById('boot-status'); if (s) { s.textContent = `LORI TV Dev failed to start: ${String((error as Error)?.message ?? error)}`; s.className = ''; } });

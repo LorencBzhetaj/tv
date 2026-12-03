@@ -230,3 +230,20 @@ Dated refinement. It does not renumber ADRs. Earlier entries remain historical w
   - an independent security review;
   - a reviewed verifier change;
   - the user's approval of the exact manifest diff.
+
+## ADR-006 — On-device parental PIN: convenience lock, reset by clearing app data (DEC-12) — 2026-12-03
+
+**Status:** ACCEPTED (user decision, 2026-12-03).
+**Decision:**
+- The parental PIN is a local convenience lock, not a security boundary. It has 4 digits and is stored only on the TV as a per-device salted, iterated SHA-256 hash in the app's IndexedDB; the PIN itself is never stored. After 5 wrong attempts the PIN locks for 60 s, doubling up to 30 min, and the counter survives restarts.
+- The PIN is required to leave a kids profile for a non-kids one, to remove a profile, and to change or clear the PIN.
+- **Reset:** a forgotten PIN is reset only by clearing LORI's app data or reinstalling, which also removes profiles, progress and sources. The UI says so. There is no remote or online reset until a Manager exists (DEC-10/DEC-19).
+- **Threat model:** stops a child switching profiles or changing settings on the remote. It does not resist anyone who can clear app data, use Developer Mode or another TV input. Kids profiles fail closed: only titles with an explicit kids-safe certification are shown, and kids profiles have no Live TV.
+
+**Consequence:** DEC-12 is CLOSED for R1-b with this model. A stronger model (Manager-backed or account-backed) is a later decision.
+
+## Dev-identity privileges — 2026-12-03
+
+**Status:** ACCEPTED (user decision, 2026-12-03), **dev identity `LoriDv0001.LORITVDev` only**. Production stays privilege-free under DEC-24.
+**Added:** `tv.inputdevice` (CH± keys), `application.launch` and `application.info` (official-app handoff and installed-app detection), `keymanager` (persistent Lane B credentials; S1 H9 showed KeyManager works).
+**Not added:** `internet`. The network gate (DEC-09/DEC-24) is unchanged, so Lane B sources stay saved but are not fetched or played.

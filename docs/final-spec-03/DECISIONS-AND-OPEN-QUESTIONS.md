@@ -30,7 +30,7 @@
 | DEC-09 | TMDB terms, attribution, key custody | OPEN, **priority 1** | Publisher-only key; attribution; confirm non-commercial personal use. Nura's backend-proxy pattern is noted but not needed: the publisher builds static metadata | Metadata, search breadth, handoff |
 | DEC-10 | Catalog signing, envelope, host, keys | OPEN (ADR-008 gate) | Choose after the planning-08 WebCrypto evidence | Lane A production, LORI add-ons |
 | DEC-11 | Next-episode autoplay | USER-APPROVED (not yet recorded); values in DEC-27 | Record as a §15 refinement; closes P01-D07 | FR-H6 |
-| DEC-12 | Profiles and PIN (ADR-006) | OPEN | Phase 05; single default profile until then | FR-E1 (R1-b) |
+| DEC-12 | Profiles and PIN (ADR-006) | CLOSED 2026-12-03: local convenience lock, reset by clearing app data (ADR-006) | Implemented in the dev identity | FR-E1 (R1-b) |
 | DEC-13 | VOD midstream fallback | PROPOSED | After the ladder: one fallback at `last − 10 s`, at most 2 per session | §7.6 |
 | DEC-14 | External subtitle sources | PROPOSED | Provider and user-server subtitles only; no OpenSubtitles | M08 |
 | DEC-15 | MPEG-TS and Xtream URL forms | HW-DEPENDENT (H10) | Add `ts` only after H10-2 | Xtream |
