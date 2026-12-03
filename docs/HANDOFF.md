@@ -14,26 +14,44 @@
   - **TV (M4 build; evidence `m4-live-tv/`):** channel 1 opened in 1.5 s; Ch + went to channel 2; the next Ch + skipped the blocked channel and wrapped; 5 rapid presses opened only the final channel; close reached NONE, with focus back on the channel row.
 - **M5 Source Manager:**
   - Settings → Manage sources: add, disable and two-step remove M3U playlists and Xtream accounts.
-  - Descriptors hold only redacted display forms; URLs and passwords go to the credential store, which is session-only in this build.
+  - Descriptors hold only redacted display forms; URLs and passwords go to the credential store, which is the Tizen KeyManager in the dev identity (persistent; session-only fallback if KeyManager is missing).
   - Nothing is fetched or played: every source says "Waiting for network approval".
-- **M6 handoff:** Details "Available in <app>" goes through a guarded `tizen.application` adapter, with clear messages when the app is not installed, the app list can't be read (no application.info privilege) or there is no platform. No title carries a Lane C offer yet.
+- **M6 handoff:** Details "Available in <app>" goes through a guarded `tizen.application` adapter, with clear messages when the app is not installed, the app list can't be read or there is no platform. No title carries a Lane C offer yet.
 - **M7:**
   - the quality cap (earlier);
   - profiles: picker in the header and sidebar, add (with a kids flag) and remove, with every store following the active profile;
   - kids profiles fail closed (no certification data yet, so no titles and no Live TV);
-  - no PIN gate is shown while ADR-006 is open, and the screen says kids profiles are not locked.
+  - **parental PIN (ADR-006, accepted 2026-12-03):** a local convenience lock. 4 digits, salted iterated hash in IndexedDB, persisted lockout. It gates leaving a kids profile, removing a profile, and changing or clearing the PIN. A forgotten PIN is reset by clearing the app's data.
+
+**Dev-identity privileges (approved 2026-12-03):** `tv.inputdevice`, `application.launch`, `application.info` and `keymanager`, on top of `filesystem.read`. Production still has none.
+
+**TV check, build `586fc95a` (evidence `privileges-build-586fc95a/`):**
+- The CLI install accepted the new privileges.
+- ChannelUp=427 and ChannelDown=428 are supported keys.
+- `getAppsInfo` returns 440 apps, so handoff can now detect installed apps.
+- KeyManager save/read/remove works. An M3U source survived a kill and relaunch and still showed "Waiting for network approval", with the URL redacted.
+- PIN: set, then switch to a kids profile. Going back showed the gate; a wrong PIN gave "4 tries left"; the right PIN switched back.
+- Probe data was removed afterwards: the profile, the PIN and the source.
 
 **Regression on the TV, build `b54f89d5`:** PASS. Boot, remote, all screens (now including Live, Guide and Profiles), Details/Watchlist, Search plus IME, Settings (Manage sources first), playback, eng→sqi audio, pause and seek, Sleep, Back release 256 ms; after a restart: Continue, Back during prepare 5/5, round trips 40/40, **30/30 cycles** (start p95 880 ms, close p95 205 ms, memory 10 MB). In the main run the subtitle caption was missed because playback resumed at 11 s and the 15 s cue fired before subtitles were turned on; a targeted re-check from 9.5 s showed the caption at 15.0 s. The Sources and Profiles screens render on the TV. Evidence: `regression-build-b54f89d5/`.
 
+**Regression on the TV, build `586fc95a`:** PASS. It covered:
+- boot, remote, all screens, Details/Watchlist, Search and Settings;
+- playback: start 456 ms, eng→sqi audio, the subtitle caption at 15.08 s, pause and seek ±10 s, Sleep, and Back release in 226 ms;
+- after a restart: Continue, Back during prepare 5/5 and round trips 40/40;
+- **30/30 cycles** (start p95 888 ms, close p95 212 ms, memory 10 MB).
+
+Evidence: `regression-build-586fc95a/`.
+
+**Physical checks for the user:** press the real CH+/CH− keys during a live channel; play/pause on the remote's media keys. Handoff to a real installed app needs a title with a Lane C offer, so it waits for catalog data.
+
 **Needs a user decision (genuine):**
-- **ADR-006/DEC-12, the parental PIN:** threat model, storage and how a forgotten PIN is reset. The mechanism exists: 4 digits, salted iterated hash in IndexedDB, persisted lockout.
-- **Dev-manifest privileges:** `tv.inputdevice` (real CH± keys), `application.launch`/`application.info` (handoff and installed-app detection), and `keymanager` (persistent credential store).
 - **DEC-30:** a legal live source. **DEC-09/DEC-24:** the network gate for Lane B.
 - **E1–E8:** not started.
   - Remote/Cast need TV local-socket or relay feasibility (a relay would be the approved minimal online service, with no host yet).
   - The Manager needs DEC-10/DEC-19.
 
-**Tests:** 305/305 including `uri-security`; `tsc` clean; production and dev stages PASS.
+**Tests:** 307/307 including `uri-security`; `tsc` clean; production and dev stages PASS.
 
 ## Previous handoff — P2 LORI TV Dev on the Samsung TV, 2026-12-03
 

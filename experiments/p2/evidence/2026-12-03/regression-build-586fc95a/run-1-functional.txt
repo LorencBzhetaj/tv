@@ -1,0 +1,222 @@
+--- boot
+{
+ "ready": "ready",
+ "avplay": true,
+ "surface": "OBJECT",
+ "footer": "LORI TV Dev · Test content only",
+ "focus": "rail-continue-0",
+ "rails": [
+  "Continue Watching",
+  "Movies"
+ ],
+ "mem": 10
+}
+--- remote
+{
+ "seq": [
+  "rail-continue-0",
+  "right>rail-continue-1",
+  "left>rail-continue-0",
+  "down>rail-movies-0",
+  "up>rail-continue-0",
+  "up>frame-menu",
+  "right>frame-header-search",
+  "left>frame-menu",
+  "down>rail-continue-0"
+ ]
+}
+--- screens
+{
+ "movies": {
+  "heading": null,
+  "focus": "grid-movies-0",
+  "items": [
+   "grid-movies-0:LORI Test Clip",
+   "grid-movies-1:LORI Track Test",
+   "grid-movies-2:Night of the Living Dead",
+   "grid-movies-3:Tears of Steel"
+  ]
+ },
+ "series": {
+  "heading": null,
+  "focus": "frame-menu",
+  "items": []
+ },
+ "search": {
+  "heading": "Recent searches",
+  "focus": "search-input",
+  "items": []
+ },
+ "watchlist": {
+  "heading": null,
+  "focus": "frame-menu",
+  "items": []
+ },
+ "settings": {
+  "heading": null,
+  "focus": "settings-sources",
+  "items": []
+ },
+ "home": {
+  "heading": "Continue Watching",
+  "focus": "rail-continue-0",
+  "items": [
+   "rail-continue-0:LORI Track Test",
+   "rail-continue-1:LORI Test Clip",
+   "rail-movies-0:LORI Test Clip",
+   "rail-movies-1:LORI Track Test"
+  ]
+ }
+}
+--- detailsWatchlist
+{
+ "details": true,
+ "primary": "Continue 00:04",
+ "focusOnOpen": "details-primary",
+ "wlBefore": "Add to Watchlist",
+ "wlAfter": "Remove from Watchlist",
+ "afterBack": {
+  "heading": null,
+  "focus": "grid-movies-1"
+ },
+ "watchlist": [
+  "grid-watchlist-0:LORI Track Test"
+ ],
+ "metadataOnly": {
+  "primary": false,
+  "sources": false,
+  "text": "No artwork\nNight of the Living Dead\n\n1968 · Horror\n\nInternet Archive item labelled public domain by its uploader. Per-item rights review pending (DEC-29).\n\nNot "
+ }
+}
+--- search
+{
+ "track": [
+  "result-playable-0:No artworkLORI Track Test"
+ ],
+ "night": [
+  "result-unavailable-0:No artworkNight of the Living DeadNot available"
+ ],
+ "none": [],
+ "afterDone": "result-playable-0",
+ "recent": []
+}
+--- settings
+{
+ "selects": [
+  "frame-view=full",
+  "frame-language=en",
+  "frame-quality=auto"
+ ],
+ "sq": {
+  "heading": null,
+  "nav": "Filma"
+ },
+ "en": {
+  "heading": null,
+  "nav": "Movies"
+ }
+}
+--- play
+{
+ "start": {
+  "ok": true,
+  "ms": 456
+ },
+ "native": {
+  "state": "PLAYING",
+  "t": 6098
+ },
+ "focus": "player-toggle",
+ "enabled": {
+  "ok": true,
+  "ms": 3326
+ },
+ "audioLabel": "Audio: eng",
+ "subLabel": "Subtitles: Off",
+ "streamsBefore": [
+  "VIDEO:",
+  "AUDIO:eng",
+  "TEXT:un  "
+ ],
+ "audioAfter": "Audio: sqi",
+ "streamsAfter": [
+  "VIDEO:",
+  "AUDIO:sqi",
+  "TEXT:un  "
+ ],
+ "subAfter": "Subtitles: eng",
+ "caption": {
+  "ok": true,
+  "ms": 3318
+ },
+ "captionText": "LORI subtitle test two",
+ "captionAt": 15084,
+ "pause": {
+  "p1": {
+   "state": "PAUSED",
+   "t": 15091
+  },
+  "p2": {
+   "state": "PAUSED",
+   "t": 15091
+  },
+  "label": "Play"
+ },
+ "resumed": {
+  "state": "PLAYING",
+  "t": 16950
+ },
+ "fwd10": {
+  "before": 16952,
+  "after": 29797
+ },
+ "back10": {
+  "before": 29799,
+  "after": 19794
+ },
+ "mem": 10
+}
+--- sleepBtn
+{
+ "seen": [
+  "Sleep: Off",
+  "Sleep: 30 min",
+  "Sleep: 60 min",
+  "Sleep: 90 min",
+  "Sleep: Off"
+ ],
+ "playerOpen": true,
+ "native": "PLAYING"
+}
+--- backRelease
+{
+ "openBefore": true,
+ "nativeBefore": {
+  "state": "PLAYING",
+  "t": 20948
+ },
+ "closed": {
+  "ok": true,
+  "ms": 226
+ },
+ "native": {
+  "state": "NONE",
+  "t": 0
+ },
+ "focus": "details-primary",
+ "primary": "Continue 00:04"
+}
+--- continueRail
+{
+ "rails": [
+  "Continue Watching",
+  "Movies",
+  "Watchlist"
+ ],
+ "cw": [
+  "rail-continue-0:LORI Track Test",
+  "rail-continue-1:LORI Test Clip"
+ ],
+ "focus": "rail-continue-0",
+ "footer": "LORI TV Dev · Test content only"
+}

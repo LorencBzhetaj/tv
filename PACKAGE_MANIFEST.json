@@ -45,8 +45,8 @@
     },
     {
       "path": "docs/ARCHITECTURE_DECISIONS.md",
-      "bytes": 28189,
-      "sha256": "124f2dd014fb09d78c7d8deccaf77e123654d4d9e68daebca9a6d1182350bdb0"
+      "bytes": 30010,
+      "sha256": "0f6fb4a674165d84ad3c46f1438b28150e6b06785a2b73bd71efa6c0df768ad2"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -60,8 +60,8 @@
     },
     {
       "path": "docs/HANDOFF.md",
-      "bytes": 160914,
-      "sha256": "1c951fd3dd83b54089f3bf0835a101db516faec1bf31c8c0297b6fc5b0463f49"
+      "bytes": 162241,
+      "sha256": "f33e1bfda765715f976549c32ee882a72fadd510c5ccfae6bb82feb4d87e1af9"
     },
     {
       "path": "docs/HOW_TO_START_SQ.md",
@@ -100,8 +100,8 @@
     },
     {
       "path": "docs/PHASE_TRACKER.md",
-      "bytes": 51383,
-      "sha256": "d5c50e6152941550d21d01564636ed1e5c88f247efee11f9a5ad1720c660bb16"
+      "bytes": 51472,
+      "sha256": "ee1e27b893556c283adb4eac6c398d5eb6464003e76909401e1806426fcccea8"
     },
     {
       "path": "docs/ROADMAP.md",

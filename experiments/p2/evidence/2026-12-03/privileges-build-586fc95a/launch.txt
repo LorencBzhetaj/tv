@@ -1,0 +1,3 @@
+debug port 43475 at 09:30:19Z
+debug port  at 09:33:29Z
+relaunched after kill (debug port 44105)
