@@ -5,6 +5,7 @@ import { TMDB_ATTRIBUTION } from './tmdb-client.mjs';
 import { imageBase, genreMap, mapMovie, mapSeries, mapSeason } from './tmdb-map.mjs';
 
 export async function enrich(client, workKeys, o = {}) {
+  const maxEpisodes = o.maxEpisodes ?? 60;
   const maxSeasons = o.maxSeasons ?? 30;
   const base = imageBase(await client.configuration());
   const genres = genreMap(await client.genres('movie'), await client.genres('tv'));
@@ -17,7 +18,7 @@ export async function enrich(client, workKeys, o = {}) {
       else {
         const series = mapSeries(await client.tv(Number(m[2])), base, genres);
         series.seasonDetails = [];
-        for (const s of series.seasons.filter(x => x.number > 0).slice(0, maxSeasons)) series.seasonDetails.push(mapSeason(series.tmdb, await client.season(series.tmdb, s.number), base));
+        for (const s of series.seasons.filter(x => x.number > 0).slice(0, maxSeasons)) { const sd = mapSeason(series.tmdb, await client.season(series.tmdb, s.number), base); sd.episodes = sd.episodes.slice(0, maxEpisodes); series.seasonDetails.push(sd); }
         works.push(series);
       }
     } catch (e) { failures.push({ key, code: e.code ?? 'MAP_ERROR' }); }

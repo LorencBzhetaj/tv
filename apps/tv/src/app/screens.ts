@@ -28,6 +28,8 @@ export type NavScreen = Exclude<Screen, 'details' | 'sources'>;
 export const NAV_SCREENS: readonly NavScreen[] = ['home', 'live', 'guide', 'movies', 'series', 'search', 'watchlist', 'apps', 'profiles', 'settings'];
 /** Live and Guide need a live source; without one (production today) their nav items stay disabled. */
 export const LIVE_SCREENS: ReadonlySet<NavScreen> = new Set(['live', 'guide']);
+/** Package-local artwork only (img-src 'self'); remote image URLs are never rendered. */
+const LOCAL_IMAGE = /^media\/tmdb\/[A-Za-z0-9_.-]+$/;
 const hhmm = (ms: number) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 export interface AppServices {
@@ -73,6 +75,7 @@ export interface ScreenFrame {
 }
 
 export function createScreens(f: ScreenFrame, s: AppServices) {
+  let detailsSeason: number | null = null;
   let screen: Screen = 'home', detailsKey: WorkKey | null = null, query = '', seq = 0, sourcesOpen = false;
   const t = (key: MessageKey) => translate(f.locale(), key);
   const navOf = (x: Screen): NavScreen => (x === 'details' ? (f.navigation.current.state.from as NavScreen | undefined) ?? 'home' : x === 'sources' ? 'settings' : x);
@@ -98,6 +101,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   function cardEl(c: Card, id: string) {
     const b = btn(id, '', `card ${c.availability}`);
     const art = el('span', 'art', c.posterUrl ? '' : t('noArtwork')); art.setAttribute('aria-hidden', 'true');
+    if (c.posterUrl && LOCAL_IMAGE.test(c.posterUrl)) { const i = el('img', 'poster'); i.src = c.posterUrl; i.alt = ''; art.append(i); }
     b.append(art, el('span', 'card-title', c.title));
     if (c.badge) b.append(el('span', 'badge', c.badge));
     else if (c.availability === 'unavailable') b.append(el('span', 'badge muted', t('unavailable')));
@@ -133,7 +137,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     if (mine !== seq) return;
     // Kids profiles fail closed (T05-01): only titles with an explicit kids-safe certification. The
     // catalog has no certification data yet, so a kids profile shows nothing rather than guessing.
-    const entries = kids ? s.catalog.entries.filter(e => kidsVisible(e, () => null)) : s.catalog.entries;
+    const entries = kids ? s.catalog.entries.filter(e => kidsVisible(e, k => s.catalog.certification(k))) : s.catalog.entries;
     if (kids && screen !== 'profiles' && screen !== 'settings' && screen !== 'sources') f.container.append(el('p', 'muted kids-note', format(f.locale(), 'kidsActive', active!.name)));
     if (screen === 'home') {
       const model = homeModel(entries, { continueWatching: continueWatching(progress, s.catalog.episodes, s.now()), progress, watchlist });
@@ -150,8 +154,17 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     } else if (screen === 'movies' || screen === 'series') {
       const kind = screen === 'movies' ? 'movie' : 'series';
       const list = entries.filter(e => e.kind === kind).sort((a, b) => (a.availability === 'playable' ? 0 : 1) - (b.availability === 'playable' ? 0 : 1) || a.title.localeCompare(b.title, 'en'));
+      // Discovery rails (TMDB metadata): trending, popular, top rated. Info only; Play appears only with a verified source.
+      const suffix = screen === 'movies' ? '-movies' : '-series', allowed = new Set(entries.map(e => e.workKey));
+      const discovery = s.catalog.discovery.filter(r => r.id.endsWith(suffix));
+      if (discovery.length) f.container.append(el('p', 'muted discover-note', t('discoverNote')));
+      for (const r of discovery) {
+        const cards = r.keys.flatMap(k => { const e = s.catalog.get(k); return e && allowed.has(k) ? [plain(e)] : []; });
+        if (cards.length) rows.push(rail(t(r.id.startsWith('trending') ? 'discoverTrending' : r.id.startsWith('popular') ? 'discoverPopular' : 'discoverTopRated'), cards, `disc-${r.id}`));
+      }
       if (!list.length) f.container.append(el('p', 'empty', t('emptyLibrary')));
-      rows = grid(list.map(plain), `grid-${screen}`);
+      else if (discovery.length) f.container.append(el('h2', '', t('allTitles')));
+      rows.push(...grid(list.map(plain), `grid-${screen}`));
     } else if (screen === 'watchlist') {
       const list = watchlist.flatMap(w => { const e = s.catalog.get(w.workKey); return e ? [plain(e)] : []; });
       if (!list.length) f.container.append(el('p', 'empty', t('emptyWatchlist')));
@@ -381,14 +394,21 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   }
 
   async function renderDetails(e: CatalogEntry, progress: ProgressRecord[], inList: boolean) {
-    const wrap = el('section', 'details'), art = el('div', 'details-art', t('noArtwork')), body = el('div', 'details-body');
+    const x = s.catalog.extras(e.workKey);
+    const wrap = el('section', 'details'), art = el('div', 'details-art', e.posterUrl ? '' : t('noArtwork')), body = el('div', 'details-body');
     art.setAttribute('aria-hidden', 'true');
+    if (e.posterUrl && LOCAL_IMAGE.test(e.posterUrl)) { const i = el('img', 'poster'); i.src = e.posterUrl; i.alt = ''; art.append(i); }
+    if (x?.backdropUrl && LOCAL_IMAGE.test(x.backdropUrl)) { const b = el('img', 'details-backdrop'); b.src = x.backdropUrl; b.alt = ''; b.setAttribute('aria-hidden', 'true'); f.container.append(b); }
     wrap.append(art, body); f.container.append(wrap);
     body.append(el('h2', 'details-title', e.title));
-    const meta = [e.year, ...e.genres, e.rating ? `★ ${e.rating.value.toFixed(1)}` : null].filter(Boolean).join(' · ');
+    const meta = [e.year, x?.certification?.rating, x?.runtimeMin ? `${x.runtimeMin} min` : null, ...e.genres, e.rating ? `★ ${e.rating.value.toFixed(1)}` : null].filter(Boolean).join(' · ');
+    if (x?.originalTitle && x.originalTitle !== e.title) body.append(el('p', 'meta', x.originalTitle));
     if (meta) body.append(el('p', 'meta', meta));
     if (e.description) body.append(el('p', 'desc', e.description));
-    if (e.people.length) body.append(el('p', 'meta', `${t('cast')}: ${e.people.slice(0, 20).join(', ')}`));
+    if (x?.directors.length) body.append(el('p', 'meta', `${t('director')}: ${x.directors.join(', ')}`));
+    if (x?.cast.length) body.append(el('p', 'meta', `${t('cast')}: ${x.cast.slice(0, 12).map(c => c.character ? `${c.name} (${c.character})` : c.name).join(', ')}`));
+    else if (e.people.length) body.append(el('p', 'meta', `${t('cast')}: ${e.people.slice(0, 20).join(', ')}`));
+    if (e.availability === 'unavailable' && x) body.append(el('p', 'muted', t('metadataOnly')));
     const action = primaryAction(e, { locale: f.locale(), progress, episodes: s.catalog.episodes });
     const actions = el('div', 'actions'), row: string[] = [];
     if (action.kind === 'unavailable') body.append(el('p', 'availability', action.label));
@@ -403,12 +423,37 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       await render('details-watchlist', true);
     });
     actions.append(w); row.push(w.id);
+    const trailer = x?.trailers[0];
+    if (trailer && s.handoff) {
+      const b = btn('details-trailer', t('trailer'));
+      b.addEventListener('click', async () => {
+        const r = await s.handoff!.trailer(trailer.key);
+        f.status(r.ok ? t(r.deepLink ? 'trailerOpening' : 'trailerYoutubeOpened') : t(r.reason === 'NOT_INSTALLED' ? 'trailerNoYoutube' : 'trailerFromHome'));
+      });
+      actions.append(b); row.push(b.id);
+    }
     const candidates = s.catalog.candidates(e.workKey);
     const health = await Promise.all(candidates.map(c => s.stores.health.get(c.stableSourceId)));
     const sources = sourcesPanel(e, candidates.map((c, i) => ({ stableSourceId: c.stableSourceId, label: c.name, quality: c.qualityLabel, lane: c.lane === 'user' ? 'user' as const : 'catalog' as const, lastFailureClass: health[i]?.lastFailureClass ?? null })));
     if (sources.length) { const b = btn('details-sources', `${t('sources')} (${sources.length})`); b.addEventListener('click', () => openSources(sources)); actions.append(b); row.push(b.id); }
     body.append(actions);
-    return { rows: [row], initial: row[0] ?? null };
+    const rows = [row];
+    if (x?.seasons.length) {
+      const seasonsRow: string[] = [], bar = el('div', 'season-bar');
+      const chosen = x.seasons.find(z => z.number === detailsSeason) ?? x.seasons[0]!;
+      for (const z of x.seasons) {
+        const b = btn(`season-${z.number}`, z.name || format(f.locale(), 'seasonN', String(z.number)), z === chosen ? 'chip selected' : 'chip');
+        b.addEventListener('click', () => { detailsSeason = z.number; void render(b.id, true); });
+        bar.append(b); seasonsRow.push(b.id);
+      }
+      body.append(bar); rows.push(seasonsRow);
+      // Episodes are focusable rows so the remote can scroll through them (information only, OK does nothing).
+      const list = el('ol', 'episodes');
+      for (const ep of chosen.episodes) { const item = el('li'), li = btn(`episode-${ep.number}`, '', 'episode'); item.append(li); rows.push([li.id]); li.append(el('span', 'episode-title', `${ep.number}. ${ep.title}`), el('span', 'meta', [ep.airDate, ep.runtimeMin ? `${ep.runtimeMin} min` : null].filter(Boolean).join(' · '))); if (ep.overview) li.append(el('span', 'desc', ep.overview)); list.append(item); }
+      if (!chosen.episodes.length) list.append(el('li', 'muted', format(f.locale(), 'episodesCount', String(chosen.episodeCount))));
+      body.append(list);
+    }
+    return { rows, initial: row[0] ?? null };
   }
 
   async function handoff(e: CatalogEntry, appName: string): Promise<void> {
@@ -474,7 +519,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     if (next === 'details' || next === 'sources') {
       const from = navOf(screen);
       if (!f.navigation.push({ screen: next, focus: null, state: { workKey: key, from } }, { screen, focus: f.focus.capture(), state: { workKey: detailsKey, from: navOf(screen) } })) return;
-      detailsKey = key; pendingRemove = null; gate = null;
+      detailsKey = key; detailsSeason = null; pendingRemove = null; gate = null;
     } else { f.navigation.resetTo({ screen: next, focus: null, state: {} }); detailsKey = null; gate = null; pendingRemove = null; appsState.editing = false; appsState.selected = null; }
     screen = next;
     await render();

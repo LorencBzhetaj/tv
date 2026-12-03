@@ -13,6 +13,7 @@ import { filterStream } from '../addons/stream-filter';
 import { movieKey, providerWorkKey, type WorkKey } from '../identity/work-key';
 import { createSearchIndex } from '../search/index';
 import { verifyPublication } from '../content/catalog-trust';
+import type { DiscoveryRow, WorkExtras } from '../content/tmdb-part';
 
 export interface BundledCatalog { files: Readonly<Record<string, string>> }
 export interface CatalogTrust {
@@ -26,7 +27,9 @@ export interface CatalogTrust {
   /** Sticky revocations (stable source ids) from the catalog cache; merged with the control's own list. */
   revoked?: ReadonlySet<string>;
 }
-export interface CatalogPart { id: string; entries: CatalogEntry[]; candidates: Map<WorkKey, Candidate[]>; report: string[]; attribution?: string[] }
+export interface CatalogPart { id: string; entries: CatalogEntry[]; candidates: Map<WorkKey, Candidate[]>; report: string[]; attribution?: string[];
+  /** Metadata-only discovery rows and extra details (TMDB). Never affect availability. */
+  rows?: DiscoveryRow[]; extras?: Map<WorkKey, WorkExtras> }
 export type LoadResult = { ok: true; part: CatalogPart } | { ok: false; reason: string };
 
 const BASE = 'https://bundled.lori.invalid';
@@ -121,11 +124,20 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
     for (const e of p.entries) {
       const prev = byKey.get(e.workKey);
       if (!prev) byKey.set(e.workKey, { ...e });
-      else if (e.availability === 'playable') { prev.availability = 'playable'; prev.sourceCount += e.sourceCount; prev.lanes = ['catalog']; }
+      else {
+        if (e.availability === 'playable') { prev.availability = 'playable'; prev.sourceCount += e.sourceCount; prev.lanes = ['catalog']; }
+        // Metadata fills gaps only; it never changes availability, sources or the title a source part set.
+        prev.posterUrl ??= e.posterUrl; prev.year ??= e.year; prev.rating ??= e.rating;
+        if (!prev.description) prev.description = e.description;
+        if (!prev.genres.length) prev.genres = e.genres;
+        if (!prev.people.length) prev.people = e.people;
+      }
     }
     for (const [k, list] of p.candidates) candidates.set(k, [...(candidates.get(k) ?? []), ...list]);
   }
   for (const o of offers) { const e = byKey.get(o.workKey); if (e) { e.offers.push(o); if (e.availability !== 'playable') e.availability = 'handoff'; } }
+  const extras = new Map<WorkKey, WorkExtras>(), rows: DiscoveryRow[] = [];
+  for (const p of parts) { for (const [k, x] of p.extras ?? []) if (!extras.has(k)) extras.set(k, x); rows.push(...(p.rows ?? [])); }
   const entries = [...byKey.values()].sort((a, b) => a.title.localeCompare(b.title, 'en') || a.workKey.localeCompare(b.workKey, 'en'));
   const laneA = new Set([...candidates.values()].flat().map(c => c.catalogSourceId).filter((x): x is string => !!x));
   return {
@@ -137,6 +149,11 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
     /** Lane A play-time decision: only sources that arrived through a verified catalog part. */
     laneA: (catalogSourceId: string) => (laneA.has(catalogSourceId) ? { eligible: true, reasons: [] } : { eligible: false, reasons: ['NOT_IN_VERIFIED_CATALOG'] }),
     reports: parts.flatMap(p => p.report),
+    /** Discovery rails (trending, popular, top rated): metadata only. */
+    discovery: rows,
+    extras: (k: WorkKey) => extras.get(k) ?? null,
+    /** Certification for the kids filter (fail closed when unknown). */
+    certification: (k: WorkKey) => extras.get(k)?.certification?.rating ?? null,
     /** Required data-provider notices (e.g. TMDB), from the signed catalog controls. */
     attributions: [...new Set(parts.flatMap(p => p.attribution ?? []))],
   };

@@ -6,7 +6,7 @@
 // or --signer tz (VS Code SDK tz.exe; blocked by Smart App Control since 2026-12-03, see HANDOFF).
 // Both sign with the same registered LORI_TV_Development profile; passwords stay in the SDK's
 // encrypted .pwd files and are never read here.
-// Usage: node scripts/package-dev.mjs [--signer cli|tz] [--check-only <wgt>]
+// Usage: node scripts/package-dev.mjs [--signer cli|tz] [--tmdb [dir]] [--check-only <wgt>]
 import fs from 'node:fs/promises';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
@@ -14,7 +14,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { tz } from './lib.mjs';
 import os from 'node:os';
-import { buildDevStage, devStage, devFiles, DEV_ID, DEV_CSP, DEV_PRIVILEGES } from './build-dev-stage.mjs';
+import { buildDevStage, devStage, devFiles, stageFiles, DEFAULT_TMDB_DIR, DEV_ID, DEV_CSP, DEV_PRIVILEGES } from './build-dev-stage.mjs';
 
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 const YAML = `# LORI TV Dev (P2). Test-only signing profile; separate identity from production.
@@ -82,14 +82,15 @@ export function signatureProblems(wgt, sha512, certDir = path.join(os.homedir(),
 
 export async function checkDevWgt(wgt) {
   const { hashes, sha512 } = wgtHashes(wgt), problems = [];
-  const expected = new Set([...devFiles, 'author-signature.xml', 'signature1.xml']);
+  const { files } = await stageFiles();
+  const expected = new Set([...files, 'author-signature.xml', 'signature1.xml']);
   for (const name of Object.keys(hashes)) if (!expected.has(name)) problems.push(`unexpected entry ${name}`);
-  for (const name of devFiles) {
+  for (const name of files) {
     if (!hashes[name]) { problems.push(`missing ${name}`); continue; }
     if (name !== 'config.xml' && hashes[name] !== sha(await fs.readFile(path.join(devStage, name)))) problems.push(`changed ${name}`);
   }
   for (const sig of ['author-signature.xml', 'signature1.xml']) if (!hashes[sig]) problems.push(`missing ${sig}`);
-  problems.push(...signatureProblems(wgt, sha512));
+  problems.push(...signatureProblems(wgt, sha512, undefined, files));
   const xml = readEntry(wgt, 'config.xml');
   if (!xml.includes(`id="${DEV_ID}"`) || xml.includes('O12p0Tvvrb')) problems.push('identity');
   if (/<access\b/.test(xml) || /privilege\/internet/.test(xml)) problems.push('network opened');
@@ -106,7 +107,7 @@ async function signWithCli() {
   if (!existsSync(tizenCli)) throw new Error(`Tizen Studio CLI not found at ${tizenCli}`);
   const work = path.join(path.dirname(devStage), 'dev-signed'), app = path.join(work, 'app'), out = path.join(work, 'out');
   await fs.rm(work, { recursive: true, force: true });
-  for (const f of devFiles) { await fs.mkdir(path.dirname(path.join(app, f)), { recursive: true }); await fs.copyFile(path.join(devStage, f), path.join(app, f)); }
+  for (const f of (await stageFiles()).files) { await fs.mkdir(path.dirname(path.join(app, f)), { recursive: true }); await fs.copyFile(path.join(devStage, f), path.join(app, f)); }
   await fs.mkdir(out, { recursive: true });
   execFileSync('cmd.exe', ['/d', '/s', '/c', `""${tizenCli}" package -t wgt -s LORI_TV_Development -o "${out}" -- "${app}""`], { stdio: 'inherit', windowsVerbatimArguments: true });
   const name = (await fs.readdir(out)).find(f => f.endsWith('.wgt'));
@@ -119,7 +120,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   const i = process.argv.indexOf('--check-only');
   let wgt = i > 0 ? process.argv[i + 1] : null;
   if (!wgt) {
-    await buildDevStage();
+    const ti = process.argv.indexOf('--tmdb'), tn = process.argv[ti + 1];
+    await buildDevStage(ti > 0 ? { tmdbDir: tn && !tn.startsWith('--') ? path.resolve(tn) : DEFAULT_TMDB_DIR } : {});
     const s = process.argv.indexOf('--signer'), signer = s > 0 ? process.argv[s + 1] : 'cli';
     if (signer === 'tz') {
       await fs.writeFile(path.join(devStage, 'tizen_web_project.yaml'), YAML);

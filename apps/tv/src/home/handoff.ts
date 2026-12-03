@@ -27,6 +27,10 @@ export function tizenAppCatalog(scope: TizenScope): AppCatalogPort | null {
   };
 }
 
+/** Samsung YouTube app on the UE50M70HAUXXH (observed app list 2026-12-03). */
+export const YOUTUBE_APP_ID = '9Ur5IzDKqV.TizenYouTube';
+export type TrailerResult = { ok: true; deepLink: boolean } | { ok: false; reason: 'NOT_INSTALLED' | 'NOT_OPENABLE' | 'NO_PLATFORM' | 'APPS_UNKNOWN' | 'INVALID' };
+
 export type HandoffResult = LaunchResult | { ok: false; reason: 'NO_APP_ID' | 'NO_PLATFORM' | 'APPS_UNKNOWN' };
 
 export function createHandoff(port: AppCatalogPort | null) {
@@ -39,6 +43,22 @@ export function createHandoff(port: AppCatalogPort | null) {
       // An empty list means the app list could not be read (no application.info privilege), not "nothing installed".
       if (!installed.length) { installed = null; return { ok: false, reason: 'APPS_UNKNOWN' }; }
       return launchApp(port, installed, { appId: offer.appId, appControl: null });
+    },
+    /**
+     * Trailers (metadata from TMDB) open in the official YouTube app; LORI never plays them. First an
+     * appControl "view" with the watch URL (deep link; UNVERIFIED on this TV until checked), then a
+     * plain launch, where the user finds the trailer themselves. LORI never fetches the URL.
+     */
+    async trailer(key: string): Promise<TrailerResult> {
+      if (!/^[A-Za-z0-9_-]{6,20}$/.test(key)) return { ok: false, reason: 'INVALID' };
+      if (!port) return { ok: false, reason: 'NO_PLATFORM' };
+      installed ??= await port.list().catch(() => []);
+      if (!installed.length) { installed = null; return { ok: false, reason: 'APPS_UNKNOWN' }; }
+      const deep = await launchApp(port, installed, { appId: YOUTUBE_APP_ID, appControl: { operation: 'http://tizen.org/appcontrol/operation/view', uri: `https://www.youtube.com/watch?v=${key}` } });
+      if (deep.ok) return { ok: true, deepLink: true };
+      if (deep.reason === 'NOT_INSTALLED') return { ok: false, reason: 'NOT_INSTALLED' };
+      const plain = await launchApp(port, installed, { appId: YOUTUBE_APP_ID, appControl: null });
+      return plain.ok ? { ok: true, deepLink: false } : { ok: false, reason: 'NOT_OPENABLE' };
     },
     /** Called after the TV returns to LORI (apps may have been installed meanwhile). */
     refresh(): void { installed = null; },

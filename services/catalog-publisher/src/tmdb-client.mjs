@@ -104,6 +104,8 @@ export function createTmdbClient(o) {
     movie: id => get(`/movie/${Number(id)}`, { append_to_response: 'credits,videos,images,release_dates', include_image_language: 'en,null', include_video_language: 'en,null' }),
     tv: id => get(`/tv/${Number(id)}`, { append_to_response: 'credits,videos,images,content_ratings', include_image_language: 'en,null', include_video_language: 'en,null' }),
     season: (id, n) => get(`/tv/${Number(id)}/season/${Number(n)}`),
+    /** Discovery lists (one page): trending (week), popular, top_rated for movie or tv. */
+    list: (kind, which, page = 1) => { const k = kind === 'tv' ? 'tv' : 'movie'; const p = which === 'trending' ? `/trending/${k}/week` : which === 'popular' ? `/${k}/popular` : which === 'top_rated' ? `/${k}/top_rated` : null; if (!p) throw new TmdbError('TMDB_LIST'); return get(p, { page: Math.max(1, Math.min(5, Number(page) || 1)) }); },
     searchMulti: (query, page = 1) => get('/search/multi', { query: String(query).slice(0, 200), page: Math.max(1, Math.min(500, Number(page) || 1)), include_adult: 'false' }),
   };
 }

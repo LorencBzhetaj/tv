@@ -115,3 +115,37 @@ test('enrich: movie + series with season episodes, attribution included, failure
   assert.deepEqual(r.failures, [{ key: 'm:tmdb:5', code: 'TMDB_NOT_FOUND' }, { key: 'bad', code: 'WORK_KEY' }]);
   assert.match(r.attribution[0], /TMDB/);
 });
+
+test('discover: six lists, enriched union, rows keep order; images localized (CDN only, bounded, typed); token never sent to the CDN', async () => {
+  const { discover, localizeImages, writePublication, fetchImage } = await import('../src/discover.mjs');
+  const routes = {
+    '/3/configuration': cfg, '/3/genre/movie/list': { genres: [{ id: 18, name: 'Drama' }] }, '/3/genre/tv/list': { genres: [] },
+    '/3/trending/movie/week': { results: [{ id: 194 }, { id: 5 }] }, '/3/trending/tv/week': { results: [{ id: 1396 }] },
+    '/3/movie/popular': { results: [{ id: 194 }] }, '/3/tv/popular': { results: [] }, '/3/movie/top_rated': { results: [{ id: 194 }] }, '/3/tv/top_rated': { results: [{ id: 1396 }] },
+    '/3/movie/194': { id: 194, title: 'Amélie', vote_average: 7.9, vote_count: 11000, poster_path: '/p.jpg', backdrop_path: '/b.jpg', genres: [{ id: 18 }], videos: { results: [{ site: 'YouTube', key: 'HUECWi5pX7o', type: 'Trailer', official: true }] } },
+    '/3/tv/1396': { id: 1396, name: 'Breaking Bad', poster_path: '/evil.svg', seasons: [{ season_number: 1, episode_count: 1 }] },
+    '/3/tv/1396/season/1': { season_number: 1, episodes: [{ episode_number: 1, name: 'Pilot', still_path: '/s.jpg' }] },
+  };
+  const s = server(u => (routes[u.pathname] ? { body: routes[u.pathname] } : { status: 404 }));
+  const meta = await discover(client(s));
+  assert.deepEqual(meta.rows.map(r => [r.id, r.keys]), [['trending-movies', ['m:tmdb:194']], ['trending-series', ['s:tmdb:1396']], ['popular-movies', ['m:tmdb:194']], ['popular-series', []], ['top_rated-movies', ['m:tmdb:194']], ['top_rated-series', ['s:tmdb:1396']]]);
+  assert.deepEqual(meta.works[0].rating, { value: 7.9, votes: 11000 });
+  assert.equal(meta.works[0].trailers[0].key, 'HUECWi5pX7o');
+  const cdn = [];
+  const imgFetch = async (url, init) => { cdn.push({ url, init }); const big = url.includes('/b.jpg');
+    return { ok: true, headers: { get: () => (url.endsWith('.jpg') ? 'image/jpeg' : 'text/html') }, arrayBuffer: async () => new Uint8Array(big ? 2 * 1024 * 1024 : 10).buffer }; };
+  const { meta: local, images } = await localizeImages(meta, { fetch: imgFetch });
+  assert.equal(local.works[0].posterUrl, 'media/tmdb/w342-p.jpg');
+  assert.equal(local.works[0].backdropUrl, null, 'oversized image dropped');
+  assert.equal(local.works[1].posterUrl, null, 'non-raster path never fetched');
+  assert.equal(local.works[1].seasonDetails[0].episodes[0].stillUrl, null, 'remote-only images dropped');
+  assert.ok(cdn.every(c => c.url.startsWith('https://image.tmdb.org/t/p/') && !c.init?.headers && c.init.redirect === 'error'), 'no token, no redirects');
+  assert.equal(await fetchImage('https://evil.example/t/p/w342/p.jpg', imgFetch), null);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lori-tmdb-pub-'));
+  try {
+    const doc = await writePublication(dir, local, images, '2026-12-04T00:00:00.000Z');
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'images')), ['w342-p.jpg']);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'tmdb.json'), 'utf8')).works.length, 2);
+    assert.ok(!JSON.stringify(doc).includes(TOKEN) && doc.works.every(w => w.playable === false));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

@@ -2,6 +2,9 @@
 // stage only: no packaging, signing, install or launch. Production (Build/package) is untouched.
 //   node scripts/build-dev-stage.mjs            build Build/dev and verify it
 //   node scripts/build-dev-stage.mjs --serve    also serve it on 127.0.0.1:4176 for browser checks
+//   node scripts/build-dev-stage.mjs --tmdb [dir] also package TMDB metadata + artwork published outside the repo
+//                                               (default %USERPROFILE%.loricatalog-out	mdb). Metadata only; the TV
+//                                               never contacts TMDB, images are served from the package.
 // Network: CSP connect-src 'none'; media-src 'self' (packaged clip only); no <access>, no internet
 // privilege. Remote media origins are added only after per-item rights approval (DEC-29).
 import fs from 'node:fs/promises';
@@ -40,7 +43,11 @@ async function bundledCatalog() {
   } finally { await fs.rm(tmp, { recursive: true, force: true }); }
 }
 
-export async function buildDevStage() {
+/** Package-local TMDB artwork names (as written by the publisher). */
+export const TMDB_IMAGE = /^media\/tmdb\/w[0-9]{2,4}-[A-Za-z0-9_-]{1,80}\.(jpg|jpeg|png|webp)$/;
+export const DEFAULT_TMDB_DIR = path.join(os.homedir(), '.lori', 'catalog-out', 'tmdb');
+
+export async function buildDevStage(o = {}) {
   const outputRoot = path.join(root, 'Build');
   await fs.mkdir(outputRoot, { recursive: true });
   if (await fs.realpath(outputRoot) !== outputRoot || path.relative(root, devStage) !== path.join('Build', 'dev')) throw new Error('Unsafe dev output path.');
@@ -48,12 +55,19 @@ export async function buildDevStage() {
   const clip = await fs.readFile(path.resolve(root, '../../LORITVDiagnostic/media/video-test.mp4'));
   if (sha(clip) !== CLIP_SHA) throw new Error('Unexpected test clip SHA-256');
   const catalog = await bundledCatalog();
+  let tmdb = null, tmdbImages = [];
+  if (o.tmdbDir) {
+    tmdb = JSON.parse(await fs.readFile(path.join(o.tmdbDir, 'tmdb.json'), 'utf8'));
+    const refs = new Set((tmdb.works ?? []).flatMap(w => [w.posterUrl, w.backdropUrl]).filter(u => typeof u === 'string' && TMDB_IMAGE.test(u)));
+    tmdbImages = [...refs].sort();
+  }
   // Built beside the stage, then swapped in: readers (parallel tests) never see a half-written stage.
   const next = `${devStage}.next`;
   await fs.rm(next, { recursive: true, force: true });
   await fs.mkdir(path.join(next, 'assets'), { recursive: true }); await fs.mkdir(path.join(next, 'media'));
   await build({ entryPoints: [path.join(root, 'src', 'main-dev.ts')], outfile: path.join(next, 'app.js'), bundle: true, format: 'iife', platform: 'browser', target: 'chrome130', minify: true, sourcemap: false, legalComments: 'none',
-    define: { __LORI_BUNDLED_CATALOG__: JSON.stringify(JSON.stringify(catalog)) } });
+    define: { __LORI_BUNDLED_CATALOG__: JSON.stringify(JSON.stringify(catalog)), __LORI_TMDB__: JSON.stringify(JSON.stringify(tmdb)) } });
+  if (tmdbImages.length) { await fs.mkdir(path.join(next, 'media', 'tmdb')); for (const rel of tmdbImages) await fs.copyFile(path.join(o.tmdbDir, 'images', path.basename(rel)), path.join(next, rel)); }
   await fs.copyFile(path.join(root, 'src/boot.css'), path.join(next, 'boot.css'));
   await fs.copyFile(path.join(root, 'assets/icon.png'), path.join(next, 'assets/icon.png'));
   await fs.writeFile(path.join(next, 'media/lori-test-clip.mp4'), clip);
@@ -80,17 +94,25 @@ ${DEV_PRIVILEGES.map(p => `   <tizen:privilege name="${p}"></tizen:privilege>`).
 </widget>
 `);
   const hashes = {};
-  for (const name of devFiles) hashes[name] = sha(await fs.readFile(path.join(next, name)));
+  for (const name of [...devFiles, ...tmdbImages].sort()) hashes[name] = sha(await fs.readFile(path.join(next, name)));
   await fs.rm(devStage, { recursive: true, force: true }); await fs.rename(next, devStage);
   await fs.writeFile(path.join(outputRoot, 'dev-inventory.json'), JSON.stringify(hashes, null, 2) + '\n');
   return verifyDevStage();
 }
 
+/** Files of the current stage: the fixed set plus any recorded TMDB artwork. */
+export async function stageFiles() {
+  const record = JSON.parse(await fs.readFile(path.join(root, 'Build', 'dev-inventory.json'), 'utf8'));
+  const extra = Object.keys(record).filter(n => !devFiles.includes(n));
+  if (extra.some(n => !TMDB_IMAGE.test(n))) throw new Error('Unexpected recorded dev files.');
+  return { record, files: [...devFiles, ...extra].sort() };
+}
+
 export async function verifyDevStage() {
   const files = await inventory(devStage);
-  if (JSON.stringify(files) !== JSON.stringify(devFiles)) throw new Error(`Unexpected/missing dev staging files: ${files.join(',')}`);
-  const record = JSON.parse(await fs.readFile(path.join(root, 'Build', 'dev-inventory.json'), 'utf8'));
-  for (const name of devFiles) if (sha(await fs.readFile(path.join(devStage, name))) !== record[name]) throw new Error(`Dev staging mismatch: ${name}`);
+  const { record, files: expected } = await stageFiles();
+  if (JSON.stringify(files) !== JSON.stringify(expected)) throw new Error(`Unexpected/missing dev staging files: ${files.join(',')}`);
+  for (const name of expected) if (sha(await fs.readFile(path.join(devStage, name))) !== record[name]) throw new Error(`Dev staging mismatch: ${name}`);
   const xml = await fs.readFile(path.join(devStage, 'config.xml'), 'utf8'), html = await fs.readFile(path.join(devStage, 'index.html'), 'utf8');
   if (!xml.includes(`id="${DEV_ID}"`) || xml.includes('O12p0Tvvrb')) throw new Error('Dev identity is not separate from production.');
   if (/<access\b/.test(xml) || /privilege\/internet/.test(xml)) throw new Error('Dev stage must not open the network before rights approval.');
@@ -103,11 +125,11 @@ export async function verifyDevStage() {
 }
 
 function serve(port = 4176) {
-  const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.mp4': 'video/mp4', '.txt': 'text/plain', '.xml': 'application/xml' };
+  const types = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.mp4': 'video/mp4', '.txt': 'text/plain', '.xml': 'application/xml' };
   http.createServer(async (req, res) => {
     try {
       const rel = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname).replace(/^\/+/, '') || 'index.html';
-      if (!devFiles.includes(rel)) { res.writeHead(404).end(); return; }
+      if (!(await stageFiles()).files.includes(rel)) { res.writeHead(404).end(); return; }
       const body = await fs.readFile(path.join(devStage, rel));
       const headers = { 'Content-Type': types[path.extname(rel)] ?? 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
       if (rel === 'index.html') headers['Content-Security-Policy'] = DEV_CSP;
@@ -121,7 +143,8 @@ function serve(port = 4176) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const files = await buildDevStage();
+  const i = process.argv.indexOf('--tmdb'), next = process.argv[i + 1];
+  const files = await buildDevStage(i > 0 ? { tmdbDir: next && !next.startsWith('--') ? path.resolve(next) : DEFAULT_TMDB_DIR } : {});
   console.log(`PASS: LORI TV Dev stage (${files.length} files, ${DEV_ID}, connect-src 'none', media-src 'self'). No package/sign/install.`);
   if (process.argv.includes('--serve')) serve();
 }

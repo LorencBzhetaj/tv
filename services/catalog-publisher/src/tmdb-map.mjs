@@ -1,7 +1,7 @@
 // Maps TMDB responses to LORI catalog metadata (Final-Spec-03 v2 extension shapes). Metadata only:
 // nothing here makes a title playable (Lane A sources come only from rights-approved seeds).
 // Trailers are recorded as YouTube video keys for an official-app handoff, never played by LORI.
-export const IMAGE_SIZES = Object.freeze({ poster: 'w342', backdrop: 'w1280', profile: 'w185', still: 'w300' });
+export const IMAGE_SIZES = Object.freeze({ poster: 'w342', backdrop: 'w780', profile: 'w185', still: 'w300' });
 /** Certification lookup order for the kids filter (Albania first, then UK, then US). */
 export const CERT_COUNTRIES = Object.freeze(['AL', 'GB', 'US']);
 
@@ -9,6 +9,7 @@ const str = (v, max = 4000) => (typeof v === 'string' ? v.replace(/[\u0000-\u001
 const year = d => { const y = Number(String(d ?? '').slice(0, 4)); return Number.isInteger(y) && y > 1800 ? y : null; };
 const isoDate = d => (/^\d{4}-\d\d-\d\d$/.test(String(d ?? '')) ? d : null);
 const id = v => (Number.isSafeInteger(v) && v > 0 ? v : null);
+const rating = x => (typeof x?.vote_average === 'number' && x.vote_average >= 0 && x.vote_average <= 10 && Number.isInteger(x.vote_count) && x.vote_count > 0 ? { value: Math.round(x.vote_average * 10) / 10, votes: x.vote_count } : null);
 
 export function imageBase(configuration) {
   const base = configuration?.images?.secure_base_url;
@@ -54,7 +55,7 @@ export function mapMovie(m, base, genres) {
     genres: (m.genres ?? []).map(g => genres.get(g.id) ?? str(g.name, 60)).filter(Boolean),
     posterUrl: img(base, IMAGE_SIZES.poster, m.poster_path), backdropUrl: img(base, IMAGE_SIZES.backdrop, m.backdrop_path),
     cast: cast(m.credits, base), directors: (m.credits?.crew ?? []).filter(c => c.job === 'Director' && str(c.name)).slice(0, 3).map(c => ({ tmdb: c.id, name: str(c.name, 120) })),
-    certification: movieCert(m.release_dates), trailers: trailers(m.videos), playable: false, source: 'tmdb',
+    certification: movieCert(m.release_dates), trailers: trailers(m.videos), rating: rating(m), playable: false, source: 'tmdb',
   };
 }
 
@@ -65,7 +66,7 @@ export function mapSeries(t, base, genres) {
     year: year(t.first_air_date), firstAirDate: isoDate(t.first_air_date), overview: str(t.overview),
     genres: (t.genres ?? []).map(g => genres.get(g.id) ?? str(g.name, 60)).filter(Boolean),
     posterUrl: img(base, IMAGE_SIZES.poster, t.poster_path), backdropUrl: img(base, IMAGE_SIZES.backdrop, t.backdrop_path),
-    cast: cast(t.credits, base), certification: tvCert(t.content_ratings), trailers: trailers(t.videos),
+    cast: cast(t.credits, base), certification: tvCert(t.content_ratings), trailers: trailers(t.videos), rating: rating(t),
     seasons: (t.seasons ?? []).filter(s => Number.isInteger(s.season_number) && s.season_number >= 0).map(s => ({
       number: s.season_number, name: str(s.name, 120), episodeCount: Number.isInteger(s.episode_count) ? s.episode_count : 0, airDate: isoDate(s.air_date), posterUrl: img(base, IMAGE_SIZES.poster, s.poster_path) })),
     playable: false, source: 'tmdb',

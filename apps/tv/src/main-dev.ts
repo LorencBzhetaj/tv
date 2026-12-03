@@ -6,6 +6,7 @@
 //  - the AVPlay session controller on the TV, or an HTML5 <video> stand-in in a desktop browser.
 import { mountFrame } from './frame';
 import type { PreferenceStorage } from './preferences';
+import { parseTmdbPart } from './content/tmdb-part';
 import { createCatalogService, loadBundledCatalog, localClips, type CatalogPart } from './app/catalog-service';
 import { html5AvPlay } from './app/html5-port';
 import { mediaOriginApproved } from './app/playback';
@@ -26,6 +27,8 @@ import { createProfileService } from './profiles/profile-service';
 import { selectCredentialStore } from './storage/credentials';
 
 declare const __LORI_BUNDLED_CATALOG__: string;
+/** TMDB metadata packaged by `build-dev-stage.mjs --tmdb <dir>` (JSON text, or 'null' when not packaged). */
+declare const __LORI_TMDB__: string;
 interface TizenFs { filesystem?: { toURI(path: string): string } }
 const CLIP = 'media/lori-test-clip.mp4', TRACKS = 'media/lori-tracks-test.mp4', TRACKS_SRT = 'media/lori-tracks-test.srt';
 /** Media origins this build's CSP and <access> allow. Empty until per-item rights approval (DEC-29). */
@@ -55,6 +58,8 @@ async function start(): Promise<void> {
   ])];
   const bundled = await loadBundledCatalog({ files: JSON.parse(__LORI_BUNDLED_CATALOG__) as Record<string, string> }, { allowTestSignature: true, approvedMediaOrigins: APPROVED_MEDIA_ORIGINS, sha256: sha256Text });
   if (bundled.ok) parts.push(bundled.part); else console.warn('Bundled catalog rejected:', bundled.reason);
+  // Metadata only, after the source parts: it fills gaps and adds discovery rails, never sources.
+  try { const doc: unknown = JSON.parse(__LORI_TMDB__); if (doc !== null) { const tm = parseTmdbPart(doc); if (tm.ok) parts.push(tm.part); else console.warn('TMDB metadata rejected:', tm.reason); } } catch { console.warn('TMDB metadata unreadable'); }
 
   const mediaApproved: ReadonlySet<string> = new Set([...APPROVED_MEDIA_ORIGINS, clipUri, tracksUri, srtUri]);
   let surface: HTMLElement, port;
