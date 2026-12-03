@@ -14,6 +14,7 @@ import type { WorkKey } from '../identity/work-key';
 import type { CatalogService } from './catalog-service';
 import type { LiveService } from '../live/live-service';
 import type { SourceRegistry, AddError, SourceStatus } from '../sources/source-registry';
+import type { Handoff, HandoffResult } from '../home/handoff';
 
 /** Samsung IME keys (S1 K1-1 measured Done = 65376). */
 export const IME_DONE = 65376, IME_CANCEL = 65385;
@@ -39,6 +40,8 @@ export interface AppServices {
   live?: LiveService | null;
   /** The user's own sources (M5). Null when this build has no Source Manager. */
   sources?: SourceRegistry | null;
+  /** Official-app handoff (M6). Null when the platform has no application API (PC preview). */
+  handoff?: Handoff | null;
 }
 export interface ScreenFrame {
   container: HTMLElement;
@@ -197,7 +200,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
 
   let pendingRemove: string | null = null;
   const statusKey: Record<SourceStatus, MessageKey> = { 'waiting-network': 'srcWaitingNetwork', disabled: 'srcDisabled', 'credential-missing': 'srcCredentialMissing', ready: 'srcReady' };
-  const errorKey = (e: AddError): MessageKey => ({ NAME: 'srcErrName', URL_INVALID: 'srcErrUrl', HTTPS_REQUIRED: 'srcErrHttps', CREDENTIALS_IN_URL: 'srcErrUserinfo', PATH_NOT_ALLOWED: 'srcErrServer', QUERY_NOT_ALLOWED: 'srcErrServer', CREDENTIAL_CHARSET: 'srcErrCharset', LIMIT: 'srcErrLimit', DUPLICATE: 'srcErrDuplicate' } as const)[e];
+  const errorKey = (e: AddError): MessageKey => ({ NAME: 'srcErrName', URL_INVALID: 'srcErrUrl', HTTPS_REQUIRED: 'srcErrSecure', CREDENTIALS_IN_URL: 'srcErrUserinfo', PATH_NOT_ALLOWED: 'srcErrServer', QUERY_NOT_ALLOWED: 'srcErrServer', CREDENTIAL_CHARSET: 'srcErrCharset', LIMIT: 'srcErrLimit', DUPLICATE: 'srcErrDuplicate' } as const)[e];
   const shown = (d: string) => { try { return decodeURI(d); } catch { return d; } };
   /** Samsung IME: Done/Cancel leave the field so the remote keeps working (S1 K1-1). */
   function field(id: string, label: string, type = 'text') {
@@ -264,7 +267,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     if (action.kind === 'unavailable') body.append(el('p', 'availability', action.label));
     else {
       const p = btn('details-primary', action.label, 'primary');
-      p.addEventListener('click', () => { if (action.kind === 'play') f.play(e, action); else f.status(format(f.locale(), 'handoffLater', action.appName)); });
+      p.addEventListener('click', () => { if (action.kind === 'play') f.play(e, action); else void handoff(e, action.appName); });
       actions.append(p); row.push(p.id);
     }
     const w = btn('details-watchlist', inList ? t('removeWatchlist') : t('addWatchlist'));
@@ -281,6 +284,12 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     return { rows: [row], initial: row[0] ?? null };
   }
 
+  async function handoff(e: CatalogEntry, appName: string): Promise<void> {
+    const offer = e.offers[0];
+    const r: HandoffResult = offer && s.handoff ? await s.handoff.open(offer) : { ok: false, reason: 'NO_PLATFORM' };
+    if (r.ok) { f.status(format(f.locale(), 'handoffOpening', appName)); return; }
+    f.status(format(f.locale(), r.reason === 'NOT_INSTALLED' ? 'handoffNotInstalled' : 'handoffFromHome', appName));
+  }
   function openSources(rows: ReturnType<typeof sourcesPanel>) {
     const panel = el('section', 'sources'); panel.id = 'sources-panel'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-labelledby', 'sources-title');
     const heading = el('h2', '', t('sources')); heading.id = 'sources-title'; panel.append(heading);

@@ -7,6 +7,7 @@ import type { PreferenceStorage } from './preferences';
 import { createCatalogService } from './app/catalog-service';
 import { MemoryStore } from './storage/kv';
 import { createStores } from './storage/stores';
+import { createHandoff, tizenAppCatalog } from './home/handoff';
 import { createRecentSearches } from './search/index';
 const bootStatus = document.getElementById('boot-status');
 if (!bootStatus) {
@@ -17,6 +18,6 @@ if (!host) throw new Error('Required application host is missing.');
 let storage: PreferenceStorage | undefined;
 try { storage = window.localStorage; } catch { /* Session-only preferences remain usable. */ }
 const kv = new MemoryStore();
-mountFrame(host, { build: 'production', catalog: createCatalogService([]), stores: createStores(kv), recent: createRecentSearches(kv), persistent: false, mediaApproved: new Set<string>(),
+mountFrame(host, { build: 'production', handoff: createHandoff(tizenAppCatalog(window as never)), catalog: createCatalogService([]), stores: createStores(kv), recent: createRecentSearches(kv), persistent: false, mediaApproved: new Set<string>(),
   profileId: () => 'default', now: () => new Date().toISOString() }, { storage });
 bootStatus.dataset.state = 'ready';
