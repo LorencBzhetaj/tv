@@ -62,3 +62,26 @@ Production (`O12p0Tvvrb.LORITVProduction`) stays fully closed: no privileges, `c
    - Lane B with the user's own source.
 3. A regression of the full dev suite on that build.
 4. The production gate (S11) is a separate review.
+
+## 6. LORI Remote relay: manifest delta (proposal only; nothing is active)
+The relay prototype (`services/remote-relay`, phone PWA `apps/remote`, TV client `apps/tv/src/remote/`) runs only on a local machine today. The TV build is unchanged: the relay client is **not in the production bundle** and **not in the default dev bundle** (a test checks both `app.js` files). It is bundled only when the dev stage is built with `LORI_REMOTE_RELAY=<origin>`. Even then it cannot connect, because the dev CSP stays `connect-src 'none'`.
+
+To let the **dev identity** (`LoriDv0001.LORITVDev`) reach a relay, after approval:
+
+| Item | Today | Needed for the relay | Notes |
+|---|---|---|---|
+| Privilege | — | `http://tizen.org/privilege/internet` | Same privilege as §1; no extra one |
+| `connect-src` | `'none'` | `https://<relay-host>` | `fetch` for the JSON API and `EventSource` (SSE) for delivery. **No `wss:`** is needed: the client uses SSE plus POST. If the relay shares the DEC-19 catalog host, this is the same single origin as §1 |
+| `<access origin>` | none | `https://<relay-host>` with `subdomains="false"` | Tizen WARP list |
+| Optional key | — | `ColorF2Yellow` (tv.inputdevice, already granted) | Yellow opens "Pair phone" on the TV |
+| Build flag | empty | `LORI_REMOTE_RELAY=https://<relay-host>` | `build-dev-stage.mjs` accepts https, or loopback http for local tests only |
+
+The relay itself needs, at deployment time (a separate approval; **no VPS change has been made**):
+- TLS in front of it (the bundled server speaks plain HTTP on 127.0.0.1 by default);
+- `--tv-origin` set to the TV app's request origin, which must first be **observed on the TV** (a packaged Tizen app may send `Origin: null` or a `file://` origin: not verified). CORS is not the security boundary (bearer tokens are);
+- `--public-origin https://<relay-host>`, so the phone API's same-origin check matches;
+- `trustProxy` only behind a known reverse proxy (per-IP limits otherwise use the socket address).
+
+Production (`O12p0Tvvrb.LORITVProduction`) stays fully closed: no relay origin, no internet privilege, `connect-src 'none'`.
+
+**Acceptance before activation:** user approval of this delta and the relay host; a TV run on the dev identity covering pair (code and QR), deny, revoke, D-pad, playback keys, search results on the phone, Send to TV with its on-screen confirmation, a kids profile (no results, no Send), and loss of network (stream reconnects with a new ticket).

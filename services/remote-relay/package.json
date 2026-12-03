@@ -1,0 +1,9 @@
+{
+  "name": "lori-remote-relay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "LORI Remote relay: pairs a phone with one LORI TV and forwards validated remote commands over SSE. node:http only, no dependencies. Local prototype; not deployed.",
+  "engines": { "node": ">=24.11.1 <25" },
+  "scripts": { "start": "node bin/relay.mjs", "test": "node --test tests/*.test.mjs" }
+}

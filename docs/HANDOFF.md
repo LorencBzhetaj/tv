@@ -1,6 +1,29 @@
 # LORI TV — Agent handoff
 
-## Current handoff — TMDB publisher, DEC-10 key, live watchdog, Cast scope, standalone LORI Home, 2026-12-04
+## Current handoff — LORI Remote relay prototype (local only), 2026-12-04
+
+**Branch:** `claude/lori-remote-relay-85cb86` (worktree), local commits only, **not pushed**. Nothing is deployed; no VPS change, no TV install, no signing.
+
+- **Relay** `services/remote-relay` (node:http, no dependencies; see its README):
+  - pairing with an 8-symbol code (5 min, single use) or a QR of `<relay>/#pair=<code>`;
+  - the TV confirms on screen before a phone is active; sessions expire after 8 h, and the TV can revoke one or all;
+  - per-IP, global-pairing, per-session and per-TV rate limits; hashed secrets with constant-time comparison;
+  - strict schemas (nav, playback, search, Send to TV = WorkKey only); SSE plus POST delivery, scoped to one TV.
+  - Run it with `node services/remote-relay/bin/relay.mjs` (127.0.0.1:8787).
+- **Phone PWA** `apps/remote`:
+  - pairing by code, or QR scan where `BarcodeDetector` exists;
+  - D-pad, playback keys, typed search plus Web Speech voice (feature-detected), results with Send, and paste-a-WorkKey Send;
+  - EN/SQ, v3.5 navy/blue, strict CSP, shell-only service worker.
+- **TV** `apps/tv/src/remote/`:
+  - `relay-client.ts` holds the rules and the fetch/EventSource transport; `relay-dom.ts` feeds synthetic keys into the frame's own `installRemoteInput` path and shows the pairing/confirmation overlay; `qr.ts` is a QR encoder (byte mode, level M, v1–6).
+  - Phone commands are ignored while a TV confirmation is open. Send to TV always asks on the TV. Kids profiles get no results and no Send.
+  - **Unreachable** in production and in the default dev build (tested). It is bundled only with `LORI_REMOTE_RELAY=<origin>` at dev-stage build time, and still cannot connect: CSP stays `connect-src 'none'`. The needed delta is in [DEC-24 §6](DEC-24-NETWORK-GATE-PROPOSAL.md).
+- **Tests:** `node apps/tv/scripts/test.mjs`: 345/345 TV (uri-security 22/22, with the fixture paths from the main checkout), 8 catalog-publisher and 15 relay tests; `tsc` clean. New: 15 relay tests and 9 TV tests (QR reference vectors, client rules with a fake transport, end-to-end against the real relay on 127.0.0.1, bundle absence). Browser check of the PWA on 127.0.0.1: pair, confirm, remote view, SQ and the "TV offline" message all work.
+- **Not verified:** QR scanning on a real phone (the encoder passes the RS and format reference vectors; no decoder was available); service-worker install (the embedded test browser refused registration); Web Speech on the user's phone; the TV app's request `Origin` for CORS; anything on the TV.
+- **Limits:** Send to TV lands on the title through the search screen (playback still needs OK). A direct "open details" hook belongs in `app/screens.ts`, which another session owns. Relay state is memory-only and single-process.
+- **Next:** approve DEC-24 §6 and a relay host (TLS), then a dev-identity TV run with the acceptance list in §6.
+
+## Previous handoff — TMDB publisher, DEC-10 key, live watchdog, Cast scope, standalone LORI Home, 2026-12-04
 
 **Branch:** `checkpoint/b0-2026-11-21`, local commits only, **not pushed**. Commits: 97d1127, e86e8c6, a04ed5e, 91cbb8b, 321c1ee.
 

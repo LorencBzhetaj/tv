@@ -40,6 +40,16 @@ async function bundledCatalog() {
   } finally { await fs.rm(tmp, { recursive: true, force: true }); }
 }
 
+/** LORI Remote relay origin for a dev build (env LORI_REMOTE_RELAY); empty by default. Only https, or
+ *  plain http on loopback. It does NOT open the network gate: CSP stays connect-src 'none' (DEC-24). */
+export function remoteRelayOrigin(value = process.env.LORI_REMOTE_RELAY ?? '') {
+  if (!value) return '';
+  const u = new URL(value);
+  const loopback = u.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname);
+  if (u.origin !== value || (u.protocol !== 'https:' && !loopback)) throw new Error('LORI_REMOTE_RELAY must be an https origin or a loopback http origin.');
+  return value;
+}
+
 export async function buildDevStage() {
   const outputRoot = path.join(root, 'Build');
   await fs.mkdir(outputRoot, { recursive: true });
@@ -53,7 +63,7 @@ export async function buildDevStage() {
   await fs.rm(next, { recursive: true, force: true });
   await fs.mkdir(path.join(next, 'assets'), { recursive: true }); await fs.mkdir(path.join(next, 'media'));
   await build({ entryPoints: [path.join(root, 'src', 'main-dev.ts')], outfile: path.join(next, 'app.js'), bundle: true, format: 'iife', platform: 'browser', target: 'chrome130', minify: true, sourcemap: false, legalComments: 'none',
-    define: { __LORI_BUNDLED_CATALOG__: JSON.stringify(JSON.stringify(catalog)) } });
+    define: { __LORI_BUNDLED_CATALOG__: JSON.stringify(JSON.stringify(catalog)), __LORI_REMOTE_RELAY__: JSON.stringify(remoteRelayOrigin()) } });
   await fs.copyFile(path.join(root, 'src/boot.css'), path.join(next, 'boot.css'));
   await fs.copyFile(path.join(root, 'assets/icon.png'), path.join(next, 'assets/icon.png'));
   await fs.writeFile(path.join(next, 'media/lori-test-clip.mp4'), clip);
