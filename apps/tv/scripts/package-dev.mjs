@@ -39,14 +39,14 @@ deps: []
 `;
 
 /** Lists a WGT with .NET ZipFile (local headers use data descriptors) and returns name → sha256. */
-function wgtHashes(wgt) {
+export function wgtHashes(wgt) {
   const ps = `Add-Type -AssemblyName System.IO.Compression.FileSystem; $z=[IO.Compression.ZipFile]::OpenRead('${wgt.replace(/'/g, "''")}'); try { foreach($e in $z.Entries){ if($e.Length -ge 0 -and -not $e.FullName.EndsWith('/')){ $m=New-Object IO.MemoryStream; $s=$e.Open(); $s.CopyTo($m); $s.Close(); $b=$m.ToArray(); $h=[Security.Cryptography.SHA256]::Create().ComputeHash($b); $e.FullName + ' ' + (($h|%{$_.ToString('x2')}) -join '') + ' ' + [Convert]::ToBase64String([Security.Cryptography.SHA512]::Create().ComputeHash($b)) } } } finally { $z.Dispose() }`;
   const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { encoding: 'utf8' });
   const sha512 = {};
   const hashes = Object.fromEntries(out.trim().split(/\r?\n/).map(l => { const p = l.split(' '), b64 = p.pop(), hex = p.pop(), name = p.join(' '); sha512[name] = b64; return [name, hex]; }));
   return { hashes, sha512 };
 }
-function readEntry(wgt, name) {
+export function readEntry(wgt, name) {
   const ps = `Add-Type -AssemblyName System.IO.Compression.FileSystem; $z=[IO.Compression.ZipFile]::OpenRead('${wgt.replace(/'/g, "''")}'); try { $r=New-Object IO.StreamReader($z.GetEntry('${name}').Open()); $r.ReadToEnd() } finally { $z.Dispose() }`;
   return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { encoding: 'utf8' });
 }
@@ -56,7 +56,7 @@ const certB64 = pem => pem.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
  *  file with a matching SHA-512 digest, the distributor signature also covers the author signature,
  *  roles are right, and the author certificate is the registered LORI_TV_Development one.
  *  Cryptographic verification of the chain is done by the TV at install (it rejects bad packages). */
-export function signatureProblems(wgt, sha512, certDir = path.join(os.homedir(), 'SamsungCertificate', 'LORI_TV_Development')) {
+export function signatureProblems(wgt, sha512, certDir = path.join(os.homedir(), 'SamsungCertificate', 'LORI_TV_Development'), files = devFiles) {
   const problems = [];
   for (const [sig, role, extra] of [['author-signature.xml', 'role-author', []], ['signature1.xml', 'role-distributor', ['author-signature.xml']]]) {
     if (!sha512[sig]) continue;
@@ -64,13 +64,13 @@ export function signatureProblems(wgt, sha512, certDir = path.join(os.homedir(),
     if (!xml.includes(`widgets-digsig#${role}`)) problems.push(`${sig} role`);
     const refs = new Map([...xml.matchAll(/<Reference URI="([^"#]+)">[\s\S]*?<DigestMethod Algorithm="([^"]+)"[\s\S]*?<DigestValue>([^<]+)<\/DigestValue>/g)]
       .map(m => [decodeURIComponent(m[1]), { alg: m[2], digest: m[3].replace(/\s+/g, '') }]));
-    for (const name of [...devFiles, ...extra]) {
+    for (const name of [...files, ...extra]) {
       const r = refs.get(name);
       if (!r) problems.push(`${sig} does not cover ${name}`);
       else if (!r.alg.endsWith('#sha512') && !r.alg.endsWith('#sha256')) problems.push(`${sig} weak digest ${name}`);
       else if (r.alg.endsWith('#sha512') && r.digest !== sha512[name]) problems.push(`${sig} digest mismatch ${name}`);
     }
-    for (const name of refs.keys()) if (!devFiles.includes(name) && !extra.includes(name)) problems.push(`${sig} covers unexpected ${name}`);
+    for (const name of refs.keys()) if (!files.includes(name) && !extra.includes(name)) problems.push(`${sig} covers unexpected ${name}`);
     if (sig === 'author-signature.xml') {
       const first = /<X509Certificate>([^<]+)<\/X509Certificate>/.exec(xml)?.[1]?.replace(/\s+/g, '');
       let expected = null; try { expected = certB64(readFileSync(path.join(certDir, 'author.crt'), 'utf8')); } catch { problems.push('author.crt not readable'); }
