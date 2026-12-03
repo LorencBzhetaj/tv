@@ -6,9 +6,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { boot } from './dom-helper.mjs';
 import { root, stage } from '../scripts/lib.mjs';
-import { buildDevStage, devStage, DEV_ID, devFiles } from '../scripts/build-dev-stage.mjs';
+import { verifyDevStage, devStage, DEV_ID, devFiles } from '../scripts/build-dev-stage.mjs';
 const settle = async (n = 20) => { for (let i = 0; i < n; i++) await new Promise(r => setTimeout(r, 0)); };
-const files = await buildDevStage();
+// Read-only: scripts/test.mjs builds both stages once before any test runs (no test writes a stage).
+const files = await verifyDevStage();
 
 test('dev stage: own identity, approved dev privileges only (no internet), no <access>, connect-src none, media-src self', async () => {
   assert.deepEqual(files, devFiles);
@@ -42,4 +43,12 @@ test('dev app boots: test clip playable, rights-pending titles metadata-only wit
   app.get('grid-movies-0').fire('click'); await settle();
   assert.equal(app.get('details-primary').textContent, 'Play');
   assert.equal(app.get('player').hidden, true);
+});
+
+test('no test file builds or rewrites a stage (scripts/test.mjs builds once, before tests)', async () => {
+  for (const f of await fs.readdir(path.join(root, 'tests'))) {
+    if (!f.endsWith('.mjs')) continue;
+    const text = await fs.readFile(path.join(root, 'tests', f), 'utf8');
+    assert.doesNotMatch(text, /buildDevStage\(|scripts\/build\.mjs'\]|scripts\/build-dev-stage\.mjs'\]/, f);
+  }
 });

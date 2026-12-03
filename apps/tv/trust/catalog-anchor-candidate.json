@@ -1,0 +1,13 @@
+{
+  "keyId": "lori-catalog-2026-12",
+  "status": "candidate — NOT a production trust anchor until final approval (DEC-10)",
+  "algorithm": "ECDSA P-256 / SHA-256, IEEE-P1363 signature",
+  "created": "2026-12-03",
+  "spkiSha256": "f8ba0d54f5b72b9e07e14911bdae78d07efd58ef1e1b3fb7fee754dfcceee23d",
+  "jwk": {
+    "kty": "EC",
+    "crv": "P-256",
+    "x": "3UJ4U3dVt1CYzmTeS4g2EeZuPTIVuXVGdGDXkBb0QSo",
+    "y": "_MQoqoPsNRWLMaKTEHhUyFjY_y10-p5N-Yknr9bjAIA"
+  }
+}

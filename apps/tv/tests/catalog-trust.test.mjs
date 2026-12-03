@@ -92,3 +92,13 @@ test('publish-addon CLI: signs with an external key, refuses keys in the repo an
     assert.match(run('--out', path.join(dir, 'o4'), '--valid-days', '1', '--sign-key', 'package.json', '--key-id', 'k').stderr, /inside the repository/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('DEC-10 candidate anchor: public part only, imports as P-256, not wired into any build until final approval', async () => {
+  const a = JSON.parse(fs.readFileSync(new URL('../trust/catalog-anchor-candidate.json', import.meta.url), 'utf8'));
+  assert.deepEqual(Object.keys(a.jwk).sort(), ['crv', 'kty', 'x', 'y']);
+  assert.match(a.status, /NOT a production trust anchor/);
+  await t.importAnchor(a.jwk);
+  const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+  for (const f of [...walk(path.resolve('src')), ...walk(path.resolve('scripts'))]) assert.ok(!fs.readFileSync(f, 'utf8').includes(a.jwk.x), f);
+  for (const stageJs of ['Build/package/app.js', 'Build/dev/app.js']) if (fs.existsSync(stageJs)) assert.ok(!fs.readFileSync(stageJs, 'utf8').includes(a.jwk.x), stageJs);
+});
