@@ -1,6 +1,41 @@
 # LORI TV — Agent handoff
 
-## Current handoff — P2 LORI TV Dev on the Samsung TV, 2026-12-03
+## Current handoff — M4–M7 integrated into LORI TV Dev, 2026-12-03
+
+**Branch:** `checkpoint/b0-2026-11-21`, local commits only, **not pushed**. P2 is complete; physical checks A–E passed.
+
+**Signing:** the official Tizen Studio 6.1 CLI with the existing LORI_TV_Development profile, via `node apps/tv/scripts/package-dev.mjs` then `tizen install -n LORITVDev.wgt`. The package is verified first (hashes, both signatures, identity, privileges, CSP).
+
+**Integrated in the app (dev identity; production keeps these disabled):**
+- **M4 Live TV (synthetic until DEC-30):**
+  - Live list (number, name, Now/Next) and Guide grid (airing programme first; a future one says when it starts).
+  - Three synthetic test channels: two loop the packaged clips, and one points at a blocked origin. The XMLTV is generated and run through the real parser, and the UI labels these as test channels.
+  - Player live mode: Ch −/Ch + buttons and PageUp/PageDown, with zapping that coalesces presses and opens one channel at a time. Unavailable channels are skipped and the list wraps. Stream-health status, and the channel reopens when its clip ends.
+  - **TV (M4 build; evidence `m4-live-tv/`):** channel 1 opened in 1.5 s; Ch + went to channel 2; the next Ch + skipped the blocked channel and wrapped; 5 rapid presses opened only the final channel; close reached NONE, with focus back on the channel row.
+- **M5 Source Manager:**
+  - Settings → Manage sources: add, disable and two-step remove M3U playlists and Xtream accounts.
+  - Descriptors hold only redacted display forms; URLs and passwords go to the credential store, which is session-only in this build.
+  - Nothing is fetched or played: every source says "Waiting for network approval".
+- **M6 handoff:** Details "Available in <app>" goes through a guarded `tizen.application` adapter, with clear messages when the app is not installed, the app list can't be read (no application.info privilege) or there is no platform. No title carries a Lane C offer yet.
+- **M7:**
+  - the quality cap (earlier);
+  - profiles: picker in the header and sidebar, add (with a kids flag) and remove, with every store following the active profile;
+  - kids profiles fail closed (no certification data yet, so no titles and no Live TV);
+  - no PIN gate is shown while ADR-006 is open, and the screen says kids profiles are not locked.
+
+**Regression on the TV, build `b54f89d5`:** PASS. Boot, remote, all screens (now including Live, Guide and Profiles), Details/Watchlist, Search plus IME, Settings (Manage sources first), playback, eng→sqi audio, pause and seek, Sleep, Back release 256 ms; after a restart: Continue, Back during prepare 5/5, round trips 40/40, **30/30 cycles** (start p95 880 ms, close p95 205 ms, memory 10 MB). In the main run the subtitle caption was missed because playback resumed at 11 s and the 15 s cue fired before subtitles were turned on; a targeted re-check from 9.5 s showed the caption at 15.0 s. The Sources and Profiles screens render on the TV. Evidence: `regression-build-b54f89d5/`.
+
+**Needs a user decision (genuine):**
+- **ADR-006/DEC-12, the parental PIN:** threat model, storage and how a forgotten PIN is reset. The mechanism exists: 4 digits, salted iterated hash in IndexedDB, persisted lockout.
+- **Dev-manifest privileges:** `tv.inputdevice` (real CH± keys), `application.launch`/`application.info` (handoff and installed-app detection), and `keymanager` (persistent credential store).
+- **DEC-30:** a legal live source. **DEC-09/DEC-24:** the network gate for Lane B.
+- **E1–E8:** not started.
+  - Remote/Cast need TV local-socket or relay feasibility (a relay would be the approved minimal online service, with no host yet).
+  - The Manager needs DEC-10/DEC-19.
+
+**Tests:** 305/305 including `uri-security`; `tsc` clean; production and dev stages PASS.
+
+## Previous handoff — P2 LORI TV Dev on the Samsung TV, 2026-12-03
 
 **Branch:** `checkpoint/b0-2026-11-21`, local commit only, **not pushed**. User-authorized P2 (sign, install, launch, test LORI TV Dev).
 

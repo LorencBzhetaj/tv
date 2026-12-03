@@ -1,0 +1,100 @@
+--- continueRail
+{
+ "rails": [
+  "Continue Watching",
+  "Movies"
+ ],
+ "cw": [
+  "rail-continue-0:LORI Track Test",
+  "rail-continue-1:LORI Test Clip"
+ ],
+ "focus": "rail-continue-0",
+ "footer": "LORI TV Dev · Test content only"
+}
+--- resumePlay
+{
+ "primary": "Continue 00:32",
+ "start": {
+  "ok": true,
+  "ms": 533
+ },
+ "native": {
+  "state": "PLAYING",
+  "t": 34911
+ },
+ "closed": {
+  "ok": true,
+  "ms": 177
+ },
+ "after": {
+  "state": "NONE",
+  "t": 0
+ }
+}
+--- backDuringPrepare
+[
+ {
+  "delay": 0,
+  "atBack": "NONE",
+  "closed": true,
+  "ms": 0,
+  "native": "IDLE",
+  "focus": "details-primary"
+ },
+ {
+  "delay": 150,
+  "atBack": "PLAYING",
+  "closed": true,
+  "ms": 0,
+  "native": "NONE",
+  "focus": "details-primary"
+ },
+ {
+  "delay": 300,
+  "atBack": "IDLE",
+  "closed": true,
+  "ms": 0,
+  "native": "NONE",
+  "focus": "details-primary"
+ },
+ {
+  "delay": 450,
+  "atBack": "PLAYING",
+  "closed": true,
+  "ms": 0,
+  "native": "NONE",
+  "focus": "details-primary"
+ },
+ {
+  "delay": 600,
+  "atBack": "PLAYING",
+  "closed": true,
+  "ms": 0,
+  "native": "NONE",
+  "focus": "details-primary"
+ }
+]
+--- roundTrips
+{
+ "ok": 40,
+ "of": 40,
+ "afterBack": "grid-movies-0"
+}
+--- cycles
+{
+ "n": 30,
+ "ok": 30,
+ "fail": [],
+ "mem0": 10,
+ "start": {
+  "p50": 848,
+  "p95": 880,
+  "max": 883
+ },
+ "close": {
+  "p50": 166,
+  "p95": 205,
+  "max": 216
+ },
+ "mem1": 10
+}

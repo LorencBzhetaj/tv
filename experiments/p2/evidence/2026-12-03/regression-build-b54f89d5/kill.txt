@@ -1,0 +1,2 @@
+Pkgid: LoriDv0001 is Terminated
+spend time for pkgcmd is [116]ms
