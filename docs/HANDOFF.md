@@ -2,20 +2,17 @@
 
 ## Current handoff — TMDB publisher, DEC-10 key, live watchdog, Cast scope, standalone LORI Home, 2026-12-04
 
-**Branch:** , local commits only, **not pushed**. Commits: 97d1127, e86e8c6, a04ed5e, 91cbb8b, 321c1ee.
+**Branch:** `checkpoint/b0-2026-11-21`, local commits only, **not pushed**. Commits: 97d1127, e86e8c6, a04ed5e, 91cbb8b, 321c1ee.
 
-- **Test runner:** Unknown command: "test"
-
-
-Did you mean this?
-  npm test # Test a package
-To see a list of supported npm commands, run:
-  npm help () builds the production, dev and LORI Home stages once; tests only read stages (fixes the stage-build race properly). 336 + 8 service tests pass, including uri-security; tsc clean.
-- **DEC-09 TMDB:**  (server-side only). Token file , outside the repo, user-only ACL. **Auth not yet verified:** the token value has not been filled in. Check with {"authenticated":false,"error":"TMDB_TOKEN_MISSING","status":0}. An isolation test keeps TMDB out of TV source and stages.
-- **DEC-10:** ECDSA P-256 key generated at  (outside the repo). The public JWK is in  as a **candidate**, not referenced by any build. Offline backup is the user's step. Production trust is not active.
-- **DEC-24:** live playlist watchdog (detect-and-stop) wired into live playback; exact dev manifest proposal in [DEC-24-NETWORK-GATE-PROPOSAL.md](DEC-24-NETWORK-GATE-PROPOSAL.md). Network stays closed.
-- **Cast:** mirroring scope update applied to the specs; Samsung Screen Mirroring and AirPlay are present on the TV. The mirroring-launch outcome still needs a user observation.
-- **LORI Home (E6, standalone):** , identity , unsigned stage  (). Privileges: application.info, application.launch, tv.inputdevice; . Shares  with LORI TV. **Signing and install await approval.** Samsung Home untouched.
+- **Test runner:** `npm test` (`scripts/test.mjs`) builds the production, dev and LORI Home stages once; tests only read stages, which removes the stage-build race. 336 + 8 service tests pass, including uri-security; tsc clean.
+- **DEC-09 TMDB:** `services/catalog-publisher`, server-side only. Token file `%USERPROFILE%\.lori\tmdb.env`, outside the repo, user-only ACL. **Authentication not yet verified:** the token value has not been filled in. Check with `node services/catalog-publisher/bin/tmdb-check.mjs`. An isolation test keeps TMDB out of TV source and stages.
+- **DEC-10:** ECDSA P-256 key generated at `%USERPROFILE%\.lori\keys\lori-catalog-2026-12.pem`, outside the repo. The public JWK is in `apps/tv/trust/catalog-anchor-candidate.json` as a **candidate**, referenced by no build. The offline backup is the user's step. Production trust is not active.
+- **DEC-24:** the live playlist watchdog (detect-and-stop) is wired into live playback. The exact dev manifest proposal is in [DEC-24-NETWORK-GATE-PROPOSAL.md](DEC-24-NETWORK-GATE-PROPOSAL.md). Network stays closed.
+- **Cast:** the mirroring scope update is applied to the specs. Samsung Screen Mirroring and AirPlay are present on the TV. The mirroring-launch outcome still needs a user observation.
+- **LORI Home (E6, standalone):** `src/main-home.ts`, identity `LoriHm0001.LORIHome`, unsigned stage `Build/home` built by `scripts/build-home-stage.mjs`.
+  - Privileges: application.info, application.launch, tv.inputdevice; `connect-src 'none'`.
+  - Shares `src/home/apps-view.ts` with LORI TV.
+  - **Signing and install await approval.** Samsung Home is untouched.
 - **Next:** Remote relay prototype (local only), DEC-30 authorized live sources, Sports Center, Trailers handoff, Manager, PiP feasibility, M9/R1; debloat last.
 
 ## Previous handoff — security, M8 trust, DEC-24 prerequisites, E6 Apps, Remote probe, 2026-12-03
