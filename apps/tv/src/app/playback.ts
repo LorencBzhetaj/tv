@@ -10,7 +10,7 @@ import type { MediaFormat } from '../providers/contracts';
 import { nextProgress } from '../progress/policy';
 import type { WorkKey } from '../identity/work-key';
 import type { CatalogService } from './catalog-service';
-import { withPreflight, type MediaPreflight } from '../net/media-preflight';
+import { withPreflight, createLiveWatchdog, type MediaPreflight, type PreflightReason } from '../net/media-preflight';
 
 /** Formats with Samsung playback evidence from the 09B (MP4) and 10A (HLS) pilots; TS waits for H10. */
 export const PLAYABLE_FORMATS: ReadonlySet<MediaFormat> = new Set<MediaFormat>(['mp4', 'hls']);
@@ -38,10 +38,14 @@ export function createPlaybackEngine(o: {
   mediaOrigins?: ReadonlySet<string>;
   /** DEC-24: required for any remote URL (redirects, HLS children, revocation). Absent: remote URLs are refused. */
   preflight?: MediaPreflight | null;
+  /** A live stream broke policy after it started (watchdog); the player has been released. */
+  onPolicyStop?: (reason: PreflightReason) => void;
   nowMs?: () => number; onStatus?: (s: ResolveStatus) => void; onEvent?: (e: SessionEvent) => void;
 }) {
   const mediaOrigins = o.mediaOrigins ?? new Set<string>();
   const opener = withPreflight(o.controller, o.preflight ?? null);
+  const watchdog = o.preflight ? createLiveWatchdog({ preflight: o.preflight, onViolation: r => { void o.controller.release().then(() => o.onPolicyStop?.(r)); } }) : null;
+  const remote = (u: string) => { try { const p = new URL(u).protocol; return p !== 'file:' && p !== 'blob:' && p !== 'data:'; } catch { return false; } };
   const nowMs = o.nowMs ?? (() => Date.now());
   const iso = () => new Date(nowMs()).toISOString();
   let current: { workKey: WorkKey; sourceId: string | null; positionMs: number; durationMs: number; savedAt: number } | null = null;
@@ -91,11 +95,14 @@ export function createPlaybackEngine(o: {
     async playLive(c: { id: string; url: string }): Promise<{ ok: true } | { ok: false; reason: string }> {
       if (!mediaOriginApproved(c.url, mediaOrigins)) return { ok: false, reason: 'MEDIA_ORIGIN_NOT_APPROVED' };
       current = null;
+      watchdog?.stop();
       const r = await opener.start({ stableSourceId: `live:${c.id}`, url: c.url, kind: 'live', startPositionMs: null });
+      if (r.ok && watchdog && remote(c.url)) watchdog.start(c.url);
       return r.ok ? { ok: true } : { ok: false, reason: r.failure };
     },
     /** Release barrier: progress is saved, then the player must reach NONE before the UI leaves. */
     async stop(): Promise<'released' | 'stuck'> {
+      watchdog?.stop();
       await save();
       const result = await o.controller.release();
       if (result === 'released') { current = null; resolver.end(); }

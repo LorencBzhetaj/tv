@@ -122,3 +122,30 @@ export function withPreflight<C extends { start(r: { url: string }): Promise<unk
   };
   return { ...controller, start } as C;
 }
+
+/**
+ * Live watchdog: while a remote live stream plays, the entry playlist (and one level of children) is
+ * re-checked on an interval. Any violation (a child moved to an unapproved origin, a revocation, a
+ * redirect change) stops playback through `onViolation`. This DETECTS and STOPS; it cannot prevent
+ * AVPlay from fetching an off-policy resource that appeared between two checks (bounded by intervalMs).
+ * Network and timeout failures are not violations (stream health handles them).
+ */
+export function createLiveWatchdog(o: { preflight: MediaPreflight; intervalMs?: number; onViolation: (reason: PreflightReason) => void;
+  setTimer?: (fn: () => void, ms: number) => unknown; clearTimer?: (h: unknown) => void }) {
+  const every = o.intervalMs ?? 15000, set = o.setTimer ?? ((fn, ms) => setTimeout(fn, ms)), clear = o.clearTimer ?? (h => clearTimeout(h as ReturnType<typeof setTimeout>));
+  const transient = new Set<PreflightReason>(['NETWORK', 'TIMEOUT', 'HTTP_STATUS']);
+  let timer: unknown = null, url: string | null = null, gen = 0;
+  const tick = async (mine: number) => {
+    if (mine !== gen || !url) return;
+    const r = await o.preflight.check(url);
+    if (mine !== gen) return;
+    if (!r.ok && !transient.has(r.reason)) { stop(); o.onViolation(r.reason); return; }
+    timer = set(() => { void tick(mine); }, every);
+  };
+  function stop() { gen++; url = null; if (timer !== null) clear(timer); timer = null; }
+  return {
+    start(entryUrl: string) { stop(); url = entryUrl; const mine = gen; timer = set(() => { void tick(mine); }, every); },
+    stop,
+    active: () => url !== null,
+  };
+}

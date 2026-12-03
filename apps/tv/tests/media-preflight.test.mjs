@@ -94,3 +94,19 @@ test('withPreflight: remote URLs refused without a preflight; checked final URL 
   assert.equal((await open.start({ url: `${X}/v.mp4` })).code, 'preflight:ORIGIN');
   assert.deepEqual(opened, ['media/clip.mp4', 'file:///opt/usr/apps/x/res/wgt/media/clip.mp4', `${B}/v.mp4`]);
 });
+
+test('live watchdog: a playlist that later points off-policy stops playback; transient failures do not', async () => {
+  const { createLiveWatchdog } = await loadTs('src/net/media-preflight.ts');
+  let seg = 's1.ts', down = false;
+  const routes = () => ({ [`${A}/live.m3u8`]: down ? { status: 503 } : { body: `#EXTM3U\n#EXTINF:6,\n${seg}\n` } });
+  const s = { fetch: async (url, init) => server(routes()).fetch(url, init) };
+  const p = createMediaPreflight({ fetch: s.fetch, gateOpen: () => true, allowed: u => mediaOriginApproved(u, approved), revoked: () => false });
+  const timers = []; const violations = [];
+  const w = createLiveWatchdog({ preflight: p, intervalMs: 1000, onViolation: r => violations.push(r), setTimer: fn => { timers.push(fn); return timers.length; }, clearTimer: () => {} });
+  const run = async () => { const fn = timers.shift(); await fn(); for (let i = 0; i < 20; i++) await new Promise(r => setTimeout(r, 0)); };
+  w.start(`${A}/live.m3u8`);
+  await run(); assert.deepEqual(violations, []); assert.equal(w.active(), true);
+  down = true; await run(); assert.deepEqual(violations, [], 'a 503 is stream health, not a policy violation');
+  down = false; seg = `${X}/s2.ts`; await run();
+  assert.deepEqual(violations, ['CHILD_ORIGIN']); assert.equal(w.active(), false); assert.equal(timers.length, 0, 'no further checks after stopping');
+});
