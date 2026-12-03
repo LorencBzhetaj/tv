@@ -144,3 +144,9 @@ video.player-surface { background:#000; object-fit:contain; }
 .app-initial { width:calc(64 * var(--unit)); height:calc(64 * var(--unit)); display:grid; place-items:center; border-radius:calc(14 * var(--unit)); background:var(--raised); color:var(--focus); font-size:calc(32 * var(--unit)); font-weight:bold; }
 .app-name { max-width:100%; font-size:calc(20 * var(--unit)); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .app-badge { position:absolute; top:calc(8 * var(--unit)); right:calc(12 * var(--unit)); font-size:calc(18 * var(--unit)); color:var(--focus); }
+.home-shell { display:flex; flex-direction:column; min-height:100vh; padding:var(--safe); gap:var(--space-16); }
+.home-header { display:flex; align-items:center; gap:var(--space-24); }
+.home-title { margin:0; font-size:calc(40 * var(--unit)); }
+.home-clock { margin-left:auto; font-size:calc(32 * var(--unit)); color:var(--muted); }
+.home-featured { display:flex; gap:var(--space-24); }
+.home-featured .home-lori { width:calc(2 * var(--poster-w)); min-height:calc(150 * var(--unit)); display:flex; align-items:center; gap:var(--space-16); padding:var(--space-16) var(--space-24); background:var(--raised); border:1px solid var(--primary); border-radius:calc(16 * var(--unit)); }

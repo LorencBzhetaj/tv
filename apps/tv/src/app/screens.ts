@@ -16,6 +16,7 @@ import type { LiveService } from '../live/live-service';
 import type { SourceRegistry, AddError, SourceStatus } from '../sources/source-registry';
 import type { Handoff, HandoffResult } from '../home/handoff';
 import type { AppsService } from '../home/apps-service';
+import { renderAppsView, newAppsViewState } from '../home/apps-view';
 import { kidsVisible, PROFILE_LIMITS, type Profile } from '../profiles/profiles';
 import type { ProfileService, GateResult } from '../profiles/profile-service';
 import type { PinCheck } from '../profiles/pin';
@@ -157,7 +158,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       rows = grid(list, 'grid-watchlist');
     } else if (screen === 'apps') {
       if (kids) f.container.append(el('p', 'empty', t('kidsNoApps')));
-      else if (s.apps) { rows = await renderApps(s.apps, mine); initial = appsSelected ? 'app-fav' : rows.flat().find(id => /^app-\d+$/.test(id)) ?? null; }
+      else if (s.apps) { rows = await renderApps(s.apps, mine); initial = appsState.selected ? 'app-fav' : rows.flat().find(id => /^app-\d+$/.test(id)) ?? null; }
     } else if (screen === 'search') rows = kids ? [] : await renderSearch(mine);
     else if (screen === 'settings') {
       rows = f.settingsRows();
@@ -277,50 +278,8 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   }
 
   /** Apps (E6): OK launches; edit mode changes only LORI's own layout (favourite, order, hide). */
-  let appsEditing = false, appsShowHidden = false, appsSelected: string | null = null;
-  async function renderApps(a: AppsService, mine: number): Promise<string[][]> {
-    const r = await a.listing(appsShowHidden); if (mine !== seq) return [];
-    f.container.append(el('p', 'muted', t('appsNote')));
-    const bar = el('div', 'apps-bar'), rows: string[][] = [];
-    const tool = (id: string, key: MessageKey, run: () => Promise<void>) => { const b = btn(id, t(key), 'chip'); b.addEventListener('click', () => { void run(); }); bar.append(b); return id; };
-    rows.push([
-      tool('apps-edit', appsEditing ? 'appsDone' : 'appsEdit', async () => { appsEditing = !appsEditing; appsSelected = null; await render('apps-edit', true); }),
-      tool('apps-show-hidden', appsShowHidden ? 'appsHideHidden' : 'appsShowHidden', async () => { appsShowHidden = !appsShowHidden; await render('apps-show-hidden', true); }),
-      ...(appsEditing ? [
-        tool('apps-undo', 'appsUndo', async () => { f.status(t((await a.undo()) ? 'appsUndone' : 'appsNothingToUndo')); await render('apps-undo', true); }),
-        tool('apps-reset', 'appsReset', async () => { await a.reset(); f.status(t('appsResetDone')); await render('apps-reset', true); }),
-      ] : []),
-    ]);
-    f.container.append(bar);
-    if (!r.ok) { f.container.append(el('p', 'empty', t('appsUnknown'))); return rows; }
-    if (!r.apps.length) f.container.append(el('p', 'empty', t('appsNone')));
-    const chosen = appsEditing && appsSelected ? r.apps.find(x => x.id === appsSelected) ?? null : null;
-    if (chosen) {
-      const acts = el('div', 'apps-bar'), ids: string[] = [], tileOf = () => `app-${r.apps.findIndex(x => x.id === chosen.id)}`;
-      const act = (id: string, key: MessageKey, run: () => Promise<unknown>, focusAfter: () => string) => { const b = btn(id, t(key), 'chip'); b.addEventListener('click', async () => { await run(); await render(focusAfter(), true); }); acts.append(b); ids.push(id); };
-      acts.append(el('span', 'muted', format(f.locale(), 'appsSelect', chosen.name)));
-      act('app-fav', chosen.favorite ? 'appsUnfavorite' : 'appsFavorite', () => a.toggleFavorite(chosen.id), () => 'app-fav');
-      act('app-earlier', 'appsEarlier', () => a.move(chosen.id, -1), () => 'app-earlier');
-      act('app-later', 'appsLater', () => a.move(chosen.id, 1), () => 'app-later');
-      act('app-hide', chosen.hidden ? 'appsUnhide' : 'appsHide', async () => { await a.toggleHidden(chosen.id); if (!appsShowHidden && !chosen.hidden) appsSelected = null; }, () => (appsSelected ? 'app-hide' : tileOf()));
-      f.container.append(acts); rows.push(ids);
-    }
-    const g = el('div', 'grid apps-grid');
-    r.apps.forEach((x, i) => {
-      const id = `app-${i}`, b = btn(id, '', `app-tile${x.favorite ? ' favorite' : ''}${x.hidden ? ' hidden-app' : ''}${x.id === appsSelected ? ' selected' : ''}`);
-      b.append(el('span', 'app-initial', (x.name.trim()[0] ?? '?').toUpperCase()), el('span', 'app-name', x.name));
-      if (x.favorite) b.append(el('span', 'app-badge', '★'));
-      if (x.hidden) b.append(el('span', 'app-badge muted', t('appsHiddenTag')));
-      b.addEventListener('click', async () => {
-        if (appsEditing) { appsSelected = x.id; await render('app-fav', true); return; }
-        const res = await a.launch(x.id);
-        if (!res.ok) { f.status(res.reason === 'NOT_INSTALLED' ? t('appsGone') : format(f.locale(), 'appsOpenFailed', x.name)); if (res.reason === 'NOT_INSTALLED') { a.refresh(); await render(null, true); } }
-      });
-      g.append(b); (rows[rows.length - (i % 6 === 0 ? 0 : 1)] ??= []).push(id);
-    });
-    f.container.append(g);
-    return rows;
-  }
+  const appsState = newAppsViewState();
+  const renderApps = (a: AppsService, mine: number) => renderAppsView(a, { container: f.container, locale: f.locale, status: f.status, rerender: p => render(p, true), isCurrent: () => mine === seq }, appsState);
 
   /** Profiles (M7, ADR-006): pick, add (optionally kids), two-step remove, parental PIN. */
   let gate: { label: string; run: (pin: string) => Promise<GateResult>; done: () => Promise<void> } | null = null;
@@ -516,7 +475,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       const from = navOf(screen);
       if (!f.navigation.push({ screen: next, focus: null, state: { workKey: key, from } }, { screen, focus: f.focus.capture(), state: { workKey: detailsKey, from: navOf(screen) } })) return;
       detailsKey = key; pendingRemove = null; gate = null;
-    } else { f.navigation.resetTo({ screen: next, focus: null, state: {} }); detailsKey = null; gate = null; pendingRemove = null; appsEditing = false; appsSelected = null; }
+    } else { f.navigation.resetTo({ screen: next, focus: null, state: {} }); detailsKey = null; gate = null; pendingRemove = null; appsState.editing = false; appsState.selected = null; }
     screen = next;
     await render();
   }
