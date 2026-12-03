@@ -1,0 +1,13 @@
+{
+  "name": "lori-manager",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "LORI TV Manager: local-only admin dashboard (127.0.0.1). Sources, M3U/XMLTV/Xtream imports, EPG mapping, catalog, rights-gated export. Data and secrets live outside the repository.",
+  "engines": { "node": ">=24.11.1 <25" },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "passphrase": "node bin/manager.mjs passphrase",
+    "start": "node bin/manager.mjs serve"
+  }
+}

@@ -1,5 +1,49 @@
 # LORI TV — Agent handoff
 
+## Handoff — LORI Manager (local only), 2026-12-04
+
+**Branch:** `claude/lori-manager-dd1ebc`, local commits only, **not pushed**. Nothing is deployed; no VPS and no new dependencies. See [services/manager/README.md](../services/manager/README.md).
+
+- **Server:** `services/manager/` uses `node:http` and listens on 127.0.0.1 only. Run `node services/manager/bin/manager.mjs passphrase`, then `node services/manager/bin/manager.mjs serve`, then open http://127.0.0.1:8787/.
+- **Storage:** data lives in `%USERPROFILE%\.lori\manager\`; a folder inside the repo is refused. Writes are atomic.
+  - `secrets.json` holds URLs, Xtream credentials and stream references. It is never sent to the browser, exported or logged.
+  - The audit log is append-only and hash-chained.
+- **Authentication:**
+  - The passphrase is stored as an scrypt hash.
+  - The session cookie is HttpOnly and SameSite=Strict. Sessions end after 30 min idle or 8 h.
+  - A CSRF header is required, along with JSON content type, an Origin and Sec-Fetch-Site check, and a Host allow-list (DNS-rebinding guard).
+  - Login is limited to 5 failures per 15 min, with an escalating lockout.
+- **Features:**
+  - Sources (M3U URL or file, XMLTV URL or file, Xtream, direct media origins): add, edit, enable/disable, delete, and a rights flag with a note.
+  - Imports: validation preview, then commit.
+  - Channels, categories (EN/SQ), EPG mapping (exact tvg-id or unique-name suggestions; ambiguous ones are never auto-applied), movies and series, audit view.
+  - Web UI: strict CSP, no external assets, keyboard accessible, v3.5 tokens, EN/SQ.
+- **Parsers:** ported into the service; apps/tv is unchanged.
+  - M3U is ported from `live/user-m3u.ts`, with a time budget added.
+  - XMLTV is ported from `live/xmltv.ts`. It now uses a linear indexOf scan, because the lazy-regex version is quadratic on unclosed tags.
+  - Xtream `player_api` is new. It never builds stream URLs; it stores `xtream:<id>`.
+  - The fetcher is https-only and SSRF-guarded: the address is checked inside the DNS lookup, at most 3 re-validated redirects are followed, and the size cap also applies after gzip. Fetching needs an authorized source.
+- **Rights gate and export:** only sources that are enabled, authorized and carry a note are exported; nothing else is, not even metadata.
+  - Changing an endpoint, credentials or origins clears the authorization.
+  - Output: `lori-manager.seed.json` for `publish-addon.mjs` (movies only, because the seed format is movie-only) and `live-lineup.json` (metadata only, with no URLs).
+  - A leak scan against every stored secret aborts the export.
+  - **Signing remains the user's step**, with the DEC-10 key outside the repo. The tests sign only with the test-only stub.
+- **Tests:** `services/manager/tests/` has 18 tests covering:
+  - auth, CSRF, Origin, Host and the rate limit;
+  - hostile M3U, XMLTV and Xtream input, and the parser limits;
+  - SSRF;
+  - the rights gate;
+  - no credentials in API responses, exports, the audit log, `sources.json` or `catalog.json`;
+  - that the seed is accepted by the real `publish-addon.mjs`.
+
+  The full runner passes: 336 TV tests, 8 catalog-publisher tests and 18 manager tests. `tsc --noEmit` is clean. In a worktree, run with `LORI_TEST_WGT` and `LORI_SIGNING_REFERENCE` pointing at the main checkout's fixtures.
+- **UI check:** done in the in-app browser against a scratch data directory: login, the dashboard, adding a source with the rights flag, export (EN), SQ, and the audit chain. No console or CSP errors.
+- **Not done / open:**
+  - The TV does not consume `live-lineup.json` yet; it needs a TV-side importer and a signature format.
+  - Series are not in the seed format.
+  - The Profiles screen from the mockup is not built, because profiles live on the TV.
+  - Windows ACLs on `%USERPROFILE%\.lori\manager` are the user-profile defaults; they are not tightened further.
+
 ## Current handoff — TMDB publisher, DEC-10 key, live watchdog, Cast scope, standalone LORI Home, 2026-12-04
 
 **Branch:** `checkpoint/b0-2026-11-21`, local commits only, **not pushed**. Commits: 97d1127, e86e8c6, a04ed5e, 91cbb8b, 321c1ee.
