@@ -116,7 +116,7 @@ function serve(port = 4176) {
   }).listen(port, '127.0.0.1', () => console.log(`LORI TV Dev preview: http://127.0.0.1:${port}/ (loopback only)`));
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const files = await buildDevStage();
   console.log(`PASS: LORI TV Dev stage (${files.length} files, ${DEV_ID}, connect-src 'none', media-src 'self'). No package/sign/install.`);
   if (process.argv.includes('--serve')) serve();

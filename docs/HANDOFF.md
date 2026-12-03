@@ -35,6 +35,12 @@
 
 **Blocked or open:**
 - **Windows Application Control now blocks `tz.exe`.** The final build (with the Sleep button) could not be signed or installed. Not bypassed. The user must allow the SDK tool, or confirm it, in Windows Security.
+  - **Diagnosis (2026-12-03):**
+    - **Cause:** Smart App Control blocks the file (CodeIntegrity events 3033/3077/3118, policy `{0283ac0f-fff1-49ae-ada1-8a933130cad6}`, VerifiedAndReputablePolicyState=1). `tz.exe` is unsigned (sha256 `45A31452…6ED08`, unchanged since 2026-10-26). It ran earlier on a cached Defender reputation verdict, which expired (TTLValid=false). Defender is now classing it as unknown reputation and makes no cloud call.
+    - **Not affected:** `sdb.exe` still runs, and the SDK's own `package-manager-cli.exe` is Samsung-signed.
+    - **No narrow fix:** Smart App Control has no per-file exception. The only Windows-side change is turning it off system-wide, which was not done.
+    - **Not usable:** the bundled Java `tizen-cli.jar` signer is incomplete in this SDK (commons-lang3 is missing, and it prompts for the certificate password), and the extension carries no other `tz.exe`.
+    - **Options for the user:** submit the file to Microsoft as a clean-file reputation request, update the SDK tools, or install the official Tizen Studio CLI. Each needs approval.
 - The final-build TV regression is not run.
 - No live source (DEC-30), so the Live/Guide/Zapping UI is not built.
 - The Profiles/PIN UI waits on DEC-12/ADR-006.
