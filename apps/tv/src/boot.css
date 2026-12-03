@@ -117,3 +117,16 @@ video.player-surface { background:#000; object-fit:contain; }
 .programme.unavailable { opacity:.6; }
 .prog-time { font-size:calc(16 * var(--unit)); color:var(--muted); }
 .prog-title { font-size:calc(20 * var(--unit)); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* Source Manager (M5). */
+#settings-sources { margin-bottom:var(--space-24); }
+.source-list { display:flex; flex-direction:column; gap:calc(10 * var(--unit)); margin:var(--space-16) 0; }
+.source-row { margin:0; padding:calc(12 * var(--unit)) var(--space-16); background:var(--panel); border:1px solid var(--border); border-radius:calc(12 * var(--unit)); color:var(--muted); }
+.source-item { display:flex; gap:var(--space-16); align-items:center; }
+.source-toggle { flex:1 1 auto; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.source-toggle[aria-pressed="false"] { color:var(--muted); }
+.source-form { margin-top:var(--space-24); padding:var(--space-24); background:var(--surface); border:1px solid var(--border); border-radius:calc(16 * var(--unit)); display:flex; flex-direction:column; gap:var(--space-16); max-width:calc(900 * var(--unit)); }
+.source-form h3 { margin:0; }
+.field { display:flex; flex-direction:column; gap:calc(6 * var(--unit)); }
+.field-label { color:var(--muted); font-size:calc(18 * var(--unit)); }
+.field-input { font:inherit; padding:calc(12 * var(--unit)) var(--space-16); color:var(--text); background:var(--raised); border:1px solid var(--border); border-radius:calc(10 * var(--unit)); }
+.field-input:focus { outline:calc(3 * var(--unit)) solid var(--focus); outline-offset:calc(4 * var(--unit)); }

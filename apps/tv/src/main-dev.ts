@@ -18,6 +18,8 @@ import { createRecentSearches } from './search/index';
 import { sha256Text } from './util/sha256';
 import { createLiveService } from './live/live-service';
 import { syntheticLive } from './live/synthetic-fixture';
+import { createSourceRegistry } from './sources/source-registry';
+import { SessionCredentialStore } from './storage/credentials';
 
 declare const __LORI_BUNDLED_CATALOG__: string;
 interface TizenFs { filesystem?: { toURI(path: string): string } }
@@ -59,7 +61,10 @@ async function start(): Promise<void> {
   // M4: synthetic Live TV until a legal live source is chosen (DEC-30); clearly labelled in the UI.
   const fixture = syntheticLive({ clipUrl: clipUri, tracksUrl: tracksUri, nowMs: Date.now() });
   const live = createLiveService({ ...fixture, playable: url => mediaOriginApproved(url, mediaApproved), origin: 'synthetic' });
-  mountFrame(host, { build: 'dev', live, catalog: createCatalogService(parts), stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
+  // M5: the user's own sources are saved but never fetched or played: this build's network gate is closed
+  // (connect-src 'none', no internet privilege). Credentials stay in memory until KeyManager is enabled.
+  const sources = createSourceRegistry({ kv, credentials: new SessionCredentialStore(), networkAllowed: () => false, allowPrivateHttp: () => false, now: () => new Date().toISOString() });
+  mountFrame(host, { build: 'dev', live, sources, catalog: createCatalogService(parts), stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
     profileId: () => 'default', now: () => new Date().toISOString() }, { storage, player });
   bootStatus.dataset.state = 'ready';
 }

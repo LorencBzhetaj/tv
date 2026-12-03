@@ -13,11 +13,12 @@ import type { CatalogEntry } from '../catalog/unified';
 import type { WorkKey } from '../identity/work-key';
 import type { CatalogService } from './catalog-service';
 import type { LiveService } from '../live/live-service';
+import type { SourceRegistry, AddError, SourceStatus } from '../sources/source-registry';
 
 /** Samsung IME keys (S1 K1-1 measured Done = 65376). */
 export const IME_DONE = 65376, IME_CANCEL = 65385;
-export type Screen = 'home' | 'live' | 'guide' | 'movies' | 'series' | 'search' | 'watchlist' | 'settings' | 'details';
-export type NavScreen = Exclude<Screen, 'details'>;
+export type Screen = 'home' | 'live' | 'guide' | 'movies' | 'series' | 'search' | 'watchlist' | 'settings' | 'details' | 'sources';
+export type NavScreen = Exclude<Screen, 'details' | 'sources'>;
 export const NAV_SCREENS: readonly NavScreen[] = ['home', 'live', 'guide', 'movies', 'series', 'search', 'watchlist', 'settings'];
 /** Live and Guide need a live source; without one (production today) their nav items stay disabled. */
 export const LIVE_SCREENS: ReadonlySet<NavScreen> = new Set(['live', 'guide']);
@@ -36,6 +37,8 @@ export interface AppServices {
   now(): string;
   /** Live TV channels and guide (M4). Null when no live source is configured. */
   live?: LiveService | null;
+  /** The user's own sources (M5). Null when this build has no Source Manager. */
+  sources?: SourceRegistry | null;
 }
 export interface ScreenFrame {
   container: HTMLElement;
@@ -58,7 +61,7 @@ export interface ScreenFrame {
 export function createScreens(f: ScreenFrame, s: AppServices) {
   let screen: Screen = 'home', detailsKey: WorkKey | null = null, query = '', seq = 0, sourcesOpen = false;
   const t = (key: MessageKey) => translate(f.locale(), key);
-  const navOf = (x: Screen): NavScreen => (x === 'details' ? (f.navigation.current.state.from as NavScreen | undefined) ?? 'home' : x);
+  const navOf = (x: Screen): NavScreen => (x === 'details' ? (f.navigation.current.state.from as NavScreen | undefined) ?? 'home' : x === 'sources' ? 'settings' : x);
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const btn = (id: string, text: string, cls = '') => { const b = el('button', cls, text); b.type = 'button'; b.id = id; return b; };
   const clear = (node: HTMLElement) => { for (const child of [...node.children]) child.remove(); };
@@ -131,7 +134,10 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       if (!list.length) f.container.append(el('p', 'empty', t('emptyWatchlist')));
       rows = grid(list, 'grid-watchlist');
     } else if (screen === 'search') rows = await renderSearch(mine);
-    else if (screen === 'settings') rows = f.settingsRows();
+    else if (screen === 'settings') {
+      rows = f.settingsRows();
+      if (s.sources) { const b = btn('settings-sources', t('manageSources')); b.addEventListener('click', () => { void go('sources'); }); f.container.append(b); rows = [['settings-sources'], ...rows]; }
+    } else if (screen === 'sources' && s.sources) rows = await renderSources(s.sources, mine);
     else if (screen === 'details' && detailsKey) {
       const entry = s.catalog.get(detailsKey);
       if (entry) ({ rows, initial } = await renderDetails(entry, progress, watchlist.some(w => w.workKey === detailsKey)));
@@ -186,6 +192,61 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       g.append(row); if (ids.length) rows.push(ids);
     });
     f.container.append(g);
+    return rows;
+  }
+
+  let pendingRemove: string | null = null;
+  const statusKey: Record<SourceStatus, MessageKey> = { 'waiting-network': 'srcWaitingNetwork', disabled: 'srcDisabled', 'credential-missing': 'srcCredentialMissing', ready: 'srcReady' };
+  const errorKey = (e: AddError): MessageKey => ({ NAME: 'srcErrName', URL_INVALID: 'srcErrUrl', HTTPS_REQUIRED: 'srcErrHttps', CREDENTIALS_IN_URL: 'srcErrUserinfo', PATH_NOT_ALLOWED: 'srcErrServer', QUERY_NOT_ALLOWED: 'srcErrServer', CREDENTIAL_CHARSET: 'srcErrCharset', LIMIT: 'srcErrLimit', DUPLICATE: 'srcErrDuplicate' } as const)[e];
+  const shown = (d: string) => { try { return decodeURI(d); } catch { return d; } };
+  /** Samsung IME: Done/Cancel leave the field so the remote keeps working (S1 K1-1). */
+  function field(id: string, label: string, type = 'text') {
+    const wrap = el('label', 'field'), input = el('input', 'field-input'); input.id = id; input.type = type; input.autocomplete = 'off'; input.setAttribute('aria-label', label);
+    wrap.append(el('span', 'field-label', label), input);
+    input.addEventListener('keydown', ev => { if (ev.keyCode === IME_DONE || ev.keyCode === IME_CANCEL) { ev.preventDefault(); if (!f.focus.move('down')) f.focus.move('right'); } });
+    return { wrap, input };
+  }
+  /** Source Manager (M5): the user's own M3U/Xtream sources. Saved only; nothing is fetched or played while the network gate is closed. */
+  async function renderSources(reg: SourceRegistry, mine: number): Promise<string[][]> {
+    const list = await reg.list(), statuses = await Promise.all(list.map(x => reg.status(x)));
+    if (mine !== seq) return [];
+    const rows: string[][] = [];
+    f.container.append(el('h2', '', t('sources')), el('p', 'muted', t('srcNetworkNote')));
+    if (!reg.credentialsPersistent()) f.container.append(el('p', 'muted', t('srcSessionCredentials')));
+    const built = el('div', 'source-list');
+    built.append(el('p', 'source-row', `${t('lori')} · ${t('srcBuiltIn')}`));
+    if (s.live?.origin === 'synthetic') built.append(el('p', 'source-row', `${t('live')} · ${t('srcSynthetic')}`));
+    f.container.append(built);
+    if (!list.length) f.container.append(el('p', 'empty', t('srcNone')));
+    const mineList = el('div', 'source-list'); f.container.append(mineList);
+    list.forEach((x, i) => {
+      const row = el('div', 'source-item');
+      const toggle = btn(`src-${i}-toggle`, `${x.name} · ${x.kind === 'm3u' ? 'M3U' : 'Xtream'} · ${shown(x.display)} · ${t(statusKey[statuses[i]!])}`, 'source-toggle');
+      toggle.setAttribute('aria-pressed', String(x.enabled));
+      toggle.addEventListener('click', async () => { await reg.setEnabled(x.id, !x.enabled); await render(toggle.id, true); });
+      const remove = btn(`src-${i}-remove`, pendingRemove === x.id ? t('srcConfirmRemove') : t('srcRemove'), 'quiet');
+      remove.addEventListener('click', async () => {
+        if (pendingRemove !== x.id) { pendingRemove = x.id; remove.textContent = t('srcConfirmRemove'); return; }
+        pendingRemove = null; await reg.remove(x.id); f.status(t('srcRemoved')); await render(list.length > 1 ? `src-${Math.max(0, i - 1)}-toggle` : 'm3u-name', true);
+      });
+      row.append(toggle, remove); mineList.append(row); rows.push([toggle.id, remove.id]);
+    });
+    const form = (title: string, fields: Array<ReturnType<typeof field>>, submitId: string, submit: () => Promise<{ ok: boolean; error?: AddError }>) => {
+      const sec = el('section', 'source-form'); sec.append(el('h3', '', title));
+      for (const x of fields) { sec.append(x.wrap); rows.push([x.input.id]); }
+      const go2 = btn(submitId, t('srcAdd'), 'primary');
+      go2.addEventListener('click', async () => {
+        const r = await submit();
+        if (!r.ok) { f.status(t(errorKey(r.error!))); return; }
+        for (const x of fields) x.input.value = '';
+        f.status(t('srcSaved')); await render('src-0-toggle', true);
+      });
+      sec.append(go2); rows.push([go2.id]); f.container.append(sec);
+    };
+    const mName = field('m3u-name', t('srcName')), mUrl = field('m3u-url', t('srcPlaylistUrl'), 'url');
+    form(t('srcAddM3u'), [mName, mUrl], 'm3u-add', () => reg.addM3u(mName.input.value, mUrl.input.value));
+    const xName = field('xt-name', t('srcName')), xServer = field('xt-server', t('srcServer'), 'url'), xUser = field('xt-user', t('srcUsername')), xPass = field('xt-pass', t('srcPassword'), 'password');
+    form(t('srcAddXtream'), [xName, xServer, xUser, xPass], 'xt-add', async () => { const r = await reg.addXtream(xName.input.value, xServer.input.value, xUser.input.value, xPass.input.value); xPass.input.value = ''; return r; });
     return rows;
   }
 
@@ -274,10 +335,10 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   async function go(next: Screen, key: WorkKey | null = null): Promise<void> {
     closeSources();
     f.status('');
-    if (next === 'details') {
+    if (next === 'details' || next === 'sources') {
       const from = navOf(screen);
-      if (!f.navigation.push({ screen: 'details', focus: null, state: { workKey: key, from } }, { screen, focus: f.focus.capture(), state: { workKey: detailsKey, from: navOf(screen) } })) return;
-      detailsKey = key;
+      if (!f.navigation.push({ screen: next, focus: null, state: { workKey: key, from } }, { screen, focus: f.focus.capture(), state: { workKey: detailsKey, from: navOf(screen) } })) return;
+      detailsKey = key; pendingRemove = null;
     } else { f.navigation.resetTo({ screen: next, focus: null, state: {} }); detailsKey = null; }
     screen = next;
     await render();
