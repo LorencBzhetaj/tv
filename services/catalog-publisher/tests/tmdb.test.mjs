@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createTmdbClient, loadTmdbToken, memoryCache, fileCache, TmdbError, TMDB_ATTRIBUTION } from '../src/tmdb-client.mjs';
+import { imageBase, genreMap, mapMovie, mapSeries, mapSeason, mapSearch } from '../src/tmdb-map.mjs';
+
+const TOKEN = 'eyJ0ZXN0IjoiMSJ9.eyJzdWIiOiJ0ZXN0In0.c2lnbmF0dXJl';
+function clock() { let t = 1_000_000; return { now: () => t, sleep: async ms => { t += ms; }, advance: ms => { t += ms; } }; }
+function server(handler) {
+  const calls = [];
+  const fetch = async (url, init) => { calls.push({ url, auth: init.headers.Authorization, redirect: init.redirect }); const r = await handler(new URL(url), calls.length);
+    return { status: r.status ?? 200, ok: (r.status ?? 200) < 300, headers: { get: n => (r.headers ?? {})[n.toLowerCase()] ?? null }, text: async () => (typeof r.body === 'string' ? r.body : JSON.stringify(r.body ?? {})) }; };
+  return { fetch, calls };
+}
+const client = (s, c = clock(), extra = {}) => createTmdbClient({ token: TOKEN, fetch: s.fetch, cache: memoryCache(), now: c.now, sleep: c.sleep, ...extra });
+
+test('token: read from the env file only; missing/invalid are coded errors that never contain the token', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lori-tmdb-'));
+  try {
+    const f = path.join(dir, 'tmdb.env');
+    fs.writeFileSync(f, '# x\nTMDB_READ_ACCESS_TOKEN=\n'); await assert.rejects(loadTmdbToken(f), e => e.code === 'TMDB_TOKEN_MISSING');
+    fs.writeFileSync(f, 'TMDB_READ_ACCESS_TOKEN=not a token\n'); await assert.rejects(loadTmdbToken(f), e => e.code === 'TMDB_TOKEN_INVALID' && !e.message.includes('not a token'));
+    fs.writeFileSync(f, `TMDB_READ_ACCESS_TOKEN=${TOKEN}\n`); assert.equal(await loadTmdbToken(f), TOKEN);
+    await assert.rejects(loadTmdbToken(path.join(dir, 'none.env')), e => e.code === 'TMDB_TOKEN_MISSING');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('requests: Bearer header, https API, no redirects, language set; authCheck', async () => {
+  const s = server(u => (u.pathname === '/3/authentication' ? { body: { success: true } } : { body: {} }));
+  const c = client(s);
+  assert.equal(await c.authCheck(), true);
+  assert.equal(s.calls[0].auth, `Bearer ${TOKEN}`); assert.equal(s.calls[0].redirect, 'error');
+  assert.match(s.calls[0].url, /^https:\/\/api\.themoviedb\.org\/3\/authentication\?language=en-US$/);
+  const bad = client(server(() => ({ status: 401, body: { status_message: 'Invalid API key' } })));
+  await assert.rejects(bad.authCheck(), e => e instanceof TmdbError && e.code === 'TMDB_UNAUTHORIZED' && !String(e.stack).includes(TOKEN));
+});
+
+test('rate limit: token bucket spaces requests; 429 honours Retry-After; 5xx retried; bounded attempts', async () => {
+  const c = clock(); const s = server(() => ({ body: { ok: 1 } }));
+  const cl = client(s, c, { rps: 5, burst: 2 });
+  const t0 = c.now(); for (let i = 0; i < 6; i++) await cl.get(`/movie/${i + 1}`);
+  assert.ok(c.now() - t0 >= 800, `6 requests at 5/s with burst 2 take >= 0.8 s (took ${c.now() - t0})`);
+  const c2 = clock(); let n = 0;
+  const s2 = server(() => (++n === 1 ? { status: 429, headers: { 'retry-after': '3' } } : n === 2 ? { status: 503 } : { body: { id: 1 } }));
+  const r = await client(s2, c2).get('/movie/1');
+  assert.deepEqual(r, { id: 1 }); assert.ok(c2.now() - 1_000_000 >= 3000);
+  const always = client(server(() => ({ status: 429 })), clock(), { maxAttempts: 2 });
+  await assert.rejects(always.get('/movie/2'), e => e.code === 'TMDB_RATE_LIMITED');
+});
+
+test('cache: hits within TTL, refetch after TTL, stale served only when TMDB is unreachable; token never cached', async () => {
+  const c = clock(); let up = true, n = 0;
+  const s = server(() => { if (!up) throw new Error('down'); return { body: { n: ++n } }; });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lori-tmdb-cache-'));
+  try {
+    const cl = createTmdbClient({ token: TOKEN, fetch: s.fetch, cache: fileCache(dir), now: c.now, sleep: c.sleep, maxAttempts: 2 });
+    assert.deepEqual(await cl.get('/movie/7'), { n: 1 }); assert.deepEqual(await cl.get('/movie/7'), { n: 1 }); assert.equal(cl.stats.cacheHits, 1);
+    c.advance(25 * 3600e3); assert.deepEqual(await cl.get('/movie/7'), { n: 2 });
+    c.advance(25 * 3600e3); up = false; assert.deepEqual(await cl.get('/movie/7'), { n: 2, _stale: true });
+    for (const f of fs.readdirSync(dir)) assert.ok(!fs.readFileSync(path.join(dir, f), 'utf8').includes(TOKEN));
+    await assert.rejects(createTmdbClient({ token: TOKEN, fetch: server(() => ({ status: 404 })).fetch, cache: fileCache(dir), now: c.now, sleep: c.sleep }).get('/movie/999'), e => e.code === 'TMDB_NOT_FOUND', 'a refused request is never served from stale cache');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  await assert.rejects(client(server(() => ({ body: {} }))).get('/movie/1?x=1'), e => e.code === 'TMDB_PATH');
+});
+
+const cfg = { images: { secure_base_url: 'https://image.tmdb.org/t/p/' } };
+test('mapping: movie (genres, images, cast, director, certification AL→GB→US, official trailer first), metadata-only', () => {
+  const base = imageBase(cfg), genres = genreMap({ genres: [{ id: 18, name: 'Drama' }] });
+  const m = mapMovie({ id: 194, imdb_id: 'tt0211915', title: 'Amélie', original_title: 'Le Fabuleux Destin d\'Amélie Poulain', release_date: '2001-04-25', runtime: 122, overview: 'x\u0000y',
+    genres: [{ id: 18, name: 'Drama' }], poster_path: '/a.jpg', backdrop_path: '/b.jpg',
+    credits: { cast: [{ id: 2, name: 'B', order: 1 }, { id: 1, name: 'A', character: 'Amélie', order: 0, profile_path: '/p.jpg' }], crew: [{ id: 9, name: 'Jeunet', job: 'Director' }] },
+    release_dates: { results: [{ iso_3166_1: 'US', release_dates: [{ certification: 'R' }] }, { iso_3166_1: 'GB', release_dates: [{ certification: '15' }] }] },
+    videos: { results: [{ site: 'YouTube', key: 'teaserKEY1', type: 'Teaser', official: true }, { site: 'YouTube', key: 'trailerKEY', type: 'Trailer', official: true }, { site: 'Vimeo', key: 'x', type: 'Trailer' }] } }, base, genres);
+  assert.equal(m.workKey, 'm:tmdb:194'); assert.equal(m.posterUrl, 'https://image.tmdb.org/t/p/w342/a.jpg'); assert.equal(m.overview, 'x y');
+  assert.deepEqual(m.cast.map(c => c.name), ['A', 'B']); assert.equal(m.cast[0].profileUrl, 'https://image.tmdb.org/t/p/w185/p.jpg');
+  assert.deepEqual(m.certification, { country: 'GB', rating: '15' }); assert.deepEqual(m.trailers.map(t => t.key), ['trailerKEY', 'teaserKEY1']);
+  assert.equal(m.playable, false); assert.deepEqual(m.directors, [{ tmdb: 9, name: 'Jeunet' }]);
+  assert.equal(mapMovie({ id: 1, title: 't', poster_path: '/../x.jpg' }, base, genres).posterUrl, null, 'path traversal rejected');
+  assert.throws(() => imageBase({ images: { secure_base_url: 'http://image.tmdb.org/t/p/' } }), /TMDB_CONFIGURATION/);
+});
+
+test('mapping: series with seasons, season episodes, search (people dropped), attribution text', () => {
+  const base = imageBase(cfg), g = genreMap();
+  const s = mapSeries({ id: 1396, name: 'Breaking Bad', first_air_date: '2008-01-20', seasons: [{ season_number: 0, name: 'Specials', episode_count: 9 }, { season_number: 1, name: 'Season 1', episode_count: 7, air_date: '2008-01-20' }],
+    content_ratings: { results: [{ iso_3166_1: 'US', rating: 'TV-MA' }] } }, base, g);
+  assert.equal(s.workKey, 's:tmdb:1396'); assert.equal(s.seasons.length, 2); assert.deepEqual(s.certification, { country: 'US', rating: 'TV-MA' });
+  const se = mapSeason(1396, { season_number: 1, episodes: [{ episode_number: 1, name: 'Pilot', still_path: '/s.jpg', runtime: 58 }, { episode_number: 0 }] }, base);
+  assert.deepEqual(se.episodes.map(e => e.workKey), ['e:tmdb:1396:1:1']); assert.equal(se.episodes[0].stillUrl, 'https://image.tmdb.org/t/p/w300/s.jpg');
+  assert.deepEqual(mapSearch({ results: [{ media_type: 'person', id: 5, name: 'P' }, { media_type: 'tv', id: 1396, name: 'Breaking Bad' }, { media_type: 'movie', id: 194, title: 'Amélie', release_date: '2001-04-25' }] }, base).map(x => x.workKey), ['s:tmdb:1396', 'm:tmdb:194']);
+  assert.match(TMDB_ATTRIBUTION.notice, /not endorsed or certified by TMDB/);
+});
+
+test('isolation: TV source, scripts and built stages never reference TMDB, the token variable or this service', () => {
+  const tv = path.resolve(import.meta.dirname, '../../../apps/tv');
+  const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+  const files = [...walk(path.join(tv, 'src')), ...walk(path.join(tv, 'scripts')), ...['Build/package', 'Build/dev'].flatMap(d => (fs.existsSync(path.join(tv, d)) ? walk(path.join(tv, d)) : []))].filter(f => /\.(ts|mjs|js|html|xml|json)$/.test(f));
+  for (const f of files) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /api\.themoviedb\.org|TMDB_READ_ACCESS_TOKEN|catalog-publisher/, f);
+});
+
+test('enrich: movie + series with season episodes, attribution included, failures reported per key', async () => {
+  const { enrich } = await import('../src/enrich.mjs');
+  const routes = {
+    '/3/configuration': cfg, '/3/genre/movie/list': { genres: [{ id: 18, name: 'Drama' }] }, '/3/genre/tv/list': { genres: [] },
+    '/3/movie/194': { id: 194, title: 'Amélie', genres: [{ id: 18 }] },
+    '/3/tv/1396': { id: 1396, name: 'Breaking Bad', seasons: [{ season_number: 0 }, { season_number: 1, episode_count: 1 }] },
+    '/3/tv/1396/season/1': { season_number: 1, episodes: [{ episode_number: 1, name: 'Pilot' }] },
+  };
+  const s = server(u => (routes[u.pathname] ? { body: routes[u.pathname] } : { status: 404 }));
+  const r = await enrich(client(s), ['m:tmdb:194', 's:tmdb:1396', 'm:tmdb:5', 'bad']);
+  assert.deepEqual(r.works.map(w => w.workKey), ['m:tmdb:194', 's:tmdb:1396']);
+  assert.deepEqual(r.works[0].genres, ['Drama']);
+  assert.deepEqual(r.works[1].seasonDetails[0].episodes.map(e => e.title), ['Pilot']);
+  assert.deepEqual(r.failures, [{ key: 'm:tmdb:5', code: 'TMDB_NOT_FOUND' }, { key: 'bad', code: 'WORK_KEY' }]);
+  assert.match(r.attribution[0], /TMDB/);
+});

@@ -15,6 +15,8 @@ export interface PublishOptions {
   validUntil?: string;
   /** Stable source ids withdrawn by LORI; the TV keeps them revoked forever. */
   revokedSourceIds?: string[];
+  /** Data-provider notices the TV must show (e.g. TMDB attribution when TMDB metadata is included). */
+  attribution?: string[];
   /** Test builds only: also emit streams for pending items, and mark the add-on as test-only. */
   includePending: boolean;
   sha256(text: string): string;
@@ -78,7 +80,8 @@ export function buildStaticAddon(seed: Seed, o: PublishOptions): PublishResult {
   const digests: Record<string, string> = {};
   for (const [path, body] of [...files].sort((x, y) => x[0].localeCompare(y[0], 'en'))) digests[path] = o.sha256(body);
   const payload = json({ schemaVersion: 2, addonId: seed.addonId, policySequence: o.policySequence, generatedAt: o.generatedAt, userAddonsAllowed: o.userAddonsAllowed, testOnly,
-    ...(o.validUntil ? { validUntil: o.validUntil } : {}), ...(o.revokedSourceIds?.length ? { revokedSourceIds: [...new Set(o.revokedSourceIds)].sort() } : {}), files: digests });
+    ...(o.validUntil ? { validUntil: o.validUntil } : {}), ...(o.revokedSourceIds?.length ? { revokedSourceIds: [...new Set(o.revokedSourceIds)].sort() } : {}),
+    ...(o.attribution?.length ? { attribution: o.attribution } : {}), files: digests });
   files.set('control.json', json({ payload, signature: o.sign(payload) }));
   return { files, report };
 }

@@ -102,3 +102,13 @@ test('DEC-10 candidate anchor: public part only, imports as P-256, not wired int
   for (const f of [...walk(path.resolve('src')), ...walk(path.resolve('scripts'))]) assert.ok(!fs.readFileSync(f, 'utf8').includes(a.jwk.x), f);
   for (const stageJs of ['Build/package/app.js', 'Build/dev/app.js']) if (fs.existsSync(stageJs)) assert.ok(!fs.readFileSync(stageJs, 'utf8').includes(a.jwk.x), stageJs);
 });
+
+test('attribution: carried in the signed control and exposed by the catalog service; malformed refused', async () => {
+  const notice = 'This product uses the TMDB API but is not endorsed or certified by TMDB.';
+  const files = Object.fromEntries(buildStaticAddon(approvedSeed, { policySequence: 2, generatedAt: '2026-12-03T00:00:00Z', validUntil: '2026-12-17T00:00:00Z', attribution: [notice], userAddonsAllowed: true, includePending: false, sha256: sha, sign: ecSign(privateKey) }).files);
+  const r = await svc.loadBundledCatalog({ files }, { allowTestSignature: false, approvedMediaOrigins: new Set(approvedSeed.mediaOrigins), sha256: sha, anchors: await anchors() });
+  assert.deepEqual(r.part.attribution, [notice]);
+  assert.deepEqual(svc.createCatalogService([r.part]).attributions, [notice]);
+  const bad = Object.fromEntries(buildStaticAddon(approvedSeed, { policySequence: 2, generatedAt: '2026-12-03T00:00:00Z', validUntil: '2026-12-17T00:00:00Z', attribution: ['<script>'], userAddonsAllowed: true, includePending: false, sha256: sha, sign: ecSign(privateKey) }).files);
+  assert.equal((await t.verifyPublication(bad, await trust())).reason, 'CONTROL_INVALID');
+});

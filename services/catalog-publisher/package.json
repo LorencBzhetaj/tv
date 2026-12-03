@@ -1,0 +1,9 @@
+{
+  "name": "lori-catalog-publisher",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Server-side LORI catalog publisher: TMDB metadata (token stays here), signing with an external key. Never bundled into the TV app.",
+  "engines": { "node": ">=24.11.1 <25" },
+  "scripts": { "test": "node --test tests/*.test.mjs", "tmdb:check": "node bin/tmdb-check.mjs" }
+}

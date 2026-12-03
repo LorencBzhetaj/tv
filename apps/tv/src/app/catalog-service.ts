@@ -26,7 +26,7 @@ export interface CatalogTrust {
   /** Sticky revocations (stable source ids) from the catalog cache; merged with the control's own list. */
   revoked?: ReadonlySet<string>;
 }
-export interface CatalogPart { id: string; entries: CatalogEntry[]; candidates: Map<WorkKey, Candidate[]>; report: string[] }
+export interface CatalogPart { id: string; entries: CatalogEntry[]; candidates: Map<WorkKey, Candidate[]>; report: string[]; attribution?: string[] }
 export type LoadResult = { ok: true; part: CatalogPart } | { ok: false; reason: string };
 
 const BASE = 'https://bundled.lori.invalid';
@@ -94,7 +94,7 @@ export async function loadBundledCatalog(bundle: BundledCatalog, trust: CatalogT
       }
     }
   } catch (error) { return { ok: false, reason: `PARSE:${String((error as Error).message ?? error)}` }; }
-  return { ok: true, part: { id: verified.addonId, entries, candidates, report } };
+  return { ok: true, part: { id: verified.addonId, entries, candidates, report, attribution: verified.attribution } };
 }
 
 export interface LocalClip { id: string; title: string; description: string; year: number; genres: string[]; uri: string;
@@ -137,6 +137,8 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
     /** Lane A play-time decision: only sources that arrived through a verified catalog part. */
     laneA: (catalogSourceId: string) => (laneA.has(catalogSourceId) ? { eligible: true, reasons: [] } : { eligible: false, reasons: ['NOT_IN_VERIFIED_CATALOG'] }),
     reports: parts.flatMap(p => p.report),
+    /** Required data-provider notices (e.g. TMDB), from the signed catalog controls. */
+    attributions: [...new Set(parts.flatMap(p => p.attribution ?? []))],
   };
 }
 export type CatalogService = ReturnType<typeof createCatalogService>;

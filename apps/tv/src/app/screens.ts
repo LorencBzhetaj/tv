@@ -161,6 +161,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     } else if (screen === 'search') rows = kids ? [] : await renderSearch(mine);
     else if (screen === 'settings') {
       rows = f.settingsRows();
+      if (s.catalog.attributions.length) { const about = el('section', 'attribution'); about.append(el('h3', '', t('dataSources'))); for (const a of s.catalog.attributions) about.append(el('p', 'muted', a)); f.container.append(about); }
       if (s.sources) { const b = btn('settings-sources', t('manageSources')); b.addEventListener('click', () => { void go('sources'); }); f.container.append(b); rows = [['settings-sources'], ...rows]; }
     } else if (screen === 'sources' && s.sources) rows = await renderSources(s.sources, mine);
     else if (screen === 'details' && detailsKey) {

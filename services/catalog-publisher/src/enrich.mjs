@@ -1,0 +1,26 @@
+// Fetches and maps TMDB metadata for a list of work keys (m:tmdb:<id>, s:tmdb:<id>). Series include
+// every regular season with its episodes (capped). Output is metadata only, ready to merge into a
+// signed catalog together with TMDB_ATTRIBUTION.
+import { TMDB_ATTRIBUTION } from './tmdb-client.mjs';
+import { imageBase, genreMap, mapMovie, mapSeries, mapSeason } from './tmdb-map.mjs';
+
+export async function enrich(client, workKeys, o = {}) {
+  const maxSeasons = o.maxSeasons ?? 30;
+  const base = imageBase(await client.configuration());
+  const genres = genreMap(await client.genres('movie'), await client.genres('tv'));
+  const works = [], failures = [];
+  for (const key of workKeys) {
+    const m = /^(m|s):tmdb:(\d{1,10})$/.exec(key);
+    if (!m) { failures.push({ key, code: 'WORK_KEY' }); continue; }
+    try {
+      if (m[1] === 'm') works.push(mapMovie(await client.movie(Number(m[2])), base, genres));
+      else {
+        const series = mapSeries(await client.tv(Number(m[2])), base, genres);
+        series.seasonDetails = [];
+        for (const s of series.seasons.filter(x => x.number > 0).slice(0, maxSeasons)) series.seasonDetails.push(mapSeason(series.tmdb, await client.season(series.tmdb, s.number), base));
+        works.push(series);
+      }
+    } catch (e) { failures.push({ key, code: e.code ?? 'MAP_ERROR' }); }
+  }
+  return { attribution: [TMDB_ATTRIBUTION.notice], generatedFrom: 'tmdb', works, failures, genres: Object.fromEntries(genres) };
+}
