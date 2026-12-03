@@ -48,24 +48,26 @@ export async function buildDevStage() {
   const clip = await fs.readFile(path.resolve(root, '../../LORITVDiagnostic/media/video-test.mp4'));
   if (sha(clip) !== CLIP_SHA) throw new Error('Unexpected test clip SHA-256');
   const catalog = await bundledCatalog();
-  await fs.rm(devStage, { recursive: true, force: true });
-  await fs.mkdir(path.join(devStage, 'assets'), { recursive: true }); await fs.mkdir(path.join(devStage, 'media'));
-  await build({ entryPoints: [path.join(root, 'src', 'main-dev.ts')], outfile: path.join(devStage, 'app.js'), bundle: true, format: 'iife', platform: 'browser', target: 'chrome130', minify: true, sourcemap: false, legalComments: 'none',
+  // Built beside the stage, then swapped in: readers (parallel tests) never see a half-written stage.
+  const next = `${devStage}.next`;
+  await fs.rm(next, { recursive: true, force: true });
+  await fs.mkdir(path.join(next, 'assets'), { recursive: true }); await fs.mkdir(path.join(next, 'media'));
+  await build({ entryPoints: [path.join(root, 'src', 'main-dev.ts')], outfile: path.join(next, 'app.js'), bundle: true, format: 'iife', platform: 'browser', target: 'chrome130', minify: true, sourcemap: false, legalComments: 'none',
     define: { __LORI_BUNDLED_CATALOG__: JSON.stringify(JSON.stringify(catalog)) } });
-  await fs.copyFile(path.join(root, 'src/boot.css'), path.join(devStage, 'boot.css'));
-  await fs.copyFile(path.join(root, 'assets/icon.png'), path.join(devStage, 'assets/icon.png'));
-  await fs.writeFile(path.join(devStage, 'media/lori-test-clip.mp4'), clip);
-  await fs.copyFile(path.resolve(root, '../../LORITVDiagnostic/media/LICENSE.txt'), path.join(devStage, 'media/LICENSE.txt'));
+  await fs.copyFile(path.join(root, 'src/boot.css'), path.join(next, 'boot.css'));
+  await fs.copyFile(path.join(root, 'assets/icon.png'), path.join(next, 'assets/icon.png'));
+  await fs.writeFile(path.join(next, 'media/lori-test-clip.mp4'), clip);
+  await fs.copyFile(path.resolve(root, '../../LORITVDiagnostic/media/LICENSE.txt'), path.join(next, 'media/LICENSE.txt'));
   const tracks = await fs.readFile(path.join(root, 'media/lori-tracks-test.mp4'));
   if (sha(tracks) !== TRACKS_SHA) throw new Error('Unexpected tracks clip SHA-256');
-  await fs.writeFile(path.join(devStage, 'media/lori-tracks-test.mp4'), tracks);
-  await fs.copyFile(path.join(root, 'media/lori-tracks-test.srt'), path.join(devStage, 'media/lori-tracks-test.srt'));
-  await fs.copyFile(path.join(root, 'media/LICENSE.txt'), path.join(devStage, 'media/TRACKS-LICENSE.txt'));
+  await fs.writeFile(path.join(next, 'media/lori-tracks-test.mp4'), tracks);
+  await fs.copyFile(path.join(root, 'media/lori-tracks-test.srt'), path.join(next, 'media/lori-tracks-test.srt'));
+  await fs.copyFile(path.join(root, 'media/LICENSE.txt'), path.join(next, 'media/TRACKS-LICENSE.txt'));
   const prod = await fs.readFile(path.join(root, 'index.html'), 'utf8');
   const html = prod.replace(/content="default-src[^"]*"/, `content="${DEV_CSP}"`).replace('<title>LORI TV</title>', '<title>LORI TV Dev</title>')
     .replace('<link rel="stylesheet" href="boot.css">', '<link rel="stylesheet" href="boot.css">\n  <script src="$WEBAPIS/webapis/webapis.js"></script>');
-  await fs.writeFile(path.join(devStage, 'index.html'), html);
-  await fs.writeFile(path.join(devStage, 'config.xml'), `<?xml version="1.0" encoding="UTF-8"?>
+  await fs.writeFile(path.join(next, 'index.html'), html);
+  await fs.writeFile(path.join(next, 'config.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="urn:lori-tv:dev" version="0.1.0" viewmodes="maximized">
    <name>LORI TV Dev</name>
    <icon src="assets/icon.png"></icon>
@@ -78,7 +80,8 @@ ${DEV_PRIVILEGES.map(p => `   <tizen:privilege name="${p}"></tizen:privilege>`).
 </widget>
 `);
   const hashes = {};
-  for (const name of devFiles) hashes[name] = sha(await fs.readFile(path.join(devStage, name)));
+  for (const name of devFiles) hashes[name] = sha(await fs.readFile(path.join(next, name)));
+  await fs.rm(devStage, { recursive: true, force: true }); await fs.rename(next, devStage);
   await fs.writeFile(path.join(outputRoot, 'dev-inventory.json'), JSON.stringify(hashes, null, 2) + '\n');
   return verifyDevStage();
 }

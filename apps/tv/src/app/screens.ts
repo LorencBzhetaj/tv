@@ -15,15 +15,16 @@ import type { CatalogService } from './catalog-service';
 import type { LiveService } from '../live/live-service';
 import type { SourceRegistry, AddError, SourceStatus } from '../sources/source-registry';
 import type { Handoff, HandoffResult } from '../home/handoff';
+import type { AppsService } from '../home/apps-service';
 import { kidsVisible, PROFILE_LIMITS, type Profile } from '../profiles/profiles';
 import type { ProfileService, GateResult } from '../profiles/profile-service';
 import type { PinCheck } from '../profiles/pin';
 
 /** Samsung IME keys (S1 K1-1 measured Done = 65376). */
 export const IME_DONE = 65376, IME_CANCEL = 65385;
-export type Screen = 'home' | 'live' | 'guide' | 'movies' | 'series' | 'search' | 'watchlist' | 'profiles' | 'settings' | 'details' | 'sources';
+export type Screen = 'home' | 'live' | 'guide' | 'movies' | 'series' | 'search' | 'watchlist' | 'apps' | 'profiles' | 'settings' | 'details' | 'sources';
 export type NavScreen = Exclude<Screen, 'details' | 'sources'>;
-export const NAV_SCREENS: readonly NavScreen[] = ['home', 'live', 'guide', 'movies', 'series', 'search', 'watchlist', 'profiles', 'settings'];
+export const NAV_SCREENS: readonly NavScreen[] = ['home', 'live', 'guide', 'movies', 'series', 'search', 'watchlist', 'apps', 'profiles', 'settings'];
 /** Live and Guide need a live source; without one (production today) their nav items stay disabled. */
 export const LIVE_SCREENS: ReadonlySet<NavScreen> = new Set(['live', 'guide']);
 const hhmm = (ms: number) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -47,6 +48,8 @@ export interface AppServices {
   handoff?: Handoff | null;
   /** Profiles and parental PIN (M7, ADR-006). */
   profiles?: ProfileService | null;
+  /** Installed apps launcher (E6 LORI Home). Null without the application API. */
+  apps?: AppsService | null;
 }
 export interface ScreenFrame {
   container: HTMLElement;
@@ -152,6 +155,9 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       const list = watchlist.flatMap(w => { const e = s.catalog.get(w.workKey); return e ? [plain(e)] : []; });
       if (!list.length) f.container.append(el('p', 'empty', t('emptyWatchlist')));
       rows = grid(list, 'grid-watchlist');
+    } else if (screen === 'apps') {
+      if (kids) f.container.append(el('p', 'empty', t('kidsNoApps')));
+      else if (s.apps) { rows = await renderApps(s.apps, mine); initial = appsSelected ? 'app-fav' : rows.flat().find(id => /^app-\d+$/.test(id)) ?? null; }
     } else if (screen === 'search') rows = kids ? [] : await renderSearch(mine);
     else if (screen === 'settings') {
       rows = f.settingsRows();
@@ -266,6 +272,52 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     form(t('srcAddM3u'), [mName, mUrl], 'm3u-add', () => reg.addM3u(mName.input.value, mUrl.input.value));
     const xName = field('xt-name', t('srcName')), xServer = field('xt-server', t('srcServer'), 'url'), xUser = field('xt-user', t('srcUsername')), xPass = field('xt-pass', t('srcPassword'), 'password');
     form(t('srcAddXtream'), [xName, xServer, xUser, xPass], 'xt-add', async () => { const r = await reg.addXtream(xName.input.value, xServer.input.value, xUser.input.value, xPass.input.value); xPass.input.value = ''; return r; });
+    return rows;
+  }
+
+  /** Apps (E6): OK launches; edit mode changes only LORI's own layout (favourite, order, hide). */
+  let appsEditing = false, appsShowHidden = false, appsSelected: string | null = null;
+  async function renderApps(a: AppsService, mine: number): Promise<string[][]> {
+    const r = await a.listing(appsShowHidden); if (mine !== seq) return [];
+    f.container.append(el('p', 'muted', t('appsNote')));
+    const bar = el('div', 'apps-bar'), rows: string[][] = [];
+    const tool = (id: string, key: MessageKey, run: () => Promise<void>) => { const b = btn(id, t(key), 'chip'); b.addEventListener('click', () => { void run(); }); bar.append(b); return id; };
+    rows.push([
+      tool('apps-edit', appsEditing ? 'appsDone' : 'appsEdit', async () => { appsEditing = !appsEditing; appsSelected = null; await render('apps-edit', true); }),
+      tool('apps-show-hidden', appsShowHidden ? 'appsHideHidden' : 'appsShowHidden', async () => { appsShowHidden = !appsShowHidden; await render('apps-show-hidden', true); }),
+      ...(appsEditing ? [
+        tool('apps-undo', 'appsUndo', async () => { f.status(t((await a.undo()) ? 'appsUndone' : 'appsNothingToUndo')); await render('apps-undo', true); }),
+        tool('apps-reset', 'appsReset', async () => { await a.reset(); f.status(t('appsResetDone')); await render('apps-reset', true); }),
+      ] : []),
+    ]);
+    f.container.append(bar);
+    if (!r.ok) { f.container.append(el('p', 'empty', t('appsUnknown'))); return rows; }
+    if (!r.apps.length) f.container.append(el('p', 'empty', t('appsNone')));
+    const chosen = appsEditing && appsSelected ? r.apps.find(x => x.id === appsSelected) ?? null : null;
+    if (chosen) {
+      const acts = el('div', 'apps-bar'), ids: string[] = [], tileOf = () => `app-${r.apps.findIndex(x => x.id === chosen.id)}`;
+      const act = (id: string, key: MessageKey, run: () => Promise<unknown>, focusAfter: () => string) => { const b = btn(id, t(key), 'chip'); b.addEventListener('click', async () => { await run(); await render(focusAfter(), true); }); acts.append(b); ids.push(id); };
+      acts.append(el('span', 'muted', format(f.locale(), 'appsSelect', chosen.name)));
+      act('app-fav', chosen.favorite ? 'appsUnfavorite' : 'appsFavorite', () => a.toggleFavorite(chosen.id), () => 'app-fav');
+      act('app-earlier', 'appsEarlier', () => a.move(chosen.id, -1), () => 'app-earlier');
+      act('app-later', 'appsLater', () => a.move(chosen.id, 1), () => 'app-later');
+      act('app-hide', chosen.hidden ? 'appsUnhide' : 'appsHide', async () => { await a.toggleHidden(chosen.id); if (!appsShowHidden && !chosen.hidden) appsSelected = null; }, () => (appsSelected ? 'app-hide' : tileOf()));
+      f.container.append(acts); rows.push(ids);
+    }
+    const g = el('div', 'grid apps-grid');
+    r.apps.forEach((x, i) => {
+      const id = `app-${i}`, b = btn(id, '', `app-tile${x.favorite ? ' favorite' : ''}${x.hidden ? ' hidden-app' : ''}${x.id === appsSelected ? ' selected' : ''}`);
+      b.append(el('span', 'app-initial', (x.name.trim()[0] ?? '?').toUpperCase()), el('span', 'app-name', x.name));
+      if (x.favorite) b.append(el('span', 'app-badge', '★'));
+      if (x.hidden) b.append(el('span', 'app-badge muted', t('appsHiddenTag')));
+      b.addEventListener('click', async () => {
+        if (appsEditing) { appsSelected = x.id; await render('app-fav', true); return; }
+        const res = await a.launch(x.id);
+        if (!res.ok) { f.status(res.reason === 'NOT_INSTALLED' ? t('appsGone') : format(f.locale(), 'appsOpenFailed', x.name)); if (res.reason === 'NOT_INSTALLED') { a.refresh(); await render(null, true); } }
+      });
+      g.append(b); (rows[rows.length - (i % 6 === 0 ? 0 : 1)] ??= []).push(id);
+    });
+    f.container.append(g);
     return rows;
   }
 
@@ -463,7 +515,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       const from = navOf(screen);
       if (!f.navigation.push({ screen: next, focus: null, state: { workKey: key, from } }, { screen, focus: f.focus.capture(), state: { workKey: detailsKey, from: navOf(screen) } })) return;
       detailsKey = key; pendingRemove = null; gate = null;
-    } else { f.navigation.resetTo({ screen: next, focus: null, state: {} }); detailsKey = null; gate = null; pendingRemove = null; }
+    } else { f.navigation.resetTo({ screen: next, focus: null, state: {} }); detailsKey = null; gate = null; pendingRemove = null; appsEditing = false; appsSelected = null; }
     screen = next;
     await render();
   }

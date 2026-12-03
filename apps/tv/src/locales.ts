@@ -40,6 +40,9 @@ const en = {
   playerStuck: 'The player did not stop yet. Press Back again in a moment.',
   noSource: 'No playable source is available for this title.', allFailed: 'No source could be played. Try again later.', offline: 'The network is unavailable.',
   playbackFailed: 'Playback stopped: {0}', noTracks: 'none',
+  apps: 'Apps', appsNote: 'Apps open only when you press OK. LORI changes only its own layout, never TV settings.', appsEdit: 'Edit layout', appsDone: 'Done', appsShowHidden: 'Show hidden apps', appsHideHidden: 'Hide hidden apps', appsReset: 'Reset layout', appsUndo: 'Undo last change',
+  appsFavorite: 'Add to favourites', appsUnfavorite: 'Remove from favourites', appsEarlier: 'Move earlier', appsLater: 'Move later', appsHide: 'Hide', appsUnhide: 'Show again', appsHiddenTag: 'hidden', appsSelect: 'Choose an app to change: {0}', appsNone: 'No apps to show.',
+  appsUnknown: 'The TV’s app list can’t be read in this build.', appsOpenFailed: '{0} could not be opened. Open it from the TV’s Home screen.', appsGone: 'That app is no longer installed.', appsResetDone: 'Layout reset. Use Undo to restore it.', appsUndone: 'Last layout change undone.', appsNothingToUndo: 'Nothing to undo.', kidsNoApps: 'Apps are not available in kids profiles.',
 } as const;
 export type Locale = 'en' | 'sq';
 export type MessageKey = keyof typeof en;
@@ -84,6 +87,9 @@ const sq: Record<MessageKey, string> = {
   playerStuck: 'Luajtësi nuk u ndal ende. Shtyp Kthehu përsëri pas pak.',
   noSource: 'Nuk ka burim të luajtshëm për këtë titull.', allFailed: 'Asnjë burim nuk u luajt. Provo më vonë.', offline: 'Rrjeti nuk është i disponueshëm.',
   playbackFailed: 'Riprodhimi u ndal: {0}', noTracks: 'asnjë',
+  apps: 'Aplikacionet', appsNote: 'Aplikacionet hapen vetëm kur shtypni OK. LORI ndryshon vetëm renditjen e vet, kurrë cilësimet e TV-së.', appsEdit: 'Ndrysho renditjen', appsDone: 'Gati', appsShowHidden: 'Shfaq aplikacionet e fshehura', appsHideHidden: 'Fshih aplikacionet e fshehura', appsReset: 'Rivendos renditjen', appsUndo: 'Zhbëj ndryshimin e fundit',
+  appsFavorite: 'Shto te të preferuarat', appsUnfavorite: 'Hiq nga të preferuarat', appsEarlier: 'Lëviz para', appsLater: 'Lëviz pas', appsHide: 'Fshih', appsUnhide: 'Shfaq përsëri', appsHiddenTag: 'e fshehur', appsSelect: 'Zgjidhni aplikacionin për ta ndryshuar: {0}', appsNone: 'Nuk ka aplikacione për të shfaqur.',
+  appsUnknown: 'Lista e aplikacioneve të TV-së nuk mund të lexohet në këtë version.', appsOpenFailed: '{0} nuk u hap dot. Hapeni nga ekrani kryesor i TV-së.', appsGone: 'Ky aplikacion nuk është më i instaluar.', appsResetDone: 'Renditja u rivendos. Përdorni Zhbëj për ta rikthyer.', appsUndone: 'Ndryshimi i fundit u zhbë.', appsNothingToUndo: 'Nuk ka asgjë për të zhbërë.', kidsNoApps: 'Aplikacionet nuk janë të disponueshme në profilet e fëmijëve.',
 };
 export const resources: Record<Locale, Readonly<Record<MessageKey, string>>> = { en, sq };
 export function translate(locale: Locale, key: string): string {

@@ -15,6 +15,7 @@ import { S1_POLICY } from './player/config';
 import { IndexedDbStore, MemoryStore, type KeyValueStore } from './storage/kv';
 import { createStores } from './storage/stores';
 import { createHandoff, tizenAppCatalog } from './home/handoff';
+import { createAppsService } from './home/apps-service';
 import { createRecentSearches } from './search/index';
 import { sha256Text } from './util/sha256';
 import { secureHex } from './util/secure-random';
@@ -72,7 +73,11 @@ async function start(): Promise<void> {
   // M7 profiles and parental PIN (ADR-006, accepted 2026-12-03): every store follows the active profile.
   // Salt and ids come only from Web Crypto; without it these calls throw and the action fails closed.
   const profiles = await createProfileService({ kv, sha256: sha256Text, now: () => Date.now(), randomId: () => secureHex(5), randomSalt: () => secureHex(16) });
-  mountFrame(host, { build: 'dev', live, sources, profiles, handoff: createHandoff(tizenAppCatalog(window as never)), catalog: createCatalogService(parts), stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
+  // E6 LORI Home apps: installed-app list and explicit launch (application.info/launch, dev identity).
+  const appPort = tizenAppCatalog(window as never), handoff = createHandoff(appPort);
+  const apps = appPort ? createAppsService({ port: appPort, kv, selfId: 'LoriDv0001.LORITVDev', profileId: () => profiles.activeId() }) : null;
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { apps?.refresh(); handoff.refresh(); } });
+  mountFrame(host, { build: 'dev', live, sources, profiles, apps, handoff, catalog: createCatalogService(parts), stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
     profileId: () => profiles.activeId(), now: () => new Date().toISOString() }, { storage, player, optionalKeys: ['ChannelUp', 'ChannelDown', 'MediaPlayPause', 'MediaPlay', 'MediaPause'] });
   bootStatus.dataset.state = 'ready';
 }

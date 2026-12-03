@@ -137,3 +137,10 @@ video.player-surface { background:#000; object-fit:contain; }
 .profile-avatar { display:flex; align-items:center; justify-content:center; width:calc(96 * var(--unit)); height:calc(96 * var(--unit)); border-radius:50%; background:linear-gradient(160deg,#1b3352,#1672ed); font-size:calc(44 * var(--unit)); font-weight:bold; }
 .profile-name { font-size:calc(22 * var(--unit)); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .kids-note { margin:0 0 var(--space-16); }
+.apps-bar { display:flex; flex-wrap:wrap; gap:calc(12 * var(--unit)); align-items:center; margin:var(--space-8) 0 var(--space-16); }
+.apps-grid .app-tile { position:relative; width:var(--poster-w); min-height:calc(150 * var(--unit)); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--space-8); padding:var(--space-16) calc(12 * var(--unit)); background:var(--surface); border:1px solid var(--border); border-radius:calc(16 * var(--unit)); }
+.app-tile.selected { border-color:var(--primary); background:var(--raised); }
+.app-tile.hidden-app { opacity:.6; }
+.app-initial { width:calc(64 * var(--unit)); height:calc(64 * var(--unit)); display:grid; place-items:center; border-radius:calc(14 * var(--unit)); background:var(--raised); color:var(--focus); font-size:calc(32 * var(--unit)); font-weight:bold; }
+.app-name { max-width:100%; font-size:calc(20 * var(--unit)); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.app-badge { position:absolute; top:calc(8 * var(--unit)); right:calc(12 * var(--unit)); font-size:calc(18 * var(--unit)); color:var(--focus); }

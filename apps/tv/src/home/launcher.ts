@@ -16,12 +16,15 @@ export interface AppCatalogPort {
 }
 
 /** Couch TV HIDE: system entries left out of the launcher by name. */
-export const SYSTEM_NAMES = /^(e-Manual|Security Center|Samsung Promotion|Smarthub Connection Test)$/i;
+export const SYSTEM_NAMES = /^(e-Manual|User Guide|Security Center|Samsung Promotion|Smarthub Connection Test|Self Diagnosis)$/i;
 /** Haven SAMSUNG_HIDDEN, abridged: platform namespaces and background pieces, with user-facing Samsung apps kept. */
 export const SYSTEM_IDS = new RegExp(
   '^(org\\.volt\\.|org\\.tizen\\.(?!browser$|netflix|primevideo$)|ise-|ug-|d75857a5-)' +
   '|[Ss]ervice$|[Dd]aemon|Preview$|syspopup|[Hh]elper$|AdPlayer|AdSuite|[Kk]eyboard|\\.OTApp$' +
-  '|^com\\.samsung\\.tv\\.(?!store$|SmartThingsApp$|aria-video$|tvplus$|gaminghub$)|^com\\.samsung\\.tizen\\.');
+  '|^com\\.samsung\\.tv\\.(?!store$|SmartThingsApp$|aria-video$|tvplus$|gaminghub$)|^com\\.samsung\\.tizen\\.' +
+  // Observed on UE50M70HAUXXH (Tizen 10, 2026-12-03): hospitality, maintenance and firmware modules
+  // that the platform does not mark hidden.
+  '|^com\\.samsung\\.(?!tv\\.)|^Com\\.Samsung\\.|^(ep-|csapi-|lib-|emergency-|p2p-|signlanguage-|samsung-easy-support$|test-)|^[0-9]{4}ePop|^[0-9]{2}emanual');
 /** Couch TV STORE: a 10-character package id suggests a store app. A display hint only, never a trust decision. */
 export const STORE_PACKAGE = /^[A-Za-z0-9]{10}$/;
 /** appControl operations LORI Home may use in shortcuts (DEC-21/22 handoff). Plex eden_resume stays out. */

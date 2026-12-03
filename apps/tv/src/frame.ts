@@ -36,9 +36,9 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
   const closeButton = button('closeMenu','close-menu'); closeButton.id='frame-close-menu'; sidebar.append(closeButton);
   const nav = element('nav',undefined,'nav'); named.push({node:nav,attr:'aria-label',key:'navigation'});
   const navButtons = new Map<string,HTMLButtonElement>();
-  for (const key of ['home','live','guide','sports','movies','series','search','favorites','watchlist','profiles','settings'] as const) {
+  for (const key of ['home','live','guide','sports','movies','series','search','favorites','watchlist','apps','profiles','settings'] as const) {
     const control = button(key,'nav-item'); control.id = `frame-nav-${key}`;
-    if (!(NAV_SCREENS as readonly string[]).includes(key) || (LIVE_SCREENS.has(key as NavScreen) && !services.live) || (key === 'profiles' && !services.profiles)) { control.disabled = true; named.push({node:control,attr:'title',key:'later'}); }
+    if (!(NAV_SCREENS as readonly string[]).includes(key) || (LIVE_SCREENS.has(key as NavScreen) && !services.live) || (key === 'profiles' && !services.profiles) || (key === 'apps' && !services.apps)) { control.disabled = true; named.push({node:control,attr:'title',key:'later'}); }
     navButtons.set(key,control); nav.append(control);
   }
   sidebar.append(nav);

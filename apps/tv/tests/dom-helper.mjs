@@ -4,7 +4,7 @@ import nodeCrypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { stage } from '../scripts/lib.mjs';
-export async function boot(storage, bundle = path.join(stage,'app.js')) {
+export async function boot(storage, bundle = path.join(stage,'app.js'), extra = {}) {
   let doc;
   class Element {
     constructor(tag) { this.tagName=tag.toUpperCase(); this.children=[]; this.attributes={}; this.listeners={}; this.dataset={}; this.hidden=false; this.disabled=false; this.inert=false; this.scrollTop=0; this.textContent=''; this.classList={add:c=>{this.className=[this.className,c].filter(Boolean).join(' ');}}; this.value=''; this.style={values:{},setProperty:(k,v)=>{this.style.values[k]=v;}}; }
@@ -30,6 +30,7 @@ export async function boot(storage, bundle = path.join(stage,'app.js')) {
   // '*' is only needed for ID lookup, never UI navigation.
   doc.getElementById=id=>{function find(n){if(n.id===id)return n;for(const c of n.children){const hit=find(c);if(hit)return hit;}return null;}return find(body);};
   const win={localStorage:storage,innerWidth:1600,innerHeight:900,listeners:{},addEventListener(k,fn){(this.listeners[k]??=[]).push(fn);},removeEventListener(k,fn){this.listeners[k]=(this.listeners[k]??[]).filter(f=>f!==fn);}};
+  Object.assign(win, extra.window ?? {});
   doc.listeners={};doc.addEventListener=win.addEventListener;doc.removeEventListener=win.removeEventListener;
   let clock=0;
   const context={document:doc,window:win,HTMLElement:Element,performance:{now:()=>clock},structuredClone,TextDecoder,URL,setTimeout,clearTimeout,console,crypto:{getRandomValues:a=>{a.set(nodeCrypto.randomBytes(a.length));return a;}},__utf8:t=>[...Buffer.from(t,'utf8')]};
