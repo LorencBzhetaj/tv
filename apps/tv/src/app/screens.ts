@@ -15,12 +15,13 @@ import type { CatalogService } from './catalog-service';
 import type { LiveService } from '../live/live-service';
 import type { SourceRegistry, AddError, SourceStatus } from '../sources/source-registry';
 import type { Handoff, HandoffResult } from '../home/handoff';
+import { kidsVisible, PROFILE_LIMITS, type Profile } from '../profiles/profiles';
 
 /** Samsung IME keys (S1 K1-1 measured Done = 65376). */
 export const IME_DONE = 65376, IME_CANCEL = 65385;
-export type Screen = 'home' | 'live' | 'guide' | 'movies' | 'series' | 'search' | 'watchlist' | 'settings' | 'details' | 'sources';
+export type Screen = 'home' | 'live' | 'guide' | 'movies' | 'series' | 'search' | 'watchlist' | 'profiles' | 'settings' | 'details' | 'sources';
 export type NavScreen = Exclude<Screen, 'details' | 'sources'>;
-export const NAV_SCREENS: readonly NavScreen[] = ['home', 'live', 'guide', 'movies', 'series', 'search', 'watchlist', 'settings'];
+export const NAV_SCREENS: readonly NavScreen[] = ['home', 'live', 'guide', 'movies', 'series', 'search', 'watchlist', 'profiles', 'settings'];
 /** Live and Guide need a live source; without one (production today) their nav items stay disabled. */
 export const LIVE_SCREENS: ReadonlySet<NavScreen> = new Set(['live', 'guide']);
 const hhmm = (ms: number) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -42,6 +43,15 @@ export interface AppServices {
   sources?: SourceRegistry | null;
   /** Official-app handoff (M6). Null when the platform has no application API (PC preview). */
   handoff?: Handoff | null;
+  /** Profiles (M7). The parental PIN gate is not enabled until ADR-006/DEC-12 is decided (pinSet() false). */
+  profiles?: ProfilesService | null;
+}
+export interface ProfilesService {
+  list(): Promise<Profile[]>; active(): Promise<Profile>;
+  create(name: string, kids: boolean): Promise<Profile | { error: 'LIMIT' | 'NAME' }>;
+  remove(id: string): Promise<boolean>;
+  switchTo(id: string): Promise<'ok' | 'PIN_REQUIRED' | 'UNKNOWN'>;
+  pinSet(): boolean;
 }
 export interface ScreenFrame {
   container: HTMLElement;
@@ -59,6 +69,8 @@ export interface ScreenFrame {
   play(entry: CatalogEntry, action: Extract<PrimaryAction, { kind: 'play' }>): void;
   /** Open a live channel in the player (zapping continues there). */
   playLive(channelId: string): void;
+  /** The active profile changed: per-profile frame state (quality) reloads. */
+  profileChanged(): void;
 }
 
 export function createScreens(f: ScreenFrame, s: AppServices) {
@@ -118,11 +130,20 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     clear(f.container);
     f.showing(screen, navOf(screen));
     let rows: string[][] = [], initial: string | null = null;
-    const entries = s.catalog.entries;
+    const active = s.profiles ? await s.profiles.active() : null, kids = !!active?.kids;
+    if (mine !== seq) return;
+    // Kids profiles fail closed (T05-01): only titles with an explicit kids-safe certification. The
+    // catalog has no certification data yet, so a kids profile shows nothing rather than guessing.
+    const entries = kids ? s.catalog.entries.filter(e => kidsVisible(e, () => null)) : s.catalog.entries;
+    if (kids && screen !== 'profiles' && screen !== 'settings' && screen !== 'sources') f.container.append(el('p', 'muted kids-note', format(f.locale(), 'kidsActive', active!.name)));
     if (screen === 'home') {
       const model = homeModel(entries, { continueWatching: continueWatching(progress, s.catalog.episodes, s.now()), progress, watchlist });
       for (const r of model.rails) rows.push(rail(t(r.id === 'live' ? 'live' : r.id), r.cards, `rail-${r.id}`));
       if (!model.rails.length) f.container.append(el('p', 'empty', t('emptyLibrary')));
+    } else if ((screen === 'live' || screen === 'guide') && kids) {
+      f.container.append(el('p', 'empty', t('kidsNoLive')));
+    } else if (screen === 'profiles' && s.profiles) {
+      rows = await renderProfiles(s.profiles, active!, mine);
     } else if ((screen === 'live' || screen === 'guide') && s.live) {
       rows = screen === 'live' ? renderLive(s.live) : renderGuide(s.live);
     } else if (screen === 'live' || screen === 'guide') {
@@ -136,7 +157,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       const list = watchlist.flatMap(w => { const e = s.catalog.get(w.workKey); return e ? [plain(e)] : []; });
       if (!list.length) f.container.append(el('p', 'empty', t('emptyWatchlist')));
       rows = grid(list, 'grid-watchlist');
-    } else if (screen === 'search') rows = await renderSearch(mine);
+    } else if (screen === 'search') rows = kids ? [] : await renderSearch(mine);
     else if (screen === 'settings') {
       rows = f.settingsRows();
       if (s.sources) { const b = btn('settings-sources', t('manageSources')); b.addEventListener('click', () => { void go('sources'); }); f.container.append(b); rows = [['settings-sources'], ...rows]; }
@@ -250,6 +271,54 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     form(t('srcAddM3u'), [mName, mUrl], 'm3u-add', () => reg.addM3u(mName.input.value, mUrl.input.value));
     const xName = field('xt-name', t('srcName')), xServer = field('xt-server', t('srcServer'), 'url'), xUser = field('xt-user', t('srcUsername')), xPass = field('xt-pass', t('srcPassword'), 'password');
     form(t('srcAddXtream'), [xName, xServer, xUser, xPass], 'xt-add', async () => { const r = await reg.addXtream(xName.input.value, xServer.input.value, xUser.input.value, xPass.input.value); xPass.input.value = ''; return r; });
+    return rows;
+  }
+
+  /** Profiles (M7): pick, add (optionally kids), two-step remove. Honest about the missing PIN gate. */
+  async function renderProfiles(p: ProfilesService, active: Profile, mine: number): Promise<string[][]> {
+    const list = await p.list(); if (mine !== seq) return [];
+    const rows: string[][] = [], row = el('div', 'profile-row'), ids: string[] = [];
+    if (!p.pinSet()) f.container.append(el('p', 'muted', t('pinNotEnabled')));
+    list.forEach((x, i) => {
+      const b = btn(`profile-${i}`, '', `profile${x.id === active.id ? ' active' : ''}`);
+      b.append(el('span', 'profile-avatar', x.name.slice(0, 1).toUpperCase()), el('span', 'profile-name', x.name));
+      if (x.kids) b.append(el('span', 'badge', t('kids')));
+      b.setAttribute('aria-pressed', String(x.id === active.id));
+      b.addEventListener('click', async () => {
+        const r = await p.switchTo(x.id);
+        if (r !== 'ok') { f.status(t(r === 'PIN_REQUIRED' ? 'pinRequired' : 'profileUnknown')); return; }
+        f.profileChanged(); await go('home'); f.status(format(f.locale(), 'profileSwitched', x.name));
+      });
+      row.append(b); ids.push(b.id);
+    });
+    f.container.append(row); rows.push(ids);
+    const others = list.filter(x => x.id !== 'default' && x.id !== active.id);
+    if (others.length) {
+      const rm = el('div', 'chips'), rmIds: string[] = [];
+      others.forEach((x, i) => {
+        const b = btn(`profile-remove-${i}`, pendingRemove === x.id ? t('srcConfirmRemove') : format(f.locale(), 'removeProfile', x.name), 'chip');
+        b.addEventListener('click', async () => {
+          if (pendingRemove !== x.id) { pendingRemove = x.id; b.textContent = t('srcConfirmRemove'); return; }
+          pendingRemove = null; await p.remove(x.id); f.status(t('profileRemoved')); await render('profile-0', true);
+        });
+        rm.append(b); rmIds.push(b.id);
+      });
+      f.container.append(rm); rows.push(rmIds);
+    }
+    if (list.length < PROFILE_LIMITS.max) {
+      const sec = el('section', 'source-form'), name = field('profile-name', t('srcName'));
+      let kidsOn = false;
+      const kidsBtn = btn('profile-kids', '', 'quiet'); const kl = () => { kidsBtn.textContent = `${t('kidsProfile')}: ${kidsOn ? t('yes') : t('no')}`; kidsBtn.setAttribute('aria-pressed', String(kidsOn)); }; kl();
+      kidsBtn.addEventListener('click', () => { kidsOn = !kidsOn; kl(); });
+      const add = btn('profile-add', t('addProfile'), 'primary');
+      add.addEventListener('click', async () => {
+        const r = await p.create(name.input.value, kidsOn);
+        if ('error' in r) { f.status(t(r.error === 'NAME' ? 'srcErrName' : 'profileLimit')); return; }
+        f.status(format(f.locale(), 'profileAdded', r.name)); await render('profile-0', true);
+      });
+      sec.append(el('h3', '', t('addProfile')), name.wrap, kidsBtn, add); f.container.append(sec);
+      rows.push([name.input.id], [kidsBtn.id], [add.id]);
+    }
     return rows;
   }
 

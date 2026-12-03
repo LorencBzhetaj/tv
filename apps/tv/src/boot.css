@@ -130,3 +130,10 @@ video.player-surface { background:#000; object-fit:contain; }
 .field-label { color:var(--muted); font-size:calc(18 * var(--unit)); }
 .field-input { font:inherit; padding:calc(12 * var(--unit)) var(--space-16); color:var(--text); background:var(--raised); border:1px solid var(--border); border-radius:calc(10 * var(--unit)); }
 .field-input:focus { outline:calc(3 * var(--unit)) solid var(--focus); outline-offset:calc(4 * var(--unit)); }
+/* Profiles (M7). */
+.profile-row { display:flex; gap:var(--space-24); flex-wrap:wrap; margin:var(--space-16) 0; }
+.profile { display:flex; flex-direction:column; align-items:center; gap:var(--space-8); width:calc(200 * var(--unit)); padding:var(--space-16); background:var(--surface); border:1px solid var(--border); border-radius:calc(16 * var(--unit)); }
+.profile.active { border-color:var(--primary); background:var(--raised); }
+.profile-avatar { display:flex; align-items:center; justify-content:center; width:calc(96 * var(--unit)); height:calc(96 * var(--unit)); border-radius:50%; background:linear-gradient(160deg,#1b3352,#1672ed); font-size:calc(44 * var(--unit)); font-weight:bold; }
+.profile-name { font-size:calc(22 * var(--unit)); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.kids-note { margin:0 0 var(--space-16); }

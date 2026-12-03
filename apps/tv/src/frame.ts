@@ -27,7 +27,8 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
   const menuButton = button('menu','menu-button'); menuButton.id = 'frame-menu'; menuButton.setAttribute('aria-controls','frame-sidebar'); header.append(menuButton,brand());
   const headerActions = element('div',undefined,'header-actions');
   const searchButton = button('search','quiet'); searchButton.id = 'frame-header-search';
-  const profilesButton = button('profiles','quiet'); profilesButton.disabled = true; named.push({node:profilesButton,attr:'title',key:'later'});
+  const profilesButton = button('profiles','quiet'); profilesButton.id = 'frame-header-profiles';
+  if (!services.profiles) { profilesButton.disabled = true; named.push({node:profilesButton,attr:'title',key:'later'}); }
   headerActions.append(searchButton,profilesButton); header.append(headerActions);
   const sidebar = element('aside',undefined,'sidebar'); sidebar.id = 'frame-sidebar'; sidebar.append(brand());
   const closeButton = button('closeMenu','close-menu'); closeButton.id='frame-close-menu'; sidebar.append(closeButton);
@@ -35,7 +36,7 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
   const navButtons = new Map<string,HTMLButtonElement>();
   for (const key of ['home','live','guide','sports','movies','series','search','favorites','watchlist','profiles','settings'] as const) {
     const control = button(key,'nav-item'); control.id = `frame-nav-${key}`;
-    if (!(NAV_SCREENS as readonly string[]).includes(key) || (LIVE_SCREENS.has(key as NavScreen) && !services.live)) { control.disabled = true; named.push({node:control,attr:'title',key:'later'}); }
+    if (!(NAV_SCREENS as readonly string[]).includes(key) || (LIVE_SCREENS.has(key as NavScreen) && !services.live) || (key === 'profiles' && !services.profiles)) { control.disabled = true; named.push({node:control,attr:'title',key:'later'}); }
     navButtons.set(key,control); nav.append(control);
   }
   sidebar.append(nav);
@@ -77,7 +78,8 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
     const content=()=>firstContent?focus.anchor(scope,'content',firstContent):'frame-menu';
     return [
       node('frame-menu','header',{down:content,right:'frame-header-search',left:`frame-nav-${current}`}),
-      node('frame-header-search','header',{left:'frame-menu',down:content}),
+      node('frame-header-search','header',{left:'frame-menu',right:'frame-header-profiles',down:content}),
+      node('frame-header-profiles','header',{left:'frame-header-search',down:content}),
       ...navIds.map((id,i)=>node(id,'sidebar',{...(i?{up:navIds[i-1]!}:{}),...(navIds[i+1]?{down:navIds[i+1]!}:{}),right:content})),
     ];
   }
@@ -125,6 +127,7 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
     status:text=>{status.textContent=text;},
     play:(entry,action)=>{if(player)void player.play(entry,action.workKey,action.startMs);},
     playLive:id=>{if(player&&services.live)void player.playLive(services.live,id);},
+    profileChanged:()=>{void services.stores.ranking.get(services.profileId()).then(p=>{qualityValue=p.qualityCap===1080?'1080':p.qualityCap===720?'720':'auto';render();}).catch(()=>undefined);},
   },services);
   const player=options.player?createPlayerView({parent:frame,focus,locale:()=>prefs.locale,services,host:options.player,
     covering:on=>{covered=on;frame.dataset.player=on?'open':'closed';document.documentElement.dataset.player=on?'open':'closed';render();},
@@ -158,6 +161,7 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
   menuButton.addEventListener('click',()=> { focus.sync(menuButton.id);if (prefs.viewMode === 'full') setMenu(!menuOpen); else focus.focus(`frame-nav-${currentNav}`); });
   closeButton.addEventListener('click',()=>setMenu(false)); scrim.addEventListener('click',()=>{if(dialog)closeDialog();else setMenu(false);});
   searchButton.addEventListener('click',()=>goTo('search'));
+  profilesButton.addEventListener('click',()=>goTo('profiles'));
   for (const screen of NAV_SCREENS) navButtons.get(screen)!.addEventListener('click',()=>goTo(screen));
   view.addEventListener('change',()=>setView(view.value));
   locale.addEventListener('change',()=>setLocale(locale.value));

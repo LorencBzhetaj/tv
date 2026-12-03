@@ -20,6 +20,7 @@ import { sha256Text } from './util/sha256';
 import { createLiveService } from './live/live-service';
 import { syntheticLive } from './live/synthetic-fixture';
 import { createSourceRegistry } from './sources/source-registry';
+import { createProfiles } from './profiles/profiles';
 import { SessionCredentialStore } from './storage/credentials';
 
 declare const __LORI_BUNDLED_CATALOG__: string;
@@ -65,8 +66,13 @@ async function start(): Promise<void> {
   // M5: the user's own sources are saved but never fetched or played: this build's network gate is closed
   // (connect-src 'none', no internet privilege). Credentials stay in memory until KeyManager is enabled.
   const sources = createSourceRegistry({ kv, credentials: new SessionCredentialStore(), networkAllowed: () => false, allowPrivateHttp: () => false, now: () => new Date().toISOString() });
-  mountFrame(host, { build: 'dev', live, sources, handoff: createHandoff(tizenAppCatalog(window as never)), catalog: createCatalogService(parts), stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
-    profileId: () => 'default', now: () => new Date().toISOString() }, { storage, player });
+  // M7 profiles: every store is keyed by the active profile id. No PIN gate until ADR-006 (pinSet false).
+  const profileStore = createProfiles({ kv, now: () => new Date().toISOString(), newId: () => `p-${Math.random().toString(36).slice(2, 12)}` });
+  let activeProfile = (await profileStore.active()).id;
+  const profiles = { list: profileStore.list, active: profileStore.active, create: profileStore.create, remove: profileStore.remove, pinSet: () => false,
+    async switchTo(id: string) { const r = await profileStore.switchTo(id, false, false); if (r === 'ok') activeProfile = id; return r; } };
+  mountFrame(host, { build: 'dev', live, sources, profiles, handoff: createHandoff(tizenAppCatalog(window as never)), catalog: createCatalogService(parts), stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
+    profileId: () => activeProfile, now: () => new Date().toISOString() }, { storage, player });
   bootStatus.dataset.state = 'ready';
 }
 void start().catch(error => { const s = document.getElementById('boot-status'); if (s) { s.textContent = `LORI TV Dev failed to start: ${String((error as Error)?.message ?? error)}`; s.className = ''; } });
