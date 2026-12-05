@@ -5,18 +5,18 @@ export const IMAGE_SIZES = Object.freeze({ poster: 'w342', backdrop: 'w780', pro
 /** Certification lookup order for the kids filter (Albania first, then UK, then US). */
 export const CERT_COUNTRIES = Object.freeze(['AL', 'GB', 'US']);
 
-const str = (v, max = 4000) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '');
-const year = d => { const y = Number(String(d ?? '').slice(0, 4)); return Number.isInteger(y) && y > 1800 ? y : null; };
+export const str = (v, max = 4000) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '');
+export const year = d => { const y = Number(String(d ?? '').slice(0, 4)); return Number.isInteger(y) && y > 1800 ? y : null; };
 const isoDate = d => (/^\d{4}-\d\d-\d\d$/.test(String(d ?? '')) ? d : null);
 const id = v => (Number.isSafeInteger(v) && v > 0 ? v : null);
-const rating = x => (typeof x?.vote_average === 'number' && x.vote_average >= 0 && x.vote_average <= 10 && Number.isInteger(x.vote_count) && x.vote_count > 0 ? { value: Math.round(x.vote_average * 10) / 10, votes: x.vote_count } : null);
+export const rating = x => (typeof x?.vote_average === 'number' && x.vote_average >= 0 && x.vote_average <= 10 && Number.isInteger(x.vote_count) && x.vote_count > 0 ? { value: Math.round(x.vote_average * 10) / 10, votes: x.vote_count } : null);
 
 export function imageBase(configuration) {
   const base = configuration?.images?.secure_base_url;
   if (typeof base !== 'string' || !/^https:\/\/[a-z0-9.-]+\/[^\s?#]*$/i.test(base)) throw new Error('TMDB_CONFIGURATION');
   return base.endsWith('/') ? base : base + '/';
 }
-const img = (base, size, p) => (typeof p === 'string' && /^\/[A-Za-z0-9._-]+\.(jpg|jpeg|png|webp)$/i.test(p) ? `${base}${size}${p}` : null);
+export const img = (base, size, p) => (typeof p === 'string' && /^\/[A-Za-z0-9._-]+\.(jpg|jpeg|png|webp)$/i.test(p) ? `${base}${size}${p}` : null);
 
 export function genreMap(...lists) { const m = new Map(); for (const l of lists) for (const g of l?.genres ?? []) if (id(g.id) && str(g.name)) m.set(g.id, str(g.name, 60)); return m; }
 
