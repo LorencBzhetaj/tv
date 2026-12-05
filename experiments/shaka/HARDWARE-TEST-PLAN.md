@@ -17,7 +17,7 @@
 | SH-03 | Seek | Seek to 30 s; `seeked` time | Lands at ≥30 s within 2 s | **Yes** |
 | SH-04 | Audio and subtitle tracks | Lab rows `-audio`/`-subs` (they run only when the fixture has them) | Switch without a stall | No (phase 1 fixture has one audio track and no subs; recorded as not exercised) |
 | SH-05 | MPEG-TS HLS (transmux) | Same as SH-02 on the TS variant | First frame under 4 s, no stall | **Yes** (most IPTV is TS) |
-| SH-06 | Dropped frames | `getVideoPlaybackQuality` after 4 s at 1080p25 | Dropped under 1 % | **Yes** |
+| SH-06 | Dropped frames | `getVideoPlaybackQuality` after 4 s at 1080p25 (TV reports 0/0); alternative used 2026-12-05: `currentTime` drift and stall count over 25 s, since `requestVideoFrameCallback` delivers no callbacks on the hardware plane | Dropped under 1 %, or by clock: drift under 100 ms and no stall | **Yes** |
 | SH-07 | Synthetic live | `lori-lab:` playlist sliding window, 20 s watch | `isLive`, advances ≥15 s, no stall at the loop discontinuity | **Yes** |
 | SH-08 | Startup vs AVPlay | Compare SH-02 first frame with the AVPlay pilot (P2 evidence) | Within +1 s of AVPlay | No (informs UX) |
 | SH-09 | Back release | `player.destroy()` time per row (`-release`) | Under 1 s, and the video surface is cleared | **Yes** (UI_UX_SPEC Back barrier) |
