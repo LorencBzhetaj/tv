@@ -32,6 +32,8 @@ export const NAV_SCREENS: readonly NavScreen[] = ['home', 'live', 'guide', 'spor
 /** Live and Guide need a live source; without one (production today) their nav items stay disabled. */
 export const LIVE_SCREENS: ReadonlySet<NavScreen> = new Set(['live', 'guide']);
 /** Package-local artwork only (img-src 'self'); remote image URLs are never rendered. */
+/** Labelled test fixtures (title ends in '[Test]') sort after every real title in the grids. */
+export const testLast = (e: { title: string }): number => (e.title.endsWith('[Test]') ? 1 : 0);
 const LOCAL_IMAGE = /^media\/tmdb\/[A-Za-z0-9_.-]+$/;
 /** Results refresh delay while typing; the typed text itself appears immediately (the field is never rebuilt). */
 export const SEARCH_DEBOUNCE_MS = 150;
@@ -189,7 +191,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       f.container.append(el('p', 'empty', t('noChannels')));
     } else if (screen === 'movies' || screen === 'series') {
       const kind = screen === 'movies' ? 'movie' : 'series';
-      const list = entries.filter(e => e.kind === kind).sort((a, b) => (a.availability === 'playable' ? 0 : 1) - (b.availability === 'playable' ? 0 : 1) || a.title.localeCompare(b.title, 'en'));
+      const list = entries.filter(e => e.kind === kind).sort((a, b) => (a.availability === 'playable' ? 0 : 1) - (b.availability === 'playable' ? 0 : 1) || testLast(a) - testLast(b) || a.title.localeCompare(b.title, 'en'));
       // Discovery rails (TMDB metadata): trending, popular, top rated. Info only; Play appears only with a verified source.
       const suffix = screen === 'movies' ? '-movies' : '-series', allowed = new Set(entries.map(e => e.workKey));
       const discovery = s.catalog.discovery.filter(r => r.id.endsWith(suffix));
@@ -296,7 +298,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       b.append(el('span', 'ch-number', score), el('span', 'ch-name', `${e.home} – ${e.away}`));
       const where = matches.length ? matches.map(m => m.channelName + (m.playable ? '' : ` (${t('unavailable')})`)).join(', ') : t('sportsNoChannel');
       b.append(el('span', 'ch-info', `${e.sport} · ${e.competition} · ${where}`));
-      b.addEventListener('click', () => { if (target && s.live) watchChannel(s.live, target.channelId); else f.status(!matches.length ? t('sportsNoChannel') : (e.status === 'live' || watchTarget(e, matches.map(m => ({ ...m, playable: true })), Date.parse(s.now()))) ? t('channelUnavailable') : t('sportsNotLive')); });
+      b.addEventListener('click', () => { if (target && s.live) watchChannel(s.live, target.channelId); else f.status(e.status === 'finished' ? t('sportsEnded') : e.status === 'cancelled' ? t('sportsCancelled') : !matches.length ? t('sportsNoChannel') : (e.status === 'live' || watchTarget(e, matches.map(m => ({ ...m, playable: true })), Date.parse(s.now()))) ? t('channelUnavailable') : t('sportsNotLive')); });
       box.append(b); rows.push([id]);
     });
     f.container.append(box);

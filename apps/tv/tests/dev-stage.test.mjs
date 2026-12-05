@@ -36,6 +36,9 @@ test('dev app boots: test clip playable, rights-pending titles metadata-only wit
   app.get('frame-nav-movies').fire('click'); await settle();
   const titles = [0, 1, 2, 3].map(i => app.get(`grid-movies-${i}`).children[1].textContent);
   assert.deepEqual(titles, ['LORI Test Clip', 'LORI Track Test', 'Night of the Living Dead', 'Tears of Steel']);
+  const all = []; for (let i = 0; app.get(`grid-movies-${i}`); i++) all.push(app.get(`grid-movies-${i}`).children[1].textContent);
+  const firstTest = all.findIndex(t => t.endsWith('[Test]'));
+  assert.ok(firstTest === -1 || all.slice(firstTest).every(t => t.endsWith('[Test]')), 'labelled [Test] fixtures sort after every real title (TV regression 2026-12-05)');
   app.get('grid-movies-2').fire('click'); await settle();
   assert.equal(app.get('details-primary'), null, 'metadata never makes a title playable');
   assert.equal(app.get('details-sources'), null);

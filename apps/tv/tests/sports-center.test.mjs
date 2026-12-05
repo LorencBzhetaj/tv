@@ -62,4 +62,6 @@ test('Sports screen (dev app, test fixture): tabs, mapped channels, Watch opens 
   assert.match(app.get('frame-status').textContent, /not available|nuk/i, 'live event on a blocked channel: "not available", not "not live yet" (TV regression 2026-12-05)');
   app.get('sports-tab-results').fire('click'); await settle();
   assert.match(text('sports-ev-1'), /Result n\/a|Pa rezultat/, 'finished without score is not invented');
+  app.get('sports-ev-0').fire('click'); await settle();
+  assert.match(app.get('frame-status').textContent, /ended|përfunduar/i, 'finished event: "ended", not "not live yet" (TV regression 2026-12-05, second pass)');
 });
