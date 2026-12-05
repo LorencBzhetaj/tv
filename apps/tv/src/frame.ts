@@ -179,7 +179,7 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
     if(editing&&action!=='back'&&action!=='up'&&action!=='down')return false;
     if(action==='back'){
       if(editing&&event.key==='Backspace')return false;
-      navigation.back({dismissModal:()=>{if(dialog){closeDialog();return true;}if(player?.back())return true;return screens.closeSources();},dismissMenu:()=>{if(!menuOpen)return false;setMenu(false);return true;},restore:entry=>{void screens.restore(entry);},requestExit:()=>{if(screens.screen()!=='home')void screens.go('home');else openDialog('exit');}},performance.now());return true;
+      navigation.back({dismissModal:()=>{if(dialog){closeDialog();return true;}if(player?.back())return true;return screens.closeSources()||screens.searchBack();},dismissMenu:()=>{if(!menuOpen)return false;setMenu(false);return true;},restore:entry=>{void screens.restore(entry);},requestExit:()=>{if(screens.screen()!=='home')void screens.go('home');else openDialog('exit');}},performance.now());return true;
     }
     if(player?.media(action))return true;
     if(action==='menu'){if(!dialog&&!covered){if(prefs.viewMode==='full')setMenu(!menuOpen);else focus.focus(`frame-nav-${currentNav}`);}return true;}

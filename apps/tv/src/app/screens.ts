@@ -88,7 +88,7 @@ export interface ScreenFrame {
 }
 
 export function createScreens(f: ScreenFrame, s: AppServices) {
-  let detailsSeason: number | null = null, searchSeq = 0, searchStale = false, nativeKeyboard = false, oskRows: string[][] = [], searchTimer: ReturnType<typeof setTimeout> | null = null;
+  let detailsSeason: number | null = null, searchSeq = 0, searchStale = false, nativeKeyboard = false, oskRows: string[][] = [], oskLast = 'osk-1-0', searchTimer: ReturnType<typeof setTimeout> | null = null;
   let screen: Screen = 'home', detailsKey: WorkKey | null = null, query = '', seq = 0, sourcesOpen = false;
   const t = (key: MessageKey) => translate(f.locale(), key);
   const navOf = (x: Screen): NavScreen => (x === 'details' ? (f.navigation.current.state.from as NavScreen | undefined) ?? 'home' : x === 'sources' ? 'settings' : x);
@@ -558,6 +558,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   /** The LORI keyboard: mounted once per Search render; keys edit the same field through the same debounce. */
   function renderKeyboard(input: HTMLInputElement, results: HTMLElement): HTMLElement {
     const pad = el('div', 'osk'); pad.id = 'search-osk'; oskRows = [];
+    pad.addEventListener('focusin', e => { const id = (e.target as HTMLElement | null)?.id; if (id && id.startsWith('osk-')) oskLast = id; });
     const edit = (next: string) => { query = next.slice(0, QUERY_MAX); input.value = query; scheduleSearch(); };
     const key = (id: string, label: string, run: () => void, cls = 'osk-key') => { const b = btn(id, label, cls); b.addEventListener('click', run); return b; };
     OSK_ROWS.forEach((chars, r) => {
@@ -676,6 +677,18 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
 
   return {
     go, restore, closeSources,
+    /**
+     * Back inside Search with the LORI keyboard (UI_UX_SPEC Global Search: "Back closes keyboard first, preserves
+     * query; next returns origin"): from a result or suggestion, focus returns to the last key used and the query
+     * stays. Returns whether Back was consumed.
+     */
+    searchBack(): boolean {
+      if (screen !== 'search' || nativeKeyboard) return false;
+      const a = document.activeElement as HTMLElement | null;
+      if (!a || !document.getElementById('search-results')?.contains(a)) return false;
+      f.focus.focus(document.getElementById(oskLast) ? oskLast : 'osk-1-0');
+      return true;
+    },
     /** Re-render in place (language change, playback finished) keeping focus and scroll. */
     refresh: (preferred?: string | null) => render(preferred ?? (document.activeElement as HTMLElement | null)?.id ?? null, true),
     screen: () => screen,
