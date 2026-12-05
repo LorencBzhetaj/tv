@@ -66,7 +66,7 @@ test('command schema matches the relay: same WorkKey rules, no URLs, exact shape
   assert.throws(() => remoteRelayOrigin('http://192.168.1.10:8787'), /LORI_REMOTE_RELAY/);
 });
 
-function fakes({ allowPair = true, allowSend = true, allowSource = true, kids = false, player = false, persist, connectFails = null } = {}) {
+function fakes({ allowPair = true, allowSend = true, allowSource = true, kids = false, player = false, persist, connectFails = null, cast = null, allowCast = true } = {}) {
   const timers = [], added = [];
   let tvToken = null;
   const calls = [], notices = [], decisions = [], results = [], revoked = [];
@@ -89,6 +89,7 @@ function fakes({ allowPair = true, allowSend = true, allowSource = true, kids = 
     lookup: k => (k === 'm:tmdb:1' ? { title: 'Big Buck Bunny' } : null), openWork: k => calls.push(['open', k]), restricted: async () => kids,
     openDetails: k => { calls.push(['details', k]); return k === 'm:tmdb:1'; }, addSource: async req => { added.push(req); return { ok: true }; },
   };
+  if (cast) { target.castUrl = async (url, host) => { calls.push(['cast', url, host]); return cast(url); }; ui.confirmCast = async (...a) => { calls.push(['confirmCast', ...a]); return allowCast; }; }
   const client = rc.createRelayClient({ transport, target, ui, relayOrigin: 'https://relay.example', ...(persist ? { persist } : {}), setTimer: (fn, ms) => timers.push([fn, ms]) });
   return { client, ui, calls, notices, decisions, results, revoked, timers, added, transport, fire: (event, data) => emit({ event, data }), answerPair: v => pairAnswer(v), allowPair };
 }
@@ -207,6 +208,42 @@ test('add source from phone: the TV shows name, kind and host only; saves after 
   const kids = await paired({ kids: true });
   cmd(kids, { type: 'add-source', kind: 'm3u', name: 'Playlist', url: LIST }); await settle();
   assert.deepEqual(kids.added, []); assert.equal(kids.notices.at(-1)[0], 'restricted');
+});
+
+test('LORI Cast URL: SSRF rules, host-only confirmation, media gate decides, kids and disabled builds refuse', async () => {
+  const { checkCastUrl } = await loadTs('src/cast/cast-url.ts');
+  assert.deepEqual(checkCastUrl('https://media.example/v/master.m3u8?token=abc'), { ok: true, url: 'https://media.example/v/master.m3u8?token=abc', host: 'media.example', format: 'hls' });
+  assert.equal(checkCastUrl('https://media.example:443/a.MP4').format, 'mp4');
+  const refused = { 'http://media.example/a.mp4': 'SCHEME', 'https://u:p@media.example/a.mp4': 'CREDENTIALS', 'https://media.example:8443/a.mp4': 'PORT',
+    'https://127.0.0.1/a.mp4': 'IP_LITERAL', 'https://2130706433/a.mp4': 'IP_LITERAL', 'https://0x7f.1/a.mp4': 'IP_LITERAL', 'https://[::1]/a.mp4': 'IP_LITERAL', 'https://169.254.169.254/latest.mp4': 'IP_LITERAL', 'https://192.168.0.7/a.m3u8': 'IP_LITERAL',
+    'https://localhost/a.mp4': 'LOCAL_NAME', 'https://nas.local/a.mp4': 'LOCAL_NAME', 'https://router/a.mp4': 'LOCAL_NAME', 'https://svc.internal/a.mp4': 'LOCAL_NAME', 'https://x.home.arpa/a.mp4': 'LOCAL_NAME',
+    'https://www.example.com/watch?v=1': 'FORMAT', 'https://media.example/a.mp4#t=1': 'INVALID', 'javascript:alert(1)': 'SCHEME', 'https://media.example/a b.mp4': 'INVALID' };
+  for (const [u, reason] of Object.entries(refused)) assert.deepEqual(checkCastUrl(u), { ok: false, reason }, u);
+  assert.equal(checkCastUrl('https://a.example/' + 'x'.repeat(2100) + '.mp4').reason, 'LENGTH');
+  const ok = relaySchema.validateCommand({ type: 'cast-url', url: 'https://media.example/a.mp4' });
+  assert.equal(ok.ok, true); assert.equal(relaySchema.validateCommand({ type: 'cast-url', url: 'http://media.example/a.mp4' }).ok, false);
+  assert.equal(relaySchema.validateCommand({ type: 'cast-url', url: 'https://media.example/a.mp4', extra: 1 }).ok, false);
+
+  const TOKEN = 'tok_9f8e7d', URL1 = `https://media.example/v/master.m3u8?token=${TOKEN}`;
+  const f = await paired({ cast: () => ({ ok: true }) });
+  cmd(f, { type: 'cast-url', url: URL1 }); await settle();
+  assert.deepEqual(f.calls.slice(-2), [['confirmCast', 'media.example', 'Pixel'], ['cast', URL1, 'media.example']]);
+  assert.deepEqual(f.notices.at(-1), ['castPlaying', 'media.example']);
+  assert.ok(!JSON.stringify(f.notices).includes(TOKEN), 'query (tokens) never shown');
+  cmd(f, { type: 'cast-url', url: 'https://192.168.0.7/a.m3u8' }); await settle();
+  assert.deepEqual(f.notices.at(-1), ['castRefused', 'IP_LITERAL']); assert.notDeepEqual(f.calls.at(-1)[0], 'confirmCast');
+  const gate = await paired({ cast: () => ({ ok: false, error: 'MEDIA_ORIGIN_NOT_APPROVED' }) });
+  cmd(gate, { type: 'cast-url', url: 'https://other.example/a.mp4' }); await settle();
+  assert.deepEqual(gate.notices.at(-1), ['castRefused', 'MEDIA_ORIGIN_NOT_APPROVED'], 'an origin the build does not approve never plays');
+  const declined = await paired({ cast: () => ({ ok: true }), allowCast: false });
+  cmd(declined, { type: 'cast-url', url: URL1 }); await settle();
+  assert.ok(!declined.calls.some(c => c[0] === 'cast'), 'declined on the TV: nothing plays');
+  const kids = await paired({ kids: true, cast: () => ({ ok: true }) });
+  cmd(kids, { type: 'cast-url', url: URL1 }); await settle();
+  assert.equal(kids.notices.at(-1)[0], 'restricted'); assert.ok(!kids.calls.some(c => c[0] === 'confirmCast'));
+  const off = await paired();
+  cmd(off, { type: 'cast-url', url: URL1 }); await settle();
+  assert.deepEqual(off.notices.at(-1), ['castRefused', 'DISABLED']);
 });
 
 test('reconnect: a dropped stream keeps approved phones, retries with backoff, and the next ready reconciles them', async () => {

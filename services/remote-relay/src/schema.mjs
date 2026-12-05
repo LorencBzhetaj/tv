@@ -89,6 +89,13 @@ export function validateCommand(x) {
       // Direct navigation to a title's Details on the TV (no playback change). A WorkKey only.
       if (!keysAre(x, ['type', 'workKey']) || !isWorkKey(x.workKey)) return fail('SCHEMA');
       return { ok: true, msg: Object.freeze({ type: 'open', workKey: x.workKey }) };
+    case 'cast-url': {
+      // LORI Cast stage 2: one direct https media URL. The relay only checks shape; the TV applies the SSRF
+      // rules and its own media-origin approval, and asks on screen before anything plays.
+      if (!keysAre(x, ['type', 'url'])) return fail('SCHEMA');
+      const url = sourceUrl(x.url, false);
+      return url && url.startsWith('https:') ? { ok: true, msg: Object.freeze({ type: 'cast-url', url }) } : fail('SCHEMA');
+    }
     case 'add-source': {
       // Add a source from the phone (roadmap item 10). The TV asks before saving; secrets are forwarded
       // once, never stored or logged here, and never sent back to any phone.

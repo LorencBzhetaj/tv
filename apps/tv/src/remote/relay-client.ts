@@ -13,6 +13,7 @@
 // network gate stays closed until DEC-24 is approved (see docs/DEC-24-NETWORK-GATE-PROPOSAL.md).
 import type { RemoteAction } from '../input/remote-input';
 import { isWorkKey } from '../identity/work-key';
+import { checkCastUrl, CAST_URL_MAX } from '../cast/cast-url';
 
 export type RelayNav = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'home';
 export type RelayMsg =
@@ -22,6 +23,7 @@ export type RelayMsg =
   | { type: 'search'; query: string }
   | { type: 'send'; workKey: string }
   | { type: 'open'; workKey: string }
+  | { type: 'cast-url'; url: string }
   | { type: 'add-source'; kind: 'm3u'; name: string; url: string }
   | { type: 'add-source'; kind: 'xtream'; name: string; server: string; username: string; password: string };
 export type SourceRequest = Extract<RelayMsg, { type: 'add-source' }>;
@@ -62,10 +64,12 @@ export interface RelayTarget {
   openDetails(workKey: string): boolean;
   /** Saves a source the user confirmed on the TV. Secrets go to the TV credential store only. */
   addSource(req: SourceRequest): Promise<{ ok: true } | { ok: false; error: string }>;
+  /** LORI Cast stage 2: plays a checked direct URL after confirmation; refuses origins the build does not approve. Absent: casting URLs is off. */
+  castUrl?(url: string, host: string): Promise<{ ok: true } | { ok: false; error: string }>;
   /** True when the active profile is a kids profile (fail closed). */
   restricted(): Promise<boolean>;
 }
-export type RelayNotice = 'paired' | 'denied' | 'ended' | 'unknownItem' | 'restricted' | 'offline' | 'online' | 'opened' | 'sourceAdded' | 'sourceFailed' | 'expired';
+export type RelayNotice = 'paired' | 'denied' | 'ended' | 'unknownItem' | 'restricted' | 'offline' | 'online' | 'opened' | 'sourceAdded' | 'sourceFailed' | 'expired' | 'castRefused' | 'castPlaying';
 export interface RelayUi {
   showCode(code: string, qrText: string, expiresAt: number, onClose: () => void): void;
   hideCode(): void;
@@ -73,6 +77,8 @@ export interface RelayUi {
   confirmSend(title: string, deviceName: string): Promise<boolean>;
   /** Shows the source name, kind and host only (never the path, query or credentials). */
   confirmSource(name: string, kind: 'm3u' | 'xtream', host: string, deviceName: string): Promise<boolean>;
+  /** Shows the host only (never the path or query, which may hold tokens). */
+  confirmCast?(host: string, deviceName: string): Promise<boolean>;
   notice(kind: RelayNotice, detail?: string): void;
 }
 
@@ -94,6 +100,7 @@ export function parseRelayCommand(x: unknown): RelayMsg | null {
   }
   if (x.type === 'send' && exact(x, ['type', 'workKey']) && isWorkKey(x.workKey)) return { type: 'send', workKey: x.workKey as string };
   if (x.type === 'open' && exact(x, ['type', 'workKey']) && isWorkKey(x.workKey)) return { type: 'open', workKey: x.workKey as string };
+  if (x.type === 'cast-url' && exact(x, ['type', 'url'])) return typeof x.url === 'string' && x.url.length <= CAST_URL_MAX ? { type: 'cast-url', url: x.url } : null; // policy check (with a reason shown) in onCommand
   if (x.type === 'add-source' && typeof x.name === 'string') {
     const name = x.name.normalize('NFC').trim();
     if (!name || [...name].length > 40 || UNSAFE_TEXT.test(name)) return null;
@@ -196,6 +203,19 @@ export function createRelayClient(o: { transport: RelayTransport; target: RelayT
           t.key('back');
         }
         if (!t.openDetails(msg.workKey)) o.ui.notice('unknownItem');
+        return;
+      }
+      case 'cast-url': {
+        // Stage 2 cast: kids fail closed; off unless the build provides a cast target and confirmation UI.
+        if (await t.restricted()) { o.ui.notice('restricted'); return; }
+        const c = checkCastUrl(msg.url);
+        if (!c.ok) { o.ui.notice('castRefused', c.reason); return; }
+        if (!t.castUrl || !o.ui.confirmCast) { o.ui.notice('castRefused', 'DISABLED'); return; }
+        const confirm = o.ui.confirmCast.bind(o.ui);
+        const yes = await withModal(() => confirm(c.host, session.deviceName), false);
+        if (!yes || !approved.has(data.sessionId)) return;
+        const r = await t.castUrl(c.url, c.host).catch(() => ({ ok: false as const, error: 'FAILED' }));
+        o.ui.notice(r.ok ? 'castPlaying' : 'castRefused', r.ok ? c.host : r.error);
         return;
       }
       case 'add-source': {

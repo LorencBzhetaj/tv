@@ -35,6 +35,7 @@ v0.1 after phase 02; v0.5 after phase 05; v0.8 after approved later modules (Pha
 **Deliverables:** cast command contract, TV cast receiver handler, PWA cast flow, casting status/error UX, threat model, integration/device tests, and design mockups for Cast Picker, Casting and Unsupported Media.
 **Exit gate:** selected video plays on TV without phone notifications/screens; unauthorized/revoked sessions fail; invalid/DRM/unsupported media fail safely; Wi-Fi loss/reconnect is handled. The implementation may be blocked by device capabilities, and must report that rather than fake support.
 **Sequence:** Phase 07 -> 07B -> 08 -> 09. v0.8 milestone requires Phase 07B acceptance as well.
+**Status (2026-12-05):** stage 1 catalog handoff = Send to TV (implemented, host tested). Stage 2 direct URL: `cast-url` command (relay schema + TV parse), `cast/cast-url.ts` SSRF rules (https/443, no credentials, no IP literals, no local names, .m3u8/.mp4 only), host-only TV confirmation, kids fail closed, plays only through the existing media-origin gate (never widens what plays), PWA "Cast a video link" — **implemented + host tested; relay not enabled (DEC-24); HW unverified.** Gallery/Local Files: feasibility-gated, not started (needs transport decision). Mirroring: Samsung Screen Mirroring/AirPlay guidance pending.
 
 
 ### v3.3 extension — Phase 07B External Media

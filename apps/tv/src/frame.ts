@@ -6,13 +6,17 @@ import { FocusManager, eligible, type FocusNode } from './focus/focus-manager';
 import { NavigationStack } from './navigation/navigation-stack';
 import { createScreens, NAV_SCREENS, LIVE_SCREENS, type AppServices, type NavScreen, type Screen } from './app/screens';
 import { createPlayerView, type PlayerHost } from './app/player-view';
+import { createLiveService } from './live/live-service';
+import { mediaOriginApproved } from './app/playback';
 
 export interface FrameOptions { storage?: PreferenceStorage | undefined; onExit?: ()=>boolean; player?: PlayerHost;
   /** Optional remote keys to register (needs the tv.inputdevice privilege; dev identity only, 2026-12-03). */
   optionalKeys?: readonly string[];
   /** Narrow app hooks for dev-only integrations (LORI Remote): open a title's Details through normal navigation. */
   expose?: (api: FrameApi) => void }
-export interface FrameApi { openDetails(workKey: string): boolean; screen(): string }
+export interface FrameApi { openDetails(workKey: string): boolean; screen(): string;
+  /** LORI Cast stage 2: plays one checked direct URL through the normal player and media gate. False when refused or busy. */
+  playUrl?(url: string, label: string): boolean }
 
 export function mountFrame(host: HTMLElement, services: AppServices, options: FrameOptions = {}): ()=>void {
   const storage = options.storage, onExit = options.onExit ?? requestApplicationExit;
@@ -210,6 +214,13 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
   // Chrome-only Home scope until the first screen render resolves its data.
   focus.register({id:'screen-home',initial:'frame-menu',fallback:'frame-menu',scrollers,nodes:chrome('screen-home',undefined,'home')});focus.activate('screen-home');
   void screens.go('home');
-  options.expose?.({ openDetails: key => { if (!services.catalog.get(key as never)) return false; if (menuOpen) setMenu(false); void screens.go('details', key as never); return true; }, screen: () => screens.screen() });
+  options.expose?.({ openDetails: key => { if (!services.catalog.get(key as never)) return false; if (menuOpen) setMenu(false); void screens.go('details', key as never); return true; }, screen: () => screens.screen(),
+    // Cast: a one-channel list through the normal player (Back, release barrier, sleep timer, final media gate).
+    playUrl: (url, label) => {
+      if (!player || frame.dataset.player === 'open' || !mediaOriginApproved(url, services.mediaApproved)) return false;
+      const one = createLiveService({ channels: [{ id: 'cast', name: label, url }], playable: u => mediaOriginApproved(u, services.mediaApproved), origin: 'user', merge: false });
+      if (menuOpen) setMenu(false);
+      void player.playLive(one, 'cast'); return true;
+    } });
   return ()=>{observer?.disconnect();disposeInput();optionalKeys.dispose();window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',resumeFocus);frame.removeEventListener('focusin',syncFocus);focus.clear();frame.remove();};
 }

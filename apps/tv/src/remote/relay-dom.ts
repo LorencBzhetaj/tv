@@ -21,14 +21,16 @@ const S: Record<Locale, Record<string, string>> = {
     paired: '{detail} can now control this TV.', denied: 'Phone not allowed.', ended: 'A phone was disconnected.', unknownItem: 'That title is not in this catalog.',
     restricted: 'Not available on a kids profile.', offline: 'LORI Remote is offline. Reconnecting…', opened: 'Opened “{detail}”. Press OK to play.',
     online: 'LORI Remote is connected again.', expired: 'Phone pairing expired. Press Yellow to pair again.', sourceTitle: 'Add this source?', sourceBody: '“{device}” wants to add “{name}” ({kind}) from {host}.', add: 'Add',
-    sourceAdded: 'Source “{detail}” saved.', sourceFailed: 'The source was not saved ({detail}).', devicesTitle: 'Paired phones', disconnect: 'Disconnect', disconnectAll: 'Disconnect all', pairAnother: 'Pair a phone', noDevices: 'No phones are paired.' },
+    sourceAdded: 'Source “{detail}” saved.', sourceFailed: 'The source was not saved ({detail}).', devicesTitle: 'Paired phones', disconnect: 'Disconnect', disconnectAll: 'Disconnect all', pairAnother: 'Pair a phone', noDevices: 'No phones are paired.',
+    castTitle: 'Play this video on the TV?', castBody: '“{device}” wants to play a video from {host}.', play: 'Play', castPlaying: 'Playing video from {detail}.', castRefused: 'That video cannot be played here ({detail}).' },
   sq: { pairTitle: 'Lidh një telefon', pairHint: 'Në telefon, hap {origin} dhe shkruaj këtë kod, ose skano kodin QR.', expires: 'Kodi skadon pas {t}', close: 'Mbyll',
     allowTitle: 'Ta lejoj këtë telefon?', allowBody: '“{device}” do të kontrollojë LORI TV.', allow: 'Lejo', deny: 'Refuzo',
     sendTitle: 'Ta luaj në këtë TV?', sendBody: '“{device}” dërgoi “{title}”.', open: 'Hap', cancel: 'Anulo', hint: 'E verdha: Lidh telefonin',
     paired: '{detail} tani mund ta kontrollojë këtë TV.', denied: 'Telefoni nuk u lejua.', ended: 'Një telefon u shkëput.', unknownItem: 'Ky titull nuk është në katalog.',
     restricted: 'Nuk lejohet në profilin e fëmijëve.', offline: 'LORI Remote nuk është i lidhur. Po rilidhet…', opened: 'U hap “{detail}”. Shtyp OK për ta luajtur.',
     online: 'LORI Remote u lidh përsëri.', expired: 'Lidhja e telefonit skadoi. Shtyp të verdhën për ta lidhur përsëri.', sourceTitle: 'Ta shtoj këtë burim?', sourceBody: '“{device}” do të shtojë “{name}” ({kind}) nga {host}.', add: 'Shto',
-    sourceAdded: 'Burimi “{detail}” u ruajt.', sourceFailed: 'Burimi nuk u ruajt ({detail}).', devicesTitle: 'Telefonat e lidhur', disconnect: 'Shkëput', disconnectAll: 'Shkëputi të gjithë', pairAnother: 'Lidh një telefon', noDevices: 'Asnjë telefon nuk është i lidhur.' },
+    sourceAdded: 'Burimi “{detail}” u ruajt.', sourceFailed: 'Burimi nuk u ruajt ({detail}).', devicesTitle: 'Telefonat e lidhur', disconnect: 'Shkëput', disconnectAll: 'Shkëputi të gjithë', pairAnother: 'Lidh një telefon', noDevices: 'Asnjë telefon nuk është i lidhur.',
+    castTitle: 'Ta luaj këtë video në TV?', castBody: '“{device}” do të luajë një video nga {host}.', play: 'Luaj', castPlaying: 'Po luhet video nga {detail}.', castRefused: 'Kjo video nuk mund të luhet këtu ({detail}).' },
 };
 const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? '');
 
@@ -68,6 +70,7 @@ export function domRelayTarget(frame: HTMLElement, catalog: Pick<CatalogService,
     // Lands on the title's Details (direct WorkKey navigation); playback still starts only with OK on the TV.
     openWork(workKey) { const a = app(); if (a?.openDetails(workKey)) return; const e = catalog.get(workKey); if (e) showQuery(e.title); },
     openDetails(workKey) { return !!app()?.openDetails(workKey); },
+    async castUrl(url, host) { const a = app(); if (!a?.playUrl) return { ok: false, error: 'UNAVAILABLE' }; return a.playUrl(url, host) ? { ok: true } : { ok: false, error: 'MEDIA_ORIGIN_NOT_APPROVED' }; },
     async addSource(req: SourceRequest) {
       if (!sources) return { ok: false, error: 'UNAVAILABLE' };
       return req.kind === 'm3u' ? sources.addM3u(req.name, req.url) : sources.addXtream(req.name, req.server, req.username, req.password);
@@ -153,6 +156,7 @@ export function overlayUi(frame: HTMLElement, locale: () => Locale, origin: stri
     hideCode: close,
     confirmPair: device => ask(t('allowTitle'), t('allowBody', { device }), t('allow'), t('deny')),
     confirmSend: (title, device) => ask(t('sendTitle'), t('sendBody', { device, title }), t('open'), t('cancel')),
+    confirmCast: (host, device) => ask(t('castTitle'), t('castBody', { device, host }), t('play'), t('cancel')),
     confirmSource: (name, kind, host, device) => ask(t('sourceTitle'), t('sourceBody', { device, name, kind: kind === 'm3u' ? 'M3U' : 'Xtream', host }), t('add'), t('cancel')),
     /** Device management panel: one Disconnect per phone, Disconnect all, Pair a phone, Close. */
     showDevices(list: ReadonlyArray<{ id: string; deviceName: string }>, h: { revoke(id: string): void; revokeAll(): void; pair(): void }) {

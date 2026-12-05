@@ -79,6 +79,13 @@
       <button type="button" id="send" class="primary small" data-i18n="send">Send</button>
     </div>
 
+    <h2 data-i18n="castTitle">Cast a video link</h2>
+    <p class="muted small" data-i18n="castHint">A direct https link to an .m3u8 or .mp4 you are allowed to watch. The TV shows the host and asks first; it plays only sources it already trusts. Web pages and protected videos are not supported.</p>
+    <div class="search">
+      <input id="cast-url" class="field" type="url" maxlength="2048" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…/video.m3u8">
+      <button type="button" id="cast" class="primary small" data-i18n="castGo">Cast</button>
+    </div>
+
     <h2 data-i18n="addSourceTitle">Add a source to the TV</h2>
     <p class="muted small" data-i18n="addSourceHint">Your own playlist or IPTV account. The TV shows the name and host and asks before saving. Nothing is stored on this phone.</p>
     <form id="add-source" class="stack" autocomplete="off">

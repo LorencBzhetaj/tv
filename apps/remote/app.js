@@ -10,7 +10,8 @@ const T = {
     voicePrivacy: 'Voice is recognised by your browser’s speech service.', noResults: 'No results on the TV yet.', invalidKey: 'That is not a LORI catalog key.', tvLine: 'Connected to {tv}', badInput: 'Check what you typed.', scanUnavailable: 'The camera is not available.',
     open: 'Open', opened: 'Opening on the TV.', tvOfflineBanner: 'The TV is offline. Commands resume when it reconnects.', addSourceTitle: 'Add a source to the TV',
     addSourceHint: 'Your own playlist or IPTV account. The TV shows the name and host and asks before saving. Nothing is stored on this phone.', sourceKind: 'Type', sourceName: 'Name',
-    sourceUrl: 'Playlist address', sourceServer: 'Server', sourceUser: 'Username', sourcePass: 'Password', addSource: 'Send to TV', sourceSent: 'Sent. Confirm on the TV.' },
+    sourceUrl: 'Playlist address', sourceServer: 'Server', sourceUser: 'Username', sourcePass: 'Password', addSource: 'Send to TV', sourceSent: 'Sent. Confirm on the TV.',
+    castTitle: 'Cast a video link', castHint: 'A direct https link to an .m3u8 or .mp4 you are allowed to watch. The TV shows the host and asks first; it plays only sources it already trusts. Web pages and protected videos are not supported.', castGo: 'Cast', castBad: 'Use a direct https link ending in .m3u8 or .mp4.' },
   sq: { title: 'LORI Remote', pairTitle: 'Lidhu me televizorin', pairHint: 'Hap LORI TV, zgjidh “Lidh telefonin”, pastaj shkruaj kodin që shfaqet në TV.', code: 'Kodi', deviceName: 'Emri i telefonit', pair: 'Lidh', scan: 'Skano kodin QR', cancel: 'Anulo',
     confirmTitle: 'Konfirmo në televizor', confirmHint: 'Televizori po pyet nëse ta lejojë këtë telefon. Zgjidh “Lejo” në TV.', ok: 'OK', back: 'Prapa', home: 'Kreu', play: 'Luaj', pause: 'Pauzë', stop: 'Ndalo', chUp: 'Kanali +', chDown: 'Kanali −',
     search: 'Kërko', searchGo: 'Kërko', sendTitle: 'Dërgo në TV', sendHint: 'Ngjit një çelës të katalogut LORI. Televizori pyet para se të ndryshojë atë që po luhet.', send: 'Dërgo', unpair: 'Shkëput këtë telefon',
@@ -19,7 +20,8 @@ const T = {
     voicePrivacy: 'Zëri njihet nga shërbimi i të folurit i shfletuesit.', noResults: 'Ende asnjë rezultat në TV.', invalidKey: 'Ky nuk është çelës i katalogut LORI.', tvLine: 'Lidhur me {tv}', badInput: 'Kontrollo çfarë shkrove.', scanUnavailable: 'Kamera nuk është e disponueshme.',
     open: 'Hap', opened: 'Po hapet në TV.', tvOfflineBanner: 'Televizori nuk është i lidhur. Komandat vazhdojnë kur të rilidhet.', addSourceTitle: 'Shto një burim në TV',
     addSourceHint: 'Lista ose llogaria jote IPTV. Televizori tregon emrin dhe hostin dhe pyet para se ta ruajë. Asgjë nuk ruhet në këtë telefon.', sourceKind: 'Lloji', sourceName: 'Emri',
-    sourceUrl: 'Adresa e listës', sourceServer: 'Serveri', sourceUser: 'Përdoruesi', sourcePass: 'Fjalëkalimi', addSource: 'Dërgo në TV', sourceSent: 'U dërgua. Konfirmo në TV.' },
+    sourceUrl: 'Adresa e listës', sourceServer: 'Serveri', sourceUser: 'Përdoruesi', sourcePass: 'Fjalëkalimi', addSource: 'Dërgo në TV', sourceSent: 'U dërgua. Konfirmo në TV.',
+    castTitle: 'Dërgo një lidhje video', castHint: 'Një lidhje e drejtpërdrejtë https për .m3u8 ose .mp4 që keni të drejtë ta shikoni. TV tregon hostin dhe pyet më parë; luan vetëm burime që i beson tashmë. Faqet web dhe videot e mbrojtura nuk mbështeten.', castGo: 'Dërgo', castBad: 'Përdorni një lidhje të drejtpërdrejtë https që mbaron me .m3u8 ose .mp4.' },
 };
 const $ = id => document.getElementById(id);
 const store = (() => { try { return window.localStorage; } catch { return null; } })();
@@ -199,6 +201,13 @@ $('send').addEventListener('click', () => {
   const key = $('workkey').value.trim();
   if (!isWorkKey(key)) { toast(t('invalidKey')); return; }
   void command({ type: 'send', workKey: key }, t('sentConfirm'));
+});
+// Cast a link: a quick shape check here; the TV applies the full rules (no private hosts) and its own trust list.
+$('cast').addEventListener('click', async () => {
+  const raw = $('cast-url').value.trim();
+  let ok = false; try { const u = new URL(raw); ok = u.protocol === 'https:' && !u.username && !u.password && /\.(m3u8|mp4)$/i.test(u.pathname); } catch { ok = false; }
+  if (!ok) { toast(t('castBad')); return; }
+  if (await command({ type: 'cast-url', url: raw }, t('sourceSent'))) $('cast-url').value = '';
 });
 // Add a source: fields go to the TV once and are cleared here; nothing is stored on the phone.
 function syncSourceKind() { const x = $('src-kind').value === 'xtream'; $('src-url-row').hidden = x; for (const id of ['src-server-row', 'src-user-row', 'src-pass-row']) $(id).hidden = !x; }
