@@ -36,6 +36,41 @@ Phase 1 (offline) proved on the TV that Shaka 5.3.6 plays packaged fMP4 HLS, TS 
 | N7 | 30 min networked soak (load, play 5 s, destroy, repeat) | 0 failures; heap growth under 20 MB |
 | N8 | Owner unplugs the router WAN or turns off Wi-Fi for 30 s, then restores it (owner action; no TV setting changed by Claude) | Shaka retries, recovers or reports a clean error; no request to unlisted hosts |
 
+## Server requirements (test origin)
+- HTTPS with a publicly trusted certificate (the TV's trust store; no custom CA is installed on the TV).
+- Static files only: one fMP4 HLS master with at least two variants, its media playlists, init segments and 2–6 s segments; optionally one TS ladder. Rights: LORI test media or CC0 material already approved.
+- `Access-Control-Allow-Origin` for the lab's page origin (`file://` pages send `Origin: null`; record what the TV sends in N2 before any header change).
+- Optional test objects (separate VPS approval): `/redirect` → 302 to another host; `/big.m3u8` larger than the 1 MiB manifest cap; `/revoked/` that answers 410.
+- No cookies, no authentication, no query tokens; access logs kept for the run only (they show every request the TV made, which is the cross-check for N1/N4).
+
+## Allowed origins and redirects
+- Exactly one origin on every layer: guard `origins`, `<access>`, CSP `connect-src`. No subdomains, no wildcard, port 443 only.
+- Redirects: refused by `fetchChecked` (`redirect: 'error'`). A 30x is a test failure **unless** it is refused before the target is requested (N3: the server log of the redirect target must show no request).
+
+## Manifest and segment interception (where the guard sits)
+- Shaka's HTTP(S) scheme plugin is replaced: every request type (manifest, media playlist, init, segment, key, text) reaches `plugin()` → `fetchChecked()`. The guard decides on the URL **before** `fetch()` runs.
+- A request filter (`registerRequestFilter`) checks the same rule again and throws `REQUEST_FILTER_ERROR`; both refusals are counted in `refused[]` (shown on screen and in `window.__lab`).
+- Playlists are parsed by Shaka; every child URI is resolved against the parent and goes through the same plugin, so a child on another origin (N4) is refused at request time.
+- Byte caps: manifest 1 MiB, segment 32 MiB; `fetchChecked` stops reading at the cap (N5).
+
+## Revocation
+- **Lab:** the lab has no remote switch. Revocation = uninstall the lab or install the offline 0.1.0 package again (rollback below).
+- **Product (after DEC-24):** `shakaEnabled` stays a build flag; the guard list comes from the signed catalog manifest (DEC-10 key), so removing an origin from the next signed manifest revokes it on the TV's next verified refresh. A revoked origin is refused by the guard **and** by the AVPlay origin gate, so engine fallback cannot reach it (`engineFallbackAllowed` never retries a policy refusal). Test N9 checks this.
+
+## Native bypass tests (AVPlay)
+S1 showed AVPlay ignores CSP and `<access>`. The experiment records this on the networked build, so nobody mistakes the Shaka guard for a platform control:
+| # | Test | Expected |
+|---|---|---|
+| N9 | Remove the origin from the guard list at runtime (CDP: `__lab.guard.revoke(origin)`, a hook added only in lab 0.2.0), reload N1 | Shaka refuses with ORIGIN; no request in the server log |
+| N10 | CDP: `webapis.avplay.open('https://<origin>/…')` directly (outside LORI's gate) on lab 0.2.0 | If AVPlay plays, record it: **the native player can bypass the page policy**; only LORI's in-app gate (AVPlay engine) and the guard (Shaka engine) stand in the way. This is evidence, not a fix |
+| N11 | Same with an origin that is on no list (`https://example.org/…` with a real HLS file only if the owner names one) | Same as N10. Expected: AVPlay fetches it. This is the documented reason the product never hands an unchecked URL to AVPlay |
+N10/N11 open AVPlay directly only from the inspector, never from product code.
+
+## Rollback
+1. `tizen uninstall -p LoriShk001.LORIShakaLab` or reinstall the offline 0.1.0 WGT (`Build/signed/out/LORIShakaLab.wgt`, sha256 recorded in shaka-lab.md). No TV setting is changed by the experiment, so nothing else needs undoing.
+2. Stop serving any optional test objects on the server (if they were approved).
+3. LORI TV Dev and production are untouched throughout; no package other than the lab is rebuilt.
+
 ## Decision after the run
 - **R1, R4 and R6 PASS** (R2 PASS, or CORS fixed by an approved server change): the guard is a real preventive control. Propose DEC-24 option 1 for guarded HLS on LORI TV Dev, behind `shakaEnabled` (dual-engine architecture), with AVPlay as fallback.
 - **R4 or R6 FAIL:** stop. This is a security blocker; nothing is widened.
@@ -45,3 +80,4 @@ Phase 1 (offline) proved on the TV that Shaka 5.3.6 plays packaged fMP4 HLS, TS 
 1. Confirm the test origin.
 2. Build, sign and install lab 0.2.0 with the internet privilege and one `<access>` origin. This is the networking activation.
 3. Optional: server-side CORS, redirect or oversized test objects (VPS change).
+4. N10/N11: opening AVPlay directly from the inspector on the networked lab (evidence of the native bypass).
