@@ -135,7 +135,7 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
     settingsRows:()=>[['frame-view'],['frame-language'],['frame-quality']],
     status:text=>{status.textContent=text;},
     play:(entry,action)=>{if(player)void player.play(entry,action.workKey,action.startMs);},
-    playLive:id=>{if(player&&services.live)void player.playLive(services.live,id);},
+    playLive:(id,ring)=>{if(player&&services.live)void player.playLive(services.live,id,ring);},activeLive:()=>player?player.lastLiveChannel():null,
     profileChanged:()=>{void services.stores.ranking.get(services.profileId()).then(p=>{qualityValue=p.qualityCap===1080?'1080':p.qualityCap===720?'720':'auto';render();}).catch(()=>undefined);},
   },services);
   const player=options.player?createPlayerView({parent:frame,focus,locale:()=>prefs.locale,services,host:options.player,

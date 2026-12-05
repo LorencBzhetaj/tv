@@ -199,7 +199,9 @@ Source: competitive investigation 02 (`C:\Users\Krris\lori-research\competitive-
 
 **Device result 2026-12-05 (integrated-0399cb4):** the mini player resize (MP-1) is accepted by AVPlay while playing (visual check pending). The second-`<video>` test showed **one decoder per app**: starting an HTML5 video paused AVPlay. **Multi-Watch with two live streams is BLOCKED on the UE50M70HAUXXH**; the options for owner decision are a single stream with static Now/Next tiles, or a sequential quick-switch view.
 
-**Future optional:** Multi-Watch alternatives above (a second simultaneous stream is never played silently); live pause, recording, NAS, Stalker (user-issued portal only); bundled `<tizen:service>`.
+**Owner decision 2026-12-05: Multi-Watch Quick Switch (implemented in the Dev app, host-tested, not yet on the TV).** Live TV shows up to four pinned channels as tiles: a logo badge (a monogram; remote logos are never loaded), number and name, Now/Next from the EPG, and the active channel marked "Watching". Exactly one stream plays, in the existing single-surface player; CH± there switches only between the pinned channels; a blocked pinned channel never opens. Static previews appear only if a legitimate packaged image source exists (none today). Selection is per profile (`stores.quickSwitch`). Code: `src/live/quick-switch.ts`, `app/screens.ts` (Live), `app/player-view.ts` (ring); tests `tests/multi-watch.test.mjs`. **Scope of the limitation:** the one-decoder finding was measured on the UE50M70HAUXXH (Tizen 10) only and is not generalised to other Samsung models. The single-stream mini-player architecture is kept.
+
+**Future optional:** a second simultaneous stream only on a model where hardware proves it (never played silently); live pause, recording, NAS, Stalker (user-issued portal only); bundled `<tizen:service>`.
 
 **Rejected:**
 - embed aggregation and named "server" menus, including SigmaPlay's nested third-party players;

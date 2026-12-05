@@ -50,6 +50,8 @@ export function createPlayerView(o: {
     neighbors: { ...(i ? { left: ids[i - 1]! } : {}), ...(ids[i + 1] ? { right: ids[i + 1]! } : {}) } })) });
 
   // Live mode (M4): CH± zapping through the coalescing zapper; Stream Health drives the status line.
+  /** Last live channel opened (Multi-Watch active tile); kept after the player closes. */
+  let lastLive: string | null = null;
   let live: { service: LiveService; zapper: Zapper; channelId: string | null; cap: QualityCap; variant: number } | null = null;
   const healthKey: Partial<Record<HealthStatus, MessageKey>> = { connecting: 'healthConnecting', buffering: 'healthBuffering', recovering: 'recovering' };
   const health = createStreamHealth(h => { if (!live || !open || closing) return; const k = healthKey[h.status]; if (k) say(k); else if (h.status === 'playing') say(null); });
@@ -111,7 +113,7 @@ export function createPlayerView(o: {
   async function openChannel(id: string): Promise<void> {
     const l = live; if (!l || !open || closing) return;
     const c = l.service.get(id); if (!c) return;
-    l.channelId = id; audio = 0; text = 'off'; showCaption('', 0); health.reset(); say('preparing'); labels();
+    l.channelId = id; lastLive = id; audio = 0; text = 'off'; showCaption('', 0); health.reset(); say('preparing'); labels();
     if (engine.state() !== 'idle' && engine.state() !== 'ended') { const r = await engine.stop(); if (r !== 'released') { say('playerStuck'); return; } }
     if (!open || closing || live !== l) return;
     // Quality variants in fallback order (declared quality within the profile's cap, playable only).
@@ -172,19 +174,20 @@ export function createPlayerView(o: {
       if (outcome.kind === 'unavailable') { say(outcome.message === 'NO_ELIGIBLE_SOURCE' ? 'noSource' : outcome.message === 'OFFLINE' ? 'offline' : outcome.message === 'PLAYER_STUCK' ? 'playerStuck' : 'allFailed'); o.focus.focus('player-close'); }
       labels();
     },
-    /** Live TV: open the overlay on a channel; CH± zaps within the service's channel list. */
-    async playLive(service: LiveService, channelId: string): Promise<void> {
+    /** Live TV: open the overlay on a channel; CH± zaps within the service's channel list, or only within `ring` (Multi-Watch pinned channels). */
+    async playLive(service: LiveService, channelId: string, ring?: readonly string[] | null): Promise<void> {
       if (open) return;
       const c = service.get(channelId); if (!c?.playable) return;
       const cap = await qualityCap();
       if (open) return;
       open = true; current = null; time.textContent = ''; fill.style.width = '0%';
-      live = { service, channelId: null, cap, variant: 0, zapper: createZapper({ channels: () => service.channels(), eligible: id => !!service.get(id)?.playable, open: id => openChannel(id), scheduler: realScheduler }) };
+      live = { service, channelId: null, cap, variant: 0, zapper: createZapper({ channels: () => (ring && ring.length ? service.channels().filter(c => ring.includes(c.id)) : service.channels()), eligible: id => !!service.get(id)?.playable, open: id => openChannel(id), scheduler: realScheduler }) };
       overlay.hidden = false; o.covering(true); say('preparing'); labels();
       if (!o.focus.push('player')) { open = false; overlay.hidden = true; o.covering(false); live.zapper.dispose(); live = null; return; }
       await live.zapper.watch(channelId);
     },
     liveChannel: () => live?.channelId ?? null,
+    lastLiveChannel: () => lastLive,
     /** Back while the overlay is up: always consumed; closes after release. */
     back: () => { if (!open) return false; void close(); return true; },
     /** Media keys while the overlay is up. */

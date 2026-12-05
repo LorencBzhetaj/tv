@@ -15,6 +15,7 @@ import type { CatalogService } from './catalog-service';
 import type { CatalogFeed } from './catalog-feed';
 import { watchFor } from '../content/tmdb-part';
 import type { LiveService } from '../live/live-service';
+import { quickTiles, quickRing, toggleQuick, QUICK_SWITCH_MAX } from '../live/quick-switch';
 import { sportsList, sportsOf, isStale, mapEventToChannels, watchTarget, type SportsFeed, type SportsTab } from '../sports/sports';
 import type { SourceRegistry, AddError, SourceStatus } from '../sources/source-registry';
 import type { Handoff, HandoffResult } from '../home/handoff';
@@ -88,13 +89,17 @@ export interface ScreenFrame {
   status(text: string): void;
   play(entry: CatalogEntry, action: Extract<PrimaryAction, { kind: 'play' }>): void;
   /** Open a live channel in the player (zapping continues there). */
-  playLive(channelId: string): void;
+  playLive(channelId: string, ring?: readonly string[] | null): void;
+  /** The live channel the player is on or last played (Multi-Watch active tile). */
+  activeLive?(): string | null;
   /** The active profile changed: per-profile frame state (quality) reloads. */
   profileChanged(): void;
 }
 
 export function createScreens(f: ScreenFrame, s: AppServices) {
   let detailsSeason: number | null = null, searchSeq = 0, searchStale = false, nativeKeyboard = false, oskRows: string[][] = [], oskLast = 'osk-1-0', searchTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Multi-Watch pinned channel ids for the active profile (loaded on every render). */
+  let quick: string[] = [];
   let screen: Screen = 'home', detailsKey: WorkKey | null = null, query = '', seq = 0, sourcesOpen = false;
   const t = (key: MessageKey) => translate(f.locale(), key);
   const navOf = (x: Screen): NavScreen => (x === 'details' ? (f.navigation.current.state.from as NavScreen | undefined) ?? 'home' : x === 'sources' ? 'settings' : x);
@@ -162,7 +167,8 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
 
   async function render(preferred?: string | null, keepScroll = false): Promise<void> {
     const mine = ++seq, profile = s.profileId();
-    const [progress, watchlist] = await Promise.all([s.stores.progress.all(profile), s.stores.watchlist.all(profile)]);
+    const [progress, watchlist, pinned] = await Promise.all([s.stores.progress.all(profile), s.stores.watchlist.all(profile), s.stores.quickSwitch ? s.stores.quickSwitch.get(profile) : Promise.resolve([] as string[])]);
+    quick = pinned;
     if (mine !== seq) return;
     const top = f.main.scrollTop;
     closeSources();
@@ -250,11 +256,42 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     if (!c?.playable) { f.status(t('channelUnavailable')); return; }
     f.playLive(id);
   }
-  /** Live: one row per channel with Now/Next. Focusing never plays; OK opens the channel. */
+  /**
+   * Multi-Watch Quick Switch: tiles for up to four pinned channels (logo badge, Now/Next, active channel marked).
+   * Tiles never decode video: one stream plays at a time (this TV has one decoder per app), and CH± in the
+   * player switches only between the pinned channels.
+   */
+  function renderQuick(live: LiveService, now: number): string[][] {
+    f.container.append(el('h2', 'rail-title', t('multiWatch')));
+    const tiles = quickTiles(live, quick, now, f.activeLive ? f.activeLive() : null);
+    if (!tiles.length) { f.container.append(el('p', 'muted mw-hint', format(f.locale(), 'mwHint', String(QUICK_SWITCH_MAX)))); return []; }
+    const row = el('div', 'mw-tiles'), ids: string[] = [], ring = quickRing(live, quick);
+    tiles.forEach((tile, i) => {
+      const id = `mw-tile-${i}`, b = btn(id, '', `mw-tile${tile.active ? ' active' : ''}${tile.playable ? '' : ' unavailable'}`);
+      b.setAttribute('aria-current', tile.active ? 'true' : 'false');
+      const head = el('span', 'mw-head');
+      head.append(el('span', 'mw-logo', tile.monogram), el('span', 'mw-num', String(tile.number)), el('span', 'mw-name', tile.name));
+      if (tile.active) head.append(el('span', 'mw-badge', t('mwWatching')));
+      b.append(head, el('span', 'mw-now', tile.playable ? (tile.now ? `${t('nowLabel')}: ${tile.now.title}` : t('noGuide')) : t('unavailable')));
+      if (tile.next) b.append(el('span', 'mw-next', `${t('nextLabel')}: ${tile.next.title} · ${hhmm(tile.next.startMs)}`));
+      b.addEventListener('click', () => { if (!tile.playable) { f.status(t('channelUnavailable')); return; } f.playLive(tile.id, ring); });
+      row.append(b); ids.push(id);
+    });
+    f.container.append(row, el('p', 'muted mw-note', t('mwOneStream')));
+    return [ids];
+  }
+  function togglePin(channelId: string, focusId: string) {
+    const r = toggleQuick(quick, channelId);
+    if (r.result === 'full') { f.status(format(f.locale(), 'mwFull', String(QUICK_SWITCH_MAX))); return; }
+    quick = r.list;
+    void s.stores.quickSwitch.put(s.profileId(), quick).then(() => { f.status(t(r.result === 'added' ? 'mwAdded' : 'mwRemoved')); return render(focusId, true); });
+  }
+  /** Live: Multi-Watch tiles, then one row per channel with Now/Next and a pin button. Focusing never plays; OK opens the channel. */
   function renderLive(live: LiveService): string[][] {
     originNote(live);
     const list = el('div', 'live-list'), now = Date.parse(s.now()), rows: string[][] = [];
     if (!live.channels().length) f.container.append(el('p', 'empty', t('noChannels')));
+    else rows.push(...renderQuick(live, now));
     live.channels().forEach((c, i) => {
       const nn = live.nowNext(c.id, now), id = `live-ch-${i}`;
       const b = btn(id, '', `channel${c.playable ? '' : ' unavailable'}`);
@@ -262,7 +299,10 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       const info = nn.now ? `${t('nowLabel')}: ${nn.now.title} (${hhmm(nn.now.startMs)}–${hhmm(nn.now.stopMs)})${nn.next ? ` · ${t('nextLabel')}: ${nn.next.title}` : ''}` : t('noGuide');
       b.append(el('span', 'ch-info', c.playable ? info : `${t('unavailable')} · ${info}`));
       b.addEventListener('click', () => watchChannel(live, c.id));
-      list.append(b); rows.push([id]);
+      const pinId = `live-pin-${i}`, pinned = quick.includes(c.id), pin = btn(pinId, t(pinned ? 'mwRemove' : 'mwAdd'), `chip mw-pin${pinned ? ' selected' : ''}`);
+      pin.addEventListener('click', () => togglePin(c.id, pinId));
+      const line = el('div', 'live-row'); line.append(b, pin);
+      list.append(line); rows.push([id, pinId]);
     });
     f.container.append(list);
     return rows;

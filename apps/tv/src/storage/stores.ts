@@ -3,6 +3,7 @@
 import type { KeyValueStore } from './kv';
 import { isWorkKey, type WorkKey } from '../identity/work-key';
 import type { CodecStats, SourceObservation } from '../resolver/intelligence';
+import { cleanSelection } from '../live/quick-switch';
 
 const PROFILE = /^[A-Za-z0-9_-]{1,40}$/;
 const checkProfile = (profileId: string) => { if (!PROFILE.test(profileId)) throw new Error('INVALID_PROFILE'); };
@@ -71,6 +72,11 @@ export function createStores(kv: KeyValueStore) {
       async putCodecs(stats: CodecStats): Promise<void> { await kv.put('codecs/device', stats); },
       async lastGood(profileId: string, workKey: WorkKey): Promise<string | null> { checkProfile(profileId); checkWork(workKey); return (await kv.get<string>(`lastgood/${profileId}/${workKey}`)) ?? null; },
       async setLastGood(profileId: string, workKey: WorkKey, id: string): Promise<void> { checkProfile(profileId); checkWork(workKey); await kv.put(`lastgood/${profileId}/${workKey}`, id); },
+    },
+    /** Multi-Watch Quick Switch: pinned live channel ids per profile (live/quick-switch.ts). */
+    quickSwitch: {
+      async get(profileId: string): Promise<string[]> { checkProfile(profileId); return cleanSelection(await kv.get(`quick/${profileId}`)); },
+      async put(profileId: string, ids: readonly string[]): Promise<void> { checkProfile(profileId); await kv.put(`quick/${profileId}`, cleanSelection(ids)); },
     },
     control: {
       async get(): Promise<ControlState | undefined> { return kv.get<ControlState>('control/state'); },
