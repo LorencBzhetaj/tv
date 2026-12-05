@@ -30,6 +30,8 @@ export const NAV_SCREENS: readonly NavScreen[] = ['home', 'live', 'guide', 'movi
 export const LIVE_SCREENS: ReadonlySet<NavScreen> = new Set(['live', 'guide']);
 /** Package-local artwork only (img-src 'self'); remote image URLs are never rendered. */
 const LOCAL_IMAGE = /^media\/tmdb\/[A-Za-z0-9_.-]+$/;
+/** Results refresh delay while typing; the typed text itself appears immediately (the field is never rebuilt). */
+export const SEARCH_DEBOUNCE_MS = 150;
 const hhmm = (ms: number) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 export interface AppServices {
@@ -75,7 +77,7 @@ export interface ScreenFrame {
 }
 
 export function createScreens(f: ScreenFrame, s: AppServices) {
-  let detailsSeason: number | null = null;
+  let detailsSeason: number | null = null, searchSeq = 0, searchTimer: ReturnType<typeof setTimeout> | null = null;
   let screen: Screen = 'home', detailsKey: WorkKey | null = null, query = '', seq = 0, sourcesOpen = false;
   const t = (key: MessageKey) => translate(f.locale(), key);
   const navOf = (x: Screen): NavScreen => (x === 'details' ? (f.navigation.current.state.from as NavScreen | undefined) ?? 'home' : x === 'sources' ? 'settings' : x);
@@ -109,11 +111,11 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     b.addEventListener('click', () => { void go('details', c.workKey); });
     return b;
   }
-  function rail(title: string, cards: Card[], prefix: string) {
+  function rail(title: string, cards: Card[], prefix: string, parent: HTMLElement = f.container) {
     const section = el('section', 'rail'), row = el('div', 'rail-row');
     section.append(el('h2', '', title), row);
     const ids = cards.map((c, i) => { const id = `${prefix}-${i}`; row.append(cardEl(c, id)); return id; });
-    f.container.append(section);
+    parent.append(section);
     return ids;
   }
   function grid(cards: Card[], prefix: string, cols = 6) {
@@ -479,39 +481,78 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     return true;
   }
 
+  /**
+   * Search keeps the text field mounted while typing (Tizen: destroying the focused field closes the
+   * Samsung IME, which showed as a keyboard blackout and lag on every letter). Typing updates only the
+   * results area, debounced; a newer query always wins over a slower older one; focus never moves.
+   */
   async function renderSearch(mine: number): Promise<string[][]> {
     const input = el('input', 'search-input'); input.id = 'search-input'; input.type = 'search'; input.value = query; input.setAttribute('aria-label', t('search')); input.autocomplete = 'off';
-    input.addEventListener('input', () => { query = input.value; void render('search-input', true); });
+    const results = el('div', 'search-results'); results.id = 'search-results';
+    input.addEventListener('input', () => { query = input.value; scheduleSearch(); });
     // S1 K1-1: the Samsung IME reports Done as keyCode 65376 (Cancel is 65385). Both close the keyboard by
     // moving focus out of the field so the remote keeps working; Done also records the query.
     input.addEventListener('keydown', ev => {
       const done = ev.key === 'Enter' || ev.keyCode === IME_DONE, cancel = ev.keyCode === IME_CANCEL;
       if (done) void s.recent.add(s.profileId(), query);
-      if ((done && ev.keyCode === IME_DONE) || cancel) { ev.preventDefault(); if (!f.focus.move('down')) f.focus.focus('frame-header-search'); }
+      if ((done && ev.keyCode === IME_DONE) || cancel) {
+        // Results first (a pending debounce runs now), so Down lands on the newest results.
+        ev.preventDefault();
+        void flushSearch().then(() => { if (document.activeElement === input && !f.focus.move('down')) f.focus.focus('frame-header-search'); });
+      } else if (done) void flushSearch();
     });
-    f.container.append(input);
-    const rows: string[][] = [['search-input']];
-    const chips = (ids: Array<[string, string, () => void]>) => { const r = el('div', 'chips'); f.container.append(r); rows.push(ids.map(([id, text, run]) => { const b = btn(id, text, 'chip'); b.addEventListener('click', run); r.append(b); return id; })); };
-    if (!query.trim()) {
+    f.container.append(input, results);
+    searchSeq++; if (searchTimer !== null) { clearTimeout(searchTimer); searchTimer = null; }
+    const rows = await searchResults(results, () => mine === seq);
+    return [['search-input'], ...rows];
+  }
+  /** Fills the results area for the current query; returns its focus rows ([] when superseded). */
+  async function searchResults(into: HTMLElement, current: () => boolean): Promise<string[][]> {
+    const q = query, frag = el('div'), rows: string[][] = [];
+    const chips = (ids: Array<[string, string, () => void]>) => { const r = el('div', 'chips'); frag.append(r); rows.push(ids.map(([id, text, run]) => { const b = btn(id, text, 'chip'); b.addEventListener('click', run); r.append(b); return id; })); };
+    if (!q.trim()) {
       const list = await s.recent.list(s.profileId());
-      if (mine !== seq || !list.length) return rows;
-      f.container.append(el('h2', '', t('recent')));
-      chips([...list.map((q, i): [string, string, () => void] => [`recent-${i}`, q, () => { query = q; void render('search-input'); }]),
-        ['recent-clear', t('clearRecent'), () => { void s.recent.clear(s.profileId()).then(() => render('search-input')); }]]);
-      return rows;
+      if (!current() || q !== query) return [];
+      if (list.length) {
+        frag.append(el('h2', '', t('recent')));
+        chips([...list.map((x, i): [string, string, () => void] => [`recent-${i}`, x, () => { query = x; void render('search-input'); }]),
+          ['recent-clear', t('clearRecent'), () => { void s.recent.clear(s.profileId()).then(() => render('search-input')); }]]);
+      }
+    } else {
+      const index = s.catalog.index;
+      const suggestions = index.suggest(q);
+      if (suggestions.length) chips(suggestions.map((x, i): [string, string, () => void] => [`suggest-${i}`, x, () => { query = x; void s.recent.add(s.profileId(), x); void render('search-input'); }]));
+      const m = searchModel(index.search(q));
+      if (m.empty) {
+        frag.append(el('p', 'empty', t('noResults')));
+        chips([['search-clear', t('clear'), () => { query = ''; void render('search-input'); }], ['search-edit', t('editSearch'), () => { f.focus.focus('search-input'); }]]);
+      }
+      for (const g of m.groups) rows.push(rail(t(g.id), g.cards, `result-${g.id}`, frag));
+      if (m.people.length) { frag.append(el('h2', '', t('people'))); chips(m.people.map((p, i): [string, string, () => void] => [`person-${i}`, `${p.name} (${p.count})`, () => { query = p.name; void render('search-input'); }])); }
     }
-    const index = s.catalog.index;
-    const suggestions = index.suggest(query);
-    if (suggestions.length) chips(suggestions.map((q, i): [string, string, () => void] => [`suggest-${i}`, q, () => { query = q; void s.recent.add(s.profileId(), q); void render('search-input'); }]));
-    const m = searchModel(index.search(query));
-    if (m.empty) {
-      f.container.append(el('p', 'empty', t('noResults')));
-      chips([['search-clear', t('clear'), () => { query = ''; void render('search-input'); }], ['search-edit', t('editSearch'), () => { f.focus.focus('search-input'); }]]);
-    }
-    for (const g of m.groups) rows.push(rail(t(g.id), g.cards, `result-${g.id}`));
-    if (m.people.length) { f.container.append(el('h2', '', t('people'))); chips(m.people.map((p, i): [string, string, () => void] => [`person-${i}`, `${p.name} (${p.count})`, () => { query = p.name; void render('search-input'); }])); }
+    if (!current() || q !== query) return [];
+    clear(into); into.append(...[...frag.children]);
     return rows;
   }
+  /** Debounced results refresh while typing; the field, keyboard and focus are left alone. */
+  function scheduleSearch(): void {
+    if (searchTimer !== null) clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { searchTimer = null; void refreshSearch(); }, SEARCH_DEBOUNCE_MS);
+  }
+  function flushSearch(): Promise<void> { if (searchTimer === null) return Promise.resolve(); clearTimeout(searchTimer); searchTimer = null; return refreshSearch(); }
+  async function refreshSearch(): Promise<void> {
+    const mine = ++searchSeq, screenSeq = seq;
+    const into = document.getElementById('search-results');
+    if (screen !== 'search' || !into) return;
+    const rows = await searchResults(into, () => mine === searchSeq && screenSeq === seq && screen === 'search');
+    if (mine !== searchSeq || screenSeq !== seq || screen !== 'search') return;
+    // Re-register the screen's focus graph with the new result rows WITHOUT moving focus (no focus()
+    // call on the field: that would restart the IME). The current element is synced instead.
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement.id : '';
+    graph([['search-input'], ...rows], 'search-input');
+    if (active) f.focus.sync(active);
+  }
+
 
   async function go(next: Screen, key: WorkKey | null = null): Promise<void> {
     closeSources();
