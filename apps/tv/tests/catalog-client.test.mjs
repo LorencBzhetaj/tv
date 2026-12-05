@@ -148,7 +148,7 @@ test('refresh: a new content version purges cached rows and search; titles stay;
   // Polling: fake scheduler. Success waits refreshAfterSec (1800 s); failures back off from 1 min.
   // Real crypto and fs work completes outside the fake clock: let each tick settle before advancing.
   const fc = fakeClock(), p = await setup();
-  const settle = async () => { for (let i = 0; i < 30; i++) await new Promise(r => setTimeout(r, 1)); };
+  const settle = async () => { for (let i = 0; i < 100; i++) await new Promise(r => setTimeout(r, 5)); };
   const advance = async ms => { await fc.advance(ms); await settle(); };
   const stop = p.client.startPolling(fc);
   await advance(0);

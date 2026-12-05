@@ -120,42 +120,71 @@ export function localClips(clips: readonly LocalClip[]): CatalogPart {
 export function createCatalogService(parts: readonly CatalogPart[], offers: readonly HandoffOffer[] = []) {
   const byKey = new Map<WorkKey, CatalogEntry>();
   const candidates = new Map<WorkKey, Candidate[]>();
+  /** Metadata fills gaps only; it never changes availability, sources or the title a source part set. */
+  const fill = (prev: CatalogEntry, e: CatalogEntry): boolean => {
+    let changed = false;
+    if (prev.posterUrl === null && e.posterUrl !== null) { prev.posterUrl = e.posterUrl; changed = true; }
+    if (prev.year === null && e.year !== null) { prev.year = e.year; changed = true; }
+    if (prev.rating === null && e.rating !== null) { prev.rating = e.rating; changed = true; }
+    if (!prev.description && e.description) { prev.description = e.description; changed = true; }
+    if (!prev.genres.length && e.genres.length) { prev.genres = e.genres; changed = true; }
+    if (!prev.people.length && e.people.length) { prev.people = e.people; changed = true; }
+    return changed;
+  };
   for (const p of parts) {
     for (const e of p.entries) {
       const prev = byKey.get(e.workKey);
       if (!prev) byKey.set(e.workKey, { ...e });
       else {
         if (e.availability === 'playable') { prev.availability = 'playable'; prev.sourceCount += e.sourceCount; prev.lanes = ['catalog']; }
-        // Metadata fills gaps only; it never changes availability, sources or the title a source part set.
-        prev.posterUrl ??= e.posterUrl; prev.year ??= e.year; prev.rating ??= e.rating;
-        if (!prev.description) prev.description = e.description;
-        if (!prev.genres.length) prev.genres = e.genres;
-        if (!prev.people.length) prev.people = e.people;
+        fill(prev, e);
       }
     }
     for (const [k, list] of p.candidates) candidates.set(k, [...(candidates.get(k) ?? []), ...list]);
   }
   for (const o of offers) { const e = byKey.get(o.workKey); if (e) { e.offers.push(o); if (e.availability !== 'playable') e.availability = 'handoff'; } }
-  const extras = new Map<WorkKey, WorkExtras>(), rows: DiscoveryRow[] = [];
+  const extras = new Map<WorkKey, WorkExtras>();
+  let rows: DiscoveryRow[] = [];
   for (const p of parts) { for (const [k, x] of p.extras ?? []) if (!extras.has(k)) extras.set(k, x); rows.push(...(p.rows ?? [])); }
-  const entries = [...byKey.values()].sort((a, b) => a.title.localeCompare(b.title, 'en') || a.workKey.localeCompare(b.workKey, 'en'));
+  const sorted = () => [...byKey.values()].sort((a, b) => a.title.localeCompare(b.title, 'en') || a.workKey.localeCompare(b.workKey, 'en'));
+  let entries = sorted(), index = createSearchIndex(entries), version = 0;
   const laneA = new Set([...candidates.values()].flat().map(c => c.catalogSourceId).filter((x): x is string => !!x));
   return {
-    entries,
+    get entries() { return entries; },
     episodes: [] as EpisodeRef[],
-    index: createSearchIndex(entries),
+    get index() { return index; },
     get: (k: WorkKey) => byKey.get(k),
     candidates: (k: WorkKey) => [...(candidates.get(k) ?? [])],
     /** Lane A play-time decision: only sources that arrived through a verified catalog part. */
     laneA: (catalogSourceId: string) => (laneA.has(catalogSourceId) ? { eligible: true, reasons: [] } : { eligible: false, reasons: ['NOT_IN_VERIFIED_CATALOG'] }),
     reports: parts.flatMap(p => p.report),
     /** Discovery rails (trending, popular, top rated): metadata only. */
-    discovery: rows,
+    get discovery() { return rows; },
     extras: (k: WorkKey) => extras.get(k) ?? null,
     /** Certification for the kids filter (fail closed when unknown). */
     certification: (k: WorkKey) => extras.get(k)?.certification?.rating ?? null,
     /** Required data-provider notices (e.g. TMDB), from the signed catalog controls. */
     attributions: [...new Set(parts.flatMap(p => p.attribution ?? []))],
+    /** Increments on every merge that changed something (screens use it to apply updates later, never under focus). */
+    get version() { return version; },
+    /**
+     * Dynamic catalog metadata (catalog-feed). METADATA ONLY: a new title enters as 'unavailable' with no
+     * sources or offers whatever the part says; a known title only gains missing fields; candidates are
+     * never read, so availability and Lane A eligibility cannot change. Extras are replaced (newer
+     * metadata) for known titles; rows are replaced by id. Returns whether anything changed.
+     */
+    merge(part: { entries: readonly CatalogEntry[]; rows?: readonly DiscoveryRow[]; extras?: ReadonlyMap<WorkKey, WorkExtras> }): boolean {
+      let changed = false;
+      for (const e of part.entries) {
+        const prev = byKey.get(e.workKey);
+        if (prev) { if (fill(prev, e)) changed = true; continue; }
+        byKey.set(e.workKey, { ...e, availability: 'unavailable', sourceCount: 0, lanes: [], offers: [] }); changed = true;
+      }
+      for (const [k, x] of part.extras ?? []) if (byKey.has(k) && extras.get(k) !== x) { extras.set(k, x); changed = true; }
+      for (const r of part.rows ?? []) { rows = [...rows.filter(x => x.id !== r.id), { id: r.id, keys: r.keys.filter(k => byKey.has(k)) }]; changed = true; }
+      if (changed) { entries = sorted(); index = createSearchIndex(entries); version++; }
+      return changed;
+    },
   };
 }
 export type CatalogService = ReturnType<typeof createCatalogService>;

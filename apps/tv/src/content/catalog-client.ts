@@ -78,7 +78,7 @@ export function createCatalogClient(o: CatalogClientOptions) {
   const INDEX = 'catalog-client/index', STATE = 'catalog-client/state', ENTRY = 'catalog-client/meta:';
   const fallback = o.fallback ?? null;
   const stats = { network: 0, cacheHits: 0, stale: 0, bundled: 0, rejected: 0, evicted: 0 };
-  let lastTrustAttempt = -Infinity;
+  let lastTrustAttempt = -Infinity, trustCheck: Promise<unknown> | null = null;
 
   // ---- images ------------------------------------------------------------------------------
   /** `ref` is 'w342/abc.jpg' (as the API sends it) or a bare file name; `size` overrides the size. */
@@ -95,15 +95,19 @@ export function createCatalogClient(o: CatalogClientOptions) {
     entries.map(e => e.posterUrl).filter((u): u is string => typeof u === 'string' && u.startsWith(`${origin}/v1/image/`)).slice(0, Math.max(0, Math.min(max, IMAGE_POLICY.maxPrefetch)));
 
   // ---- bounded LRU in the KeyValueStore ---------------------------------------------------
+  // Index read-modify-write is serialized: concurrent rows/search/title calls must not lose an update
+  // (a lost index entry would escape the LRU bound).
+  let queue: Promise<unknown> = Promise.resolve();
+  function serial<T>(fn: () => Promise<T>): Promise<T> { const r = queue.then(fn, fn); queue = r.catch(() => undefined); return r; }
   async function index(): Promise<CacheIndex> { const i = await kv.get<CacheIndex>(INDEX); return i && Array.isArray(i.order) ? i : { order: [] }; }
-  async function cacheGet(path: string): Promise<CacheRecord | null> {
+  const cacheGet = (path: string): Promise<CacheRecord | null> => serial(async () => {
     const r = await kv.get<CacheRecord>(ENTRY + path);
     if (!r || typeof r.body !== 'string' || !Number.isFinite(r.at)) return null;
     const i = await index(), at = i.order.findIndex(([p]) => p === path);
     if (at >= 0) { const [hit] = i.order.splice(at, 1); i.order.push(hit!); await kv.put(INDEX, i); }
     return r;
-  }
-  async function cachePut(path: string, body: string): Promise<void> {
+  });
+  const cachePut = (path: string, body: string): Promise<void> => serial(async () => {
     const size = body.length * 2;
     if (size > maxBytes / 4) return;
     const i = await index();
@@ -113,12 +117,12 @@ export function createCatalogClient(o: CatalogClientOptions) {
     while (i.order.length > maxEntries || total > maxBytes) { const [p, s] = i.order.shift()!; total -= s; await kv.delete(ENTRY + p); stats.evicted++; }
     await kv.put(ENTRY + path, { at: now(), body } satisfies CacheRecord);
     await kv.put(INDEX, i);
-  }
-  async function cachePurge(match: (path: string) => boolean): Promise<void> {
+  });
+  const cachePurge = (match: (path: string) => boolean): Promise<void> => serial(async () => {
     const i = await index(), keep: Array<[string, number]> = [];
     for (const [p, s] of i.order) { if (match(p)) await kv.delete(ENTRY + p); else keep.push([p, s]); }
     await kv.put(INDEX, { order: keep });
-  }
+  });
 
   // ---- trust ----------------------------------------------------------------------------------
   /**
@@ -128,7 +132,9 @@ export function createCatalogClient(o: CatalogClientOptions) {
    */
   async function trusted(): Promise<Trust | null> {
     let good = await trustCache.lastKnownGood();
-    if (!good && now() - lastTrustAttempt > 60_000) { lastTrustAttempt = now(); await checkForUpdate(); good = await trustCache.lastKnownGood(); }
+    // Concurrent calls share one in-flight check (otherwise all but the first fall back to the bundle).
+    if (!good && !trustCheck && now() - lastTrustAttempt > 60_000) { lastTrustAttempt = now(); trustCheck = checkForUpdate().catch(() => null).finally(() => { trustCheck = null; }); }
+    if (!good && trustCheck) { await trustCheck; good = await trustCache.lastKnownGood(); }
     if (good) return { revoked: good.revoked, network: true };
     return (await readState()).sequence > 0 ? { revoked: await trustCache.revoked(), network: false } : null;
   }

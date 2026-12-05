@@ -17,6 +17,7 @@ export async function boot(storage, bundle = path.join(stage,'app.js'), extra = 
     get isConnected() { return this===body || !!this.parent?.isConnected; }
     getClientRects() { return this.closest('[hidden]')?[]:[{top:0,bottom:30}]; }
     matches(selector) { return selector.split(',').some(s=>{if(s==='[hidden]')return this.hidden;if(s==='[inert]')return this.inert;if(s===':disabled')return this.disabled;if(s==='[aria-disabled="true"]')return this.attributes['aria-disabled']==='true';if(s==='[contenteditable="true"]')return false;if(s==='button:not(:disabled)')return this.tagName==='BUTTON'&&!this.disabled;return this.tagName===s.toUpperCase();}); }
+    contains(node) { for(let n=node;n;n=n.parent)if(n===this)return true;return false; }
     closest(selector) { return this.matches(selector)?this:this.parent?.closest(selector)??null; }
     querySelectorAll(selector) { return this.children.flatMap(n=>[...(n.matches(selector)?[n]:[]),...n.querySelectorAll(selector)]); }
     focus() { doc.activeElement=this;this.fire('focusin'); }

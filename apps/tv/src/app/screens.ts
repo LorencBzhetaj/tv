@@ -12,6 +12,7 @@ import { homeModel, primaryAction, searchModel, nearestSurvivor, sourcesPanel, t
 import type { CatalogEntry } from '../catalog/unified';
 import type { WorkKey } from '../identity/work-key';
 import type { CatalogService } from './catalog-service';
+import type { CatalogFeed } from './catalog-feed';
 import type { LiveService } from '../live/live-service';
 import type { SourceRegistry, AddError, SourceStatus } from '../sources/source-registry';
 import type { Handoff, HandoffResult } from '../home/handoff';
@@ -55,6 +56,8 @@ export interface AppServices {
   profiles?: ProfileService | null;
   /** Installed apps launcher (E6 LORI Home). Null without the application API. */
   apps?: AppsService | null;
+  /** Dynamic catalog metadata (catalog-feed). Null while the network gate is closed (DEC-24). */
+  feed?: CatalogFeed | null;
 }
 export interface ScreenFrame {
   container: HTMLElement;
@@ -77,7 +80,7 @@ export interface ScreenFrame {
 }
 
 export function createScreens(f: ScreenFrame, s: AppServices) {
-  let detailsSeason: number | null = null, searchSeq = 0, searchTimer: ReturnType<typeof setTimeout> | null = null;
+  let detailsSeason: number | null = null, searchSeq = 0, searchStale = false, searchTimer: ReturnType<typeof setTimeout> | null = null;
   let screen: Screen = 'home', detailsKey: WorkKey | null = null, query = '', seq = 0, sourcesOpen = false;
   const t = (key: MessageKey) => translate(f.locale(), key);
   const navOf = (x: Screen): NavScreen => (x === 'details' ? (f.navigation.current.state.from as NavScreen | undefined) ?? 'home' : x === 'sources' ? 'settings' : x);
@@ -445,7 +448,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       const chosen = x.seasons.find(z => z.number === detailsSeason) ?? x.seasons[0]!;
       for (const z of x.seasons) {
         const b = btn(`season-${z.number}`, z.name || format(f.locale(), 'seasonN', String(z.number)), z === chosen ? 'chip selected' : 'chip');
-        b.addEventListener('click', () => { detailsSeason = z.number; void render(b.id, true); });
+        b.addEventListener('click', async () => { detailsSeason = z.number; const key = e.workKey; if (s.feed && !z.episodes.length) await s.feed.season(key, z.number); if (screen === 'details' && detailsKey === key && detailsSeason === z.number) void render(b.id, true); });
         bar.append(b); seasonsRow.push(b.id);
       }
       body.append(bar); rows.push(seasonsRow);
@@ -490,6 +493,8 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     const input = el('input', 'search-input'); input.id = 'search-input'; input.type = 'search'; input.value = query; input.setAttribute('aria-label', t('search')); input.autocomplete = 'off';
     const results = el('div', 'search-results'); results.id = 'search-results';
     input.addEventListener('input', () => { query = input.value; scheduleSearch(); });
+    // Remote results that arrived while focus was on a result card are applied when focus returns to the field.
+    input.addEventListener('focusin', () => { if (searchStale) { searchStale = false; void refreshSearch(); } });
     // S1 K1-1: the Samsung IME reports Done as keyCode 65376 (Cancel is 65385). Both close the keyboard by
     // moving focus out of the field so the remote keeps working; Done also records the query.
     input.addEventListener('keydown', ev => {
@@ -504,6 +509,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     f.container.append(input, results);
     searchSeq++; if (searchTimer !== null) { clearTimeout(searchTimer); searchTimer = null; }
     const rows = await searchResults(results, () => mine === seq);
+    remoteSearch();
     return [['search-input'], ...rows];
   }
   /** Fills the results area for the current query; returns its focus rows ([] when superseded). */
@@ -537,9 +543,24 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   /** Debounced results refresh while typing; the field, keyboard and focus are left alone. */
   function scheduleSearch(): void {
     if (searchTimer !== null) clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => { searchTimer = null; void refreshSearch(); }, SEARCH_DEBOUNCE_MS);
+    searchTimer = setTimeout(() => { searchTimer = null; void refreshSearch().then(remoteSearch); }, SEARCH_DEBOUNCE_MS);
   }
-  function flushSearch(): Promise<void> { if (searchTimer === null) return Promise.resolve(); clearTimeout(searchTimer); searchTimer = null; return refreshSearch(); }
+  function flushSearch(): Promise<void> { if (searchTimer === null) return Promise.resolve(); clearTimeout(searchTimer); searchTimer = null; return refreshSearch().then(remoteSearch); }
+  /**
+   * Dynamic catalog search after the local results are shown. Only the results area is swapped (the
+   * field and keyboard stay); a superseded query or screen drops the answer; when focus is on a result
+   * card the swap waits until focus returns to the field, so focus is never pulled away.
+   */
+  function remoteSearch(): void {
+    const q = query, screenSeq = seq;
+    if (!s.feed || !normalizedQuery(q) || screen !== 'search') return;
+    void s.feed.search(q).then(changed => {
+      if (!changed || q !== query || screenSeq !== seq || screen !== 'search') return;
+      if (document.getElementById('search-results')?.contains(document.activeElement)) { searchStale = true; return; }
+      void refreshSearch();
+    });
+  }
+  const normalizedQuery = (q: string) => q.trim().length > 0 && q.trim().length <= 100;
   async function refreshSearch(): Promise<void> {
     const mine = ++searchSeq, screenSeq = seq;
     const into = document.getElementById('search-results');
@@ -563,6 +584,8 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       detailsKey = key; detailsSeason = null; pendingRemove = null; gate = null;
     } else { f.navigation.resetTo({ screen: next, focus: null, state: {} }); detailsKey = null; gate = null; pendingRemove = null; appsState.editing = false; appsState.selected = null; }
     screen = next;
+    // Dynamic details (bounded by the feed timeout) before the first render, so the screen is built once.
+    if (next === 'details' && key && s.feed) { const mine = seq; await s.feed.details(key); if (mine !== seq || detailsKey !== key) return; }
     await render();
   }
 

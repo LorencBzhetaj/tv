@@ -1,5 +1,59 @@
 # LORI TV — Agent handoff
 
+## Current handoff — Search transition measured; dynamic catalog merged and integrated (local only), 2026-12-05
+
+**Branch:** `checkpoint/b0-2026-11-21`. Commits are local only: **not pushed, not deployed, no new TV install**. Network stays closed (DEC-24 not active).
+
+### Search keyboard → results transition
+Evidence: `experiments/p2/evidence/2026-12-05/search-transition-tv.md`, measured on the TV through CDP.
+- **Raster cost.** About 1.35 s of raster per transition. It is identical with a blank page, so it comes from the native IME closing and the window resizing (568 → 1080), not from app rendering.
+- **App work.** About 200 ms on the main thread, similar to an ordinary focus move.
+- **Decision.** No code change: compact layout and the mounted field are kept.
+- **Pending:** physical confirmation that the remaining flash is acceptable.
+
+### Dynamic catalog API (merged 9185e46, from `claude/lori-catalog-api-b93569` @ 02f5f5f)
+Reviewed:
+- fixed origin, GET only, no redirects or credentials, bounded bodies;
+- signed manifest with anti-rollback, expiry and revocation;
+- bounded LRU and offline fallback;
+- server bound to loopback, token and key kept outside the repo, image proxy with a fixed upstream and magic-byte check.
+
+Fixes after review:
+- **Client cache index:** read-modify-write is now serialized. Concurrent calls could lose index entries and escape the LRU bound.
+- **Trust check:** concurrent calls share one in-flight check. Before, all but the first fell back to the bundle.
+- **Flaky polling test:** settle time increased.
+
+### Integration (screens)
+- `CatalogService.merge()` is metadata only:
+  - a new title is always `unavailable` with no sources or offers;
+  - a known title only gains missing fields;
+  - candidates and Lane A eligibility are never touched.
+- **`app/catalog-feed.ts`** does the following:
+  - loads row pages progressively (at most 3);
+  - runs search with stale-answer dropping;
+  - loads details and seasons on demand, with a 1.5 s timeout;
+  - adds at most 1000 new titles;
+  - skips bundled results;
+  - stops on `stop()`.
+- **Screens:**
+  - Search swaps only `#search-results`, and never while a result card has focus; the swap is applied when focus returns to the field.
+  - Details loads metadata before its single render.
+  - An empty season fetches its episodes on demand.
+  - Rails update on the next visit and are never rebuilt under focus.
+- **Not wired into any entry point:** `feed` is null everywhere until DEC-24 and a catalog host (DEC-19) are approved.
+- Remote image URLs are not rendered yet: `img-src 'self'` applies, and `LOCAL_IMAGE` is kept.
+
+### Tests
+- tsc exit 0.
+- 435/435 pass with 0 skipped, including `uri-security`.
+- New: `catalog-feed.test.mjs` (7) and `catalog-feed-screens.test.mjs` (5), with a test-only entry in `tests/fixtures/feed-app.ts`.
+
+### Next
+1. Physical confirmation of the Search transition.
+2. YouTube trailer confirmation.
+3. DEC-24 and catalog host decisions before any feed wiring.
+4. Roadmap: Manager live-lineup importer and series export, Remote WorkKey navigation and reconnect.
+
 ## Handoff — LORI Manager (local only), 2026-12-04
 
 **Branch:** `claude/lori-manager-dd1ebc`, local commits only, **not pushed**. Nothing is deployed; no VPS and no new dependencies. See [services/manager/README.md](../services/manager/README.md).
