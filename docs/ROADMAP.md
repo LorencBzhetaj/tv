@@ -179,9 +179,9 @@ Source: competitive investigation 02 (`C:\Users\Krris\lori-research\competitive-
 ### Accepted improvements, placed in existing phases
 | # | Improvement | Class | Phase / module | State |
 |---|---|---|---|---|
-| 1 | Live channel variant merge (canonical key, HD/FHD/4K/RAW rank, manual merge/unmerge, members as fallbacks) | MISS | M4 Live / `live/channel-merge.ts`, Manager | Module + host tests 2026-12-05; not yet wired into the Live screen, zapping or Manager |
-| 2 | EPG mapping ladder (manual → tvg-id by priority → exact name → normalised name with +1 awareness → one-edit suggestions only; "guide ran out" fallback) | IMP | M4 / `live/epg-match.ts`, Manager | Module + host tests 2026-12-05; not yet wired into the Live screen, zapping or Manager |
-| 3 | Atomic guide store (generation swap, last-known-good, refresh overdue on resume) | MISS | M4 / `live/guide-store.ts` | Module + host tests 2026-12-05; not yet wired into the Live screen, zapping or Manager |
+| 1 | Live channel variant merge (canonical key, HD/FHD/4K/RAW rank, manual merge/unmerge, members as fallbacks) | MISS | M4 Live / `live/channel-merge.ts`, Manager | Wired 2026-12-05 (host-tested, not yet on the TV): the live service builds canonical channels; zapping walks them; the player falls back through playable variants within the profile's quality cap (`live/variant-fallback.ts`); Manager shows variant groups with merge/split/re-merge, using the same TS merge key; decisions are exported in lineup v2 |
+| 2 | EPG mapping ladder (manual → tvg-id by priority → exact name → normalised name with +1 awareness → one-edit suggestions only; "guide ran out" fallback) | IMP | M4 / `live/epg-match.ts`, Manager | Wired 2026-12-05 (host-tested): the live service links guides across prioritised sources; Manager guide ids arrive as tvg-ids through the signed lineup; Manager EPG suggestions use the shared merge key |
+| 3 | Atomic guide store (generation swap, last-known-good, refresh overdue on resume) | MISS | M4 / `live/guide-store.ts` | Wired 2026-12-05 (host-tested): `live/live-loader.ts` persists fresh guides atomically and falls back to last-known-good; the dev app uses it at startup |
 | 4 | Player recovery refinements (started = position advanced ≥ 1 s, live freeze → reload once → next, forward-jump guard, suspend/restore check) | IMP | M2/M4 `player/`, `resolver/` | Planned; needs device verification |
 | 5 | Format learning (profile/codec/container; demote only after 2 independent failures) | IMP | `resolver/ranking.ts` | Planned |
 | 6 | Quality menu from the preflighted HLS master; declared vs measured quality | IMP | `net/media-preflight.ts`, player UI | Planned (needs DEC-24) |
@@ -191,6 +191,7 @@ Source: competitive investigation 02 (`C:\Users\Krris\lori-research\competitive-
 | 10 | Add source from phone via LORI Remote (fills fields, secrets never echoed, TV confirms) | IMP | relay + Settings | Planned (DEC-24 §6 relay approval) |
 | 11 | Sports Center event→channel mapping on a licensed feed (mocked fixtures first) | MISS | Phase 06 | Planned (licensed data decision) |
 | 12 | Manager declarative import rules (strip/rename/category map) feeding the merge key | IMP | Manager | Planned |
+| 12b | Signed live lineup (Manager export → `scripts/sign-lineup.mjs` → TV `live/lineup.ts`: DEC-10 verification, anti-rollback, join with TV-held streams) and series/episode export (Manager episodes → seed → publisher) | IMP | Manager, M4/M5 | Done 2026-12-05 (host-tested). TV-side series playback from publications and loading a lineup into the dev app are next |
 | 13 | EPG programme search; Back restores the exact view and scroll | IMP | `search/`, navigation | Planned |
 
 **Future optional:** Multi-Watch/PiP tiles (second-`<video>` device test first); live pause, recording, NAS, Stalker (user-issued portal only); bundled `<tizen:service>`.

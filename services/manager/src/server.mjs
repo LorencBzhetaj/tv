@@ -125,6 +125,10 @@ export async function createManagerServer({ dataDir, port = 8787, now = Date.now
   // ---- catalog ----
   route('GET', '/api/channels', async () => ok({ channels: store.listChannels(), categories: store.listCategories().filter(c => c.kind === 'live') }));
   route('PUT', '/api/channels/:id', async ({ body, params }) => { const ch = await store.updateChannel(params.id, body); await log('CHANNEL_UPDATE', params.id, { fields: Object.keys(body).join(',').slice(0, 80) }); return ok({ channel: ch }); });
+  route('GET', '/api/channels/groups', async () => ok({ groups: store.channelGroups() }));
+  route('POST', '/api/channels/merge', async ({ body }) => { const r = await store.mergeChannelGroup(body); await log('CHANNEL_MERGE', r.head, { members: r.members.length }); return ok(r); });
+  route('POST', '/api/channels/unmerge', async ({ body }) => { const r = await store.unmergeChannelGroup(body); await log('CHANNEL_UNMERGE', r.head, { only: r.only ? 1 : 0 }); return ok(r); });
+  route('POST', '/api/channels/:id/automerge', async ({ params }) => { const r = await store.resetUnmerge(params.id); await log('CHANNEL_AUTOMERGE', params.id, {}); return ok(r); });
   route('GET', '/api/categories', async () => ok({ categories: store.listCategories() }));
   route('POST', '/api/categories', async ({ body }) => { const c = await store.saveCategory(null, body); await log('CATEGORY_CREATE', c.id, { kind: c.kind }); return ok({ category: c }, 201); });
   route('PUT', '/api/categories/:id', async ({ body, params }) => { const c = await store.saveCategory(params.id, body); await log('CATEGORY_UPDATE', c.id, {}); return ok({ category: c }); });

@@ -11,12 +11,14 @@ import { readJson, writeJsonAtomic } from './fsutil.mjs';
 import { checkFetchUrl } from './fetcher.mjs';
 import * as v from './validate.mjs';
 import { InputError } from './validate.mjs';
+// Shared with the TV (one merge key everywhere): Node 24 loads the TypeScript module with type stripping.
+import { mergeChannels, mergeKey, manualMerge, manualUnmerge, MERGE_LIMITS } from '../../../apps/tv/src/live/channel-merge.ts';
 
 export const SOURCE_KINDS = Object.freeze(['m3u-url', 'm3u-file', 'xmltv-url', 'xmltv-file', 'xtream', 'direct']);
 export const LIVE_KINDS = new Set(['m3u-url', 'm3u-file', 'xtream']);
 export const GUIDE_KINDS = new Set(['xmltv-url', 'xmltv-file']);
 export const URL_KINDS = new Set(['m3u-url', 'xmltv-url']);
-const LIMITS = Object.freeze({ sources: 100, categories: 500, media: 5000, origins: 20, mediaSources: 10, genres: 10 });
+const LIMITS = Object.freeze({ sources: 100, categories: 500, media: 5000, origins: 20, mediaSources: 10, genres: 10, episodes: 2000, merges: 5000 });
 
 const newId = prefix => `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
 const stableId = (prefix, ...parts) => `${prefix}_${crypto.createHash('sha256').update(parts.join('\n'), 'utf8').digest('hex').slice(0, 16)}`;
@@ -67,6 +69,7 @@ export async function createStore(dataDir, { now = Date.now } = {}) {
       media: state.catalog.media.filter(m => m.sourceId === s.id).length };
     return { ...s, hasCredentials: !!state.secrets.sources[s.id], counts, exportable: exportable(s) };
   }
+  const merges = () => { const m = state.catalog.merges; return m && Array.isArray(m.merges) && Array.isArray(m.unmerged) ? m : { merges: [], unmerged: [] }; };
   const exportable = s => !!(s && s.enabled && s.authorized && s.authorizationNote);
 
   /** Validates kind-specific endpoint fields; returns { secret, display, origins } or null when absent on edit. */
@@ -237,7 +240,7 @@ export async function createStore(dataDir, { now = Date.now } = {}) {
     /** Mapping suggestions: an exact tvg-id match, else a unique normalised-name match. Ambiguity is shown, never applied. */
     epgView() {
       const guide = state.catalog.guideChannels;
-      const norm = s => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/\b(hd|fhd|uhd|4k|sd)\b/g, '').replace(/[^a-z0-9]+/g, '');
+      const norm = s => mergeKey(s);
       const byId = new Map(guide.map(g => [g.id, g]));
       const byName = new Map();
       for (const g of guide) { const k = norm(g.name); if (!k) continue; byName.set(k, [...(byName.get(k) ?? []), g.id]); }
@@ -260,6 +263,53 @@ export async function createStore(dataDir, { now = Date.now } = {}) {
       await persist('catalog');
       return { mapped: planned.length };
     },
+
+    /**
+     * Channel variant groups (shared merge key, research 02): automatic duplicates plus the owner's manual
+     * merges and unmerges. Automatic groups are suggestions shown in Manager; manual decisions are stored
+     * and exported with the lineup, and automatic runs never change them.
+     */
+    channelGroups() {
+      const m = merges();
+      const list = state.catalog.channels.map(ch => ({ id: ch.id, name: ch.name, group: ch.categoryId ?? ch.group ?? null }));
+      const byId = new Map(state.catalog.channels.map(ch => [ch.id, ch]));
+      return mergeChannels(list, { manual: { merges: m.merges, unmerged: new Set(m.unmerged) } }).filter(g => g.members.length > 1 || m.unmerged.includes(g.head))
+        .map(g => ({ canonicalId: g.canonicalId, head: g.head, manual: g.manual, members: g.members.map(id => ({ id, name: byId.get(id)?.name ?? id, source: source(byId.get(id)?.sourceId)?.name ?? null })) }));
+    },
+    async mergeChannelGroup(body) {
+      v.obj(body);
+      const known = new Set(state.catalog.channels.map(c => c.id));
+      const head = v.text(body.head, 'HEAD', { min: 1, max: 80 });
+      if (!known.has(head)) throw notFound('CHANNEL');
+      if (!Array.isArray(body.members) || !body.members.length || body.members.length >= MERGE_LIMITS.members) throw new InputError('MEMBERS_INVALID');
+      const members = [...new Set(body.members.map(x => v.text(x, 'MEMBER', { min: 1, max: 80 })))].filter(id => id !== head);
+      if (!members.length || members.some(id => !known.has(id))) throw new InputError('MEMBERS_INVALID');
+      const m = merges();
+      if (m.merges.length >= LIMITS.merges) throw new InputError('MERGE_LIMIT');
+      const next = manualMerge({ merges: m.merges, unmerged: new Set(m.unmerged) }, head, members);
+      state.catalog.merges = { merges: next.merges.filter(x => x.members.length), unmerged: [...next.unmerged] };
+      await persist('catalog');
+      return { head, members };
+    },
+    async unmergeChannelGroup(body) {
+      v.obj(body);
+      const head = v.text(body.head, 'HEAD', { min: 1, max: 80 });
+      const group = api.channelGroups().find(g => g.head === head);
+      if (!group) throw notFound('GROUP');
+      const only = body.only === undefined || body.only === null ? undefined : v.text(body.only, 'ONLY', { min: 1, max: 80 });
+      if (only !== undefined && !group.members.some(x => x.id === only)) throw new InputError('ONLY_INVALID');
+      const m = merges();
+      const next = manualUnmerge({ merges: m.merges, unmerged: new Set(m.unmerged) }, { canonicalId: group.canonicalId, head, members: group.members.map(x => x.id), key: '', manual: group.manual }, only);
+      state.catalog.merges = { merges: next.merges, unmerged: [...next.unmerged].slice(0, LIMITS.merges) };
+      await persist('catalog');
+      return { head, only: only ?? null };
+    },
+    /** Clears a channel's unmerge decision so automatic merging applies again. */
+    async resetUnmerge(id) {
+      const m = merges(); state.catalog.merges = { merges: m.merges, unmerged: m.unmerged.filter(x => x !== id) };
+      await persist('catalog'); return { id };
+    },
+    merges: () => merges(),
 
     listCategories: () => state.catalog.categories.map(c => ({ ...c, count: c.kind === 'live' ? state.catalog.channels.filter(x => x.categoryId === c.id).length : state.catalog.media.filter(m => m.categoryIds?.includes(c.id)).length })),
     async saveCategory(id, body) {
@@ -295,11 +345,22 @@ export async function createStore(dataDir, { now = Date.now } = {}) {
       if (!s || s.kind !== 'direct') throw new InputError('SOURCE_INVALID');
       const type = v.oneOf(body.type ?? existing?.type, 'TYPE', ['movie', 'series']);
       if (body.sources !== undefined && (!Array.isArray(body.sources) || body.sources.length > LIMITS.mediaSources)) throw new InputError('SOURCES_INVALID');
-      const sources = (body.sources ?? existing?.sources ?? []).map(x => {
+      const mediaSources = list => list.map(x => {
         const url = v.httpsUrl(x?.url, 'SOURCE_URL');
         if (!s.origins.includes(new URL(url).origin)) throw new InputError('SOURCE_URL_ORIGIN');
         return { url, quality: v.text(x?.quality, 'QUALITY', { max: 16, optional: true }) };
       });
+      const sources = mediaSources(body.sources ?? existing?.sources ?? []);
+      // Series: episodes with their own direct sources (same origin rule). Season 0 = specials.
+      const rawEpisodes = type === 'series' ? (body.episodes ?? existing?.episodes ?? []) : [];
+      if (!Array.isArray(rawEpisodes) || rawEpisodes.length > LIMITS.episodes) throw new InputError('EPISODES_INVALID');
+      const episodes = rawEpisodes.map(e => {
+        v.obj(e);
+        if (e.sources !== undefined && (!Array.isArray(e.sources) || e.sources.length > LIMITS.mediaSources)) throw new InputError('SOURCES_INVALID');
+        return { season: v.int(e.season, 'SEASON', { min: 0, max: 200 }), episode: v.int(e.episode, 'EPISODE', { min: 1, max: 5000 }),
+          title: v.text(e.title ?? '', 'EPISODE_TITLE', { max: 200 }), sources: mediaSources(e.sources ?? []) };
+      }).sort((a, b) => a.season - b.season || a.episode - b.episode);
+      if (new Set(episodes.map(e => `${e.season}x${e.episode}`)).size !== episodes.length) throw new InputError('EPISODE_DUPLICATE');
       const genres = body.genres ?? existing?.genres ?? [];
       if (!Array.isArray(genres) || genres.length > LIMITS.genres) throw new InputError('GENRES_INVALID');
       const categoryIds = body.categoryIds ?? existing?.categoryIds ?? [];
@@ -316,7 +377,7 @@ export async function createStore(dataDir, { now = Date.now } = {}) {
         tmdb: pick('tmdb', x => v.int(x, 'TMDB', { min: 1, max: 99999999, optional: true })),
         imdb: pick('imdb', x => v.text(x, 'IMDB', { optional: true, max: 12, pattern: /^tt\d{5,10}$/ })),
         license: pick('license', x => v.text(x, 'LICENSE', { max: 200 })),
-        categoryIds: [...new Set(categoryIds)], sources, updatedAt: iso(),
+        categoryIds: [...new Set(categoryIds)], sources, ...(type === 'series' ? { episodes } : {}), updatedAt: iso(),
       };
       if (c.media.some(x => x.id !== m.id && x.sourceId === m.sourceId && x.providerRecordId === m.providerRecordId)) throw new InputError('RECORD_ID_DUPLICATE');
       if (existing) Object.assign(existing, m); else c.media.push(m);

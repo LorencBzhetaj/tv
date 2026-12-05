@@ -25,6 +25,7 @@ const I18N = {
     rChannels: 'Channels', rGroups: 'Groups', rTvg: 'With tvg-id', rSkipped: 'Skipped entries', rTruncated: 'Truncated at limit', rGuide: 'Guide channels', rProgrammes: 'Valid programmes',
     rRange: 'Time range', rEmpty: 'Channels without programmes', rQuarantine: 'Quarantined', rSample: 'Sample', line: 'Line', reason: 'Reason', yes: 'yes', no: 'no',
     chLead: 'Channel names, numbers and categories. Stream addresses are kept in the local secret store and never shown here.',
+    groups: 'Quality variants', groupsLead: 'Entries with the same name apart from quality tags (HD, FHD, 4K…) become one channel on the TV, best quality first, the others as fallbacks. Your manual choices are kept and exported.', auto: 'Automatic', manualG: 'Manual', keep: 'Keep merged', split: 'Split all', splitOut: 'Split out', reMerge: 'Merge automatically again', mergeSel: 'Merge selected', select: 'Select', noGroups: 'No duplicate channels found.',
     number: 'No.', group: 'Group', category: 'Category', none: '— none —', source: 'Source', filter: 'Filter', exportable: 'Exported',
     catLead: 'Categories group channels (live) and titles (movies, series). Names in English and Albanian.', nameEn: 'Name (EN)', nameSq: 'Name (SQ)', count: 'Items', order: 'Order',
     'cat.live': 'Live TV', 'cat.movie': 'Movies', 'cat.series': 'Series',
@@ -65,6 +66,7 @@ const I18N = {
     rChannels: 'Kanale', rGroups: 'Grupe', rTvg: 'Me tvg-id', rSkipped: 'Hyrje të anashkaluara', rTruncated: 'U ndërpre te kufiri', rGuide: 'Kanale udhëzuesi', rProgrammes: 'Programe të vlefshme',
     rRange: 'Periudha', rEmpty: 'Kanale pa programe', rQuarantine: 'Në karantinë', rSample: 'Shembull', line: 'Rreshti', reason: 'Arsyeja', yes: 'po', no: 'jo',
     chLead: 'Emrat, numrat dhe kategoritë e kanaleve. Adresat e transmetimit mbahen në ruajtjen lokale sekrete dhe nuk shfaqen këtu.',
+    groups: 'Variantet e cilësisë', groupsLead: 'Hyrjet me të njëjtin emër përveç etiketave të cilësisë (HD, FHD, 4K…) bëhen një kanal në TV, cilësia më e mirë e para, të tjerat si rezervë. Zgjedhjet tuaja manuale ruhen dhe eksportohen.', auto: 'Automatik', manualG: 'Manual', keep: 'Mbaji bashkë', split: 'Ndaji të gjitha', splitOut: 'Ndaje', reMerge: 'Bashko automatikisht përsëri', mergeSel: 'Bashko të zgjedhurat', select: 'Zgjidh', noGroups: 'Nuk u gjetën kanale të dyfishta.',
     number: 'Nr.', group: 'Grupi', category: 'Kategoria', none: '— asnjë —', source: 'Burimi', filter: 'Filtro', exportable: 'Eksportohet',
     catLead: 'Kategoritë grupojnë kanalet (live) dhe titujt (filma, seriale). Emrat në anglisht dhe shqip.', nameEn: 'Emri (EN)', nameSq: 'Emri (SQ)', count: 'Elemente', order: 'Renditja',
     'cat.live': 'TV live', 'cat.movie': 'Filma', 'cat.series': 'Seriale',
@@ -301,7 +303,9 @@ async function viewChannels(main) {
   const render = () => {
     const q = filter.value.trim().toLowerCase();
     const list = channels.filter(c => !q || c.name.toLowerCase().includes(q) || (c.group ?? '').toLowerCase().includes(q)).slice(0, 500);
-    body.replaceChildren(table([t('number'), t('name'), t('group'), t('category'), t('source'), t('enabled'), t('exportable')], list.map(c => {
+    body.replaceChildren(table([t('select'), t('number'), t('name'), t('group'), t('category'), t('source'), t('enabled'), t('exportable')], list.map(c => {
+      const pick = h('input', { type: 'checkbox', checked: selected.has(c.id), 'aria-label': `${t('select')} ${c.name}` });
+      pick.addEventListener('change', () => { pick.checked ? selected.add(c.id) : selected.delete(c.id); mergeBtn.disabled = selected.size < 2; });
       const save = async patch => { try { Object.assign(c, (await api('PUT', `/api/channels/${c.id}`, patch)).channel); status.replaceChildren(msg(t('saved'), 'ok')); } catch (e) { status.replaceChildren(msg(errText(e.code))); } };
       const num = h('input', { type: 'number', min: 1, max: 99999, value: c.number ?? '', 'aria-label': `${t('number')} ${c.name}`, class: 'small' });
       num.addEventListener('change', () => save({ number: num.value === '' ? null : Number(num.value) }));
@@ -309,12 +313,33 @@ async function viewChannels(main) {
       cat.addEventListener('change', () => save({ categoryId: cat.value || null }));
       const en = h('input', { type: 'checkbox', checked: c.enabled, 'aria-label': `${t('enabled')} ${c.name}` });
       en.addEventListener('change', () => save({ enabled: en.checked }));
-      return [num, c.name, c.group ?? '—', cat, c.source ?? '—', en, c.exportable ? badge(t('yes'), 'ok') : badge(t('no'), 'warn')];
+      return [pick, num, c.name, c.group ?? '—', cat, c.source ?? '—', en, c.exportable ? badge(t('yes'), 'ok') : badge(t('no'), 'warn')];
     })));
   };
+  const selected = new Set();
+  const groupsBox = h('div');
+  const act = async (method, path, body) => { try { await api(method, path, body); status.replaceChildren(msg(t('saved'), 'ok')); selected.clear(); mergeBtn.disabled = true; render(); await renderGroups(); } catch (e) { status.replaceChildren(msg(errText(e.code))); } };
+  const mergeBtn = h('button', { type: 'button', disabled: true, onclick: () => {
+    const ids = channels.filter(c => selected.has(c.id)).sort((a, b) => (a.number ?? 1e9) - (b.number ?? 1e9)).map(c => c.id);
+    act('POST', '/api/channels/merge', { head: ids[0], members: ids.slice(1) });
+  } }, t('mergeSel'));
+  async function renderGroups() {
+    const { groups } = await api('GET', '/api/channels/groups');
+    const rows = groups.map(g => [
+      g.members[0]?.name ?? g.head,
+      h('div', {}, g.members.map(m => h('div', {}, m.name, ' ', h('span', { class: 'muted' }, m.source ?? ''), g.members.length > 1 ? h('button', { type: 'button', class: 'small', onclick: () => act('POST', '/api/channels/unmerge', { head: g.head, only: m.id }) }, t('splitOut')) : null))),
+      g.manual ? badge(t('manualG'), 'ok') : g.members.length > 1 ? badge(t('auto'), 'warn') : badge(t('manualG'), 'ok'),
+      g.members.length > 1
+        ? h('div', {}, g.manual ? null : h('button', { type: 'button', class: 'small', onclick: () => act('POST', '/api/channels/merge', { head: g.head, members: g.members.map(m => m.id).filter(id => id !== g.head) }) }, t('keep')),
+          h('button', { type: 'button', class: 'small', onclick: () => act('POST', '/api/channels/unmerge', { head: g.head }) }, t('split')))
+        : h('button', { type: 'button', class: 'small', onclick: () => act('POST', `/api/channels/${g.head}/automerge`) }, t('reMerge')),
+    ]);
+    groupsBox.replaceChildren(h('h2', {}, t('groups')), h('p', { class: 'muted' }, t('groupsLead')), rows.length ? table([t('name'), t('groups'), '', ''], rows) : h('p', {}, t('noGroups')));
+  }
   filter.addEventListener('input', render);
-  page(main, t('channels'), t('chLead'), h('div', { class: 'toolbar' }, h('label', { for: 'ch-filter' }, t('filter'), filter)), status, body);
+  page(main, t('channels'), t('chLead'), h('div', { class: 'toolbar' }, h('label', { for: 'ch-filter' }, t('filter'), filter), mergeBtn), status, body, groupsBox);
   render();
+  await renderGroups();
 }
 
 // ---------- categories ----------

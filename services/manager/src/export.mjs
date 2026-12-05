@@ -26,13 +26,22 @@ export function buildExport(store, { now = Date.now } = {}) {
     const s = store.source(m.sourceId);
     const blocked = gate(s);
     if (blocked) { exclude('media', m.id, blocked); continue; }
-    if (m.type !== 'movie') { exclude('media', m.id, 'SERIES_NOT_SUPPORTED_BY_SEED'); continue; }
-    const sources = m.sources.filter(x => s.origins.includes(new URL(x.url).origin));
+    const allowed = list => (list ?? []).filter(x => s.origins.includes(new URL(x.url).origin)).map(x => ({ url: x.url, quality: x.quality }));
+    const rights = { status: 'approved', evidenceRef: `lori-manager:${s.id}:${s.authorizedAt}`, license: m.license || s.authorizationNote };
+    const base = { providerRecordId: m.providerRecordId, tmdb: m.tmdb, imdb: m.imdb, title: m.title, year: m.year, description: m.description, genres: m.genres, poster: m.poster };
+    if (m.type === 'series') {
+      // Episodes keep their identity (season, episode) even without a source: metadata only, never playable.
+      const episodes = (m.episodes ?? []).map(e => ({ season: e.season, episode: e.episode, title: e.title, sources: allowed(e.sources) }));
+      if (!episodes.some(e => e.sources.length)) { exclude('media', m.id, 'NO_SOURCES'); continue; }
+      for (const e of episodes) for (const x of e.sources) origins.add(new URL(x.url).origin);
+      items.push({ ...base, type: 'series', sources: [], episodes, rights });
+      report.media.push(m.id);
+      continue;
+    }
+    const sources = allowed(m.sources);
     if (!sources.length) { exclude('media', m.id, 'NO_SOURCES'); continue; }
     for (const x of sources) origins.add(new URL(x.url).origin);
-    items.push({ providerRecordId: m.providerRecordId, tmdb: m.tmdb, imdb: m.imdb, type: 'movie', title: m.title, year: m.year,
-      description: m.description, genres: m.genres, poster: m.poster, sources: sources.map(x => ({ url: x.url, quality: x.quality })),
-      rights: { status: 'approved', evidenceRef: `lori-manager:${s.id}:${s.authorizedAt}`, license: m.license || s.authorizationNote } });
+    items.push({ ...base, type: 'movie', sources, rights });
     report.media.push(m.id);
   }
   const seed = items.length ? { addonId: settings.addonId, name: settings.name, version: settings.version, description: settings.description,
@@ -51,7 +60,12 @@ export function buildExport(store, { now = Date.now } = {}) {
   channels.sort((a, b) => (a.number ?? 1e9) - (b.number ?? 1e9) || a.name.localeCompare(b.name, 'en'));
   report.channels = channels.length;
   const usedCats = new Set(channels.map(c => c.categoryId).filter(Boolean));
-  const lineup = channels.length ? { schemaVersion: 1, kind: 'lori-live-lineup', generatedAt: report.generatedAt,
+  // Manual merge/unmerge decisions travel with the lineup (only for exported channels) so the TV applies
+  // the owner's choices; automatic merging still runs on the TV with the same shared key.
+  const exported = new Set(channels.map(c => c.id)), m = store.merges();
+  const merges = m.merges.map(x => ({ head: x.head, members: x.members.filter(id => exported.has(id)) })).filter(x => exported.has(x.head) && x.members.length);
+  const unmerged = m.unmerged.filter(id => exported.has(id));
+  const lineup = channels.length ? { schemaVersion: 2, kind: 'lori-live-lineup', generatedAt: report.generatedAt, merges, unmerged,
     note: 'Metadata only. Stream URLs and credentials stay in the TV credential store; this file never carries them.',
     sources: [...liveSources.values()], categories: catalog.categories.filter(c => usedCats.has(c.id)).map(c => ({ id: c.id, names: c.names, order: c.order })), channels } : null;
   return { seed, lineup, report };

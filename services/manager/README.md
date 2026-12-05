@@ -41,6 +41,14 @@ Changing a source's URL, credentials or origins clears its authorization.
 The export produces:
 - `lori-manager.seed.json`, for `apps/tv/scripts/publish-addon.mjs`. It holds movies from direct sources.
 - `live-lineup.json`, which is metadata only and carries no stream URL and no credential.
+  - Schema version 2 adds your manual channel merges and unmerges (Channels → Quality variants).
+  - Series export their episodes. An episode without an approved source stays metadata only.
+
+To sign the lineup with your key outside the repository (test-only without a key):
+
+```powershell
+node apps/tv/scripts/sign-lineup.mjs --lineup <export>live-lineup.json --out <new empty folder> --sequence <n> --sign-key <key outside the repo> --key-id <id> --valid-days 14
+```
 
 Before anything is written, the output is scanned for every stored secret.
 

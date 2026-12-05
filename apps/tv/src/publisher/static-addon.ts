@@ -3,8 +3,11 @@
 // 'approved'; metadata never implies playability. Signatures: 'test-only' (dev builds) or
 // 'ecdsa-p256-sha256' (DEC-10 candidate; the private key never enters the repository).
 export interface SeedSource { url: string; quality: string | null }
+export interface SeedEpisode { season: number; episode: number; title: string; sources: SeedSource[] }
 export interface SeedItem {
-  providerRecordId: string; tmdb: number | null; imdb: string | null; type: 'movie';
+  providerRecordId: string; tmdb: number | null; imdb: string | null; type: 'movie' | 'series';
+  /** Series only: episodes keep their identity even without a source (metadata only). */
+  episodes?: SeedEpisode[];
   title: string; year: number | null; description: string; genres: string[]; poster: string | null;
   sources: SeedSource[]; rights: { status: 'approved' | 'pending-review' | 'denied'; evidenceRef: string | null; license: string };
 }
@@ -39,9 +42,46 @@ export function buildStaticAddon(seed: Seed, o: PublishOptions): PublishResult {
   const origins = new Set(seed.mediaOrigins);
   const files = new Map<string, string>();
   const report: PublishResult['report'] = { published: [], metadataOnly: [], rejected: [] };
-  const metas: unknown[] = [];
+  const metas: unknown[] = [], seriesMetas: unknown[] = [];
   const ids = new Set<string>();
+  // Streams for one playable item (movie or episode): https, an approved origin, a profiled format.
+  const streamsFor = (list: readonly SeedSource[]) => {
+    const streams: unknown[] = [], reasons: string[] = [];
+    for (const s of list) {
+      let u: URL;
+      try { u = new URL(s.url); } catch { reasons.push('URL_INVALID'); continue; }
+      if (u.protocol !== 'https:' || u.username || u.password || !origins.has(u.origin)) { reasons.push('ORIGIN'); continue; }
+      const path = u.pathname.toLowerCase();
+      if (!(path.endsWith('.mp4') || path.endsWith('.m3u8'))) { reasons.push('FORMAT_NOT_PROFILED'); continue; }
+      streams.push({ url: u.href, name: `${seed.name}${s.quality ? ' ' + s.quality : ''}`, behaviorHints: { bingeGroup: `${seed.addonId}-${s.quality ?? 'default'}` } });
+    }
+    return { streams, reasons };
+  };
   for (const item of seed.items) {
+    if (item.type === 'series') {
+      if (!RECORD_ID.test(item.providerRecordId) || !item.title || !Array.isArray(item.episodes) || item.episodes.length > 2000) { report.rejected.push({ id: String(item.providerRecordId), reason: 'ITEM_SHAPE' }); continue; }
+      if (item.imdb !== null && !/^ttd{5,10}$/.test(item.imdb)) { report.rejected.push({ id: item.providerRecordId, reason: 'IMDB_ID' }); continue; }
+      const id = item.imdb ?? `lori:${item.providerRecordId}`;
+      if (ids.has(id)) { report.rejected.push({ id, reason: 'DUPLICATE' }); continue; }
+      ids.add(id);
+      const eps = item.episodes.filter(e => Number.isInteger(e.season) && e.season >= 0 && Number.isInteger(e.episode) && e.episode >= 1);
+      if (new Set(eps.map(e => `${e.season}:${e.episode}`)).size !== eps.length) { report.rejected.push({ id, reason: 'EPISODE_DUPLICATE' }); continue; }
+      const poster = item.poster && item.poster.startsWith('https://') ? item.poster : undefined;
+      const head = { id, type: 'series', name: item.title, ...(item.year ? { releaseInfo: String(item.year) } : {}), ...(poster ? { poster } : {}) };
+      seriesMetas.push(head);
+      files.set(`meta/series/${encodeURIComponent(id)}.json`, json({ meta: { ...head, description: item.description, genres: item.genres.slice(0, 10), ...(item.tmdb ? { moviedb_id: item.tmdb } : {}),
+        videos: eps.map(e => ({ id: `${id}:${e.season}:${e.episode}`, title: e.title || `S${e.season}E${e.episode}`, season: e.season, episode: e.episode })),
+        links: [{ name: item.rights.license, category: 'licence', url: 'https://lori.invalid/licence' }] } }));
+      const allowedRights = item.rights.status === 'approved' && !!item.rights.evidenceRef || (o.includePending && item.rights.status === 'pending-review');
+      if (!allowedRights) { report.metadataOnly.push({ id, reason: `RIGHTS_${item.rights.status.toUpperCase().replace('-', '_')}` }); continue; }
+      for (const e of eps) {
+        const vid = `${id}:${e.season}:${e.episode}`, { streams, reasons } = streamsFor(e.sources ?? []);
+        if (!streams.length) { report.metadataOnly.push({ id: vid, reason: reasons[0] ?? 'NO_SOURCES' }); continue; }
+        files.set(`stream/series/${encodeURIComponent(vid)}.json`, json({ streams }));
+        report.published.push(vid);
+      }
+      continue;
+    }
     if (!RECORD_ID.test(item.providerRecordId) || item.type !== 'movie' || !item.title) { report.rejected.push({ id: String(item.providerRecordId), reason: 'ITEM_SHAPE' }); continue; }
     if (item.imdb !== null && !/^tt\d{5,10}$/.test(item.imdb)) { report.rejected.push({ id: item.providerRecordId, reason: 'IMDB_ID' }); continue; }
     const id = item.imdb ?? `lori:${item.providerRecordId}`;
@@ -55,16 +95,7 @@ export function buildStaticAddon(seed: Seed, o: PublishOptions): PublishResult {
     files.set(`meta/movie/${encodeURIComponent(id)}.json`, json({ meta }));
     const allowedRights = item.rights.status === 'approved' && !!item.rights.evidenceRef || (o.includePending && item.rights.status === 'pending-review');
     if (!allowedRights) { report.metadataOnly.push({ id, reason: `RIGHTS_${item.rights.status.toUpperCase().replace('-', '_')}` }); continue; }
-    const streams: unknown[] = [];
-    const reasons: string[] = [];
-    for (const s of item.sources) {
-      let u: URL;
-      try { u = new URL(s.url); } catch { reasons.push('URL_INVALID'); continue; }
-      if (u.protocol !== 'https:' || u.username || u.password || !origins.has(u.origin)) { reasons.push('ORIGIN'); continue; }
-      const path = u.pathname.toLowerCase();
-      if (!(path.endsWith('.mp4') || path.endsWith('.m3u8'))) { reasons.push('FORMAT_NOT_PROFILED'); continue; }
-      streams.push({ url: u.href, name: `${seed.name}${s.quality ? ' ' + s.quality : ''}`, behaviorHints: { bingeGroup: `${seed.addonId}-${s.quality ?? 'default'}` } });
-    }
+    const { streams, reasons } = streamsFor(item.sources);
     if (!streams.length) { report.metadataOnly.push({ id, reason: reasons[0] ?? 'NO_SOURCES' }); continue; }
     files.set(`stream/movie/${encodeURIComponent(id)}.json`, json({ streams }));
     report.published.push(id);
@@ -72,11 +103,13 @@ export function buildStaticAddon(seed: Seed, o: PublishOptions): PublishResult {
   const testOnly = o.includePending;
   files.set('manifest.json', json({
     id: seed.addonId, version: seed.version, name: testOnly ? `${seed.name} (TEST – rights pending)` : seed.name, description: seed.description,
-    types: ['movie'], resources: ['catalog', 'meta', 'stream'], idPrefixes: ['tt', 'lori:'],
-    catalogs: [{ type: 'movie', id: seed.addonId, name: seed.name, extra: [{ name: 'search', isRequired: false }] }],
+    types: seriesMetas.length ? ['movie', 'series'] : ['movie'], resources: ['catalog', 'meta', 'stream'], idPrefixes: ['tt', 'lori:'],
+    catalogs: [{ type: 'movie', id: seed.addonId, name: seed.name, extra: [{ name: 'search', isRequired: false }] },
+      ...(seriesMetas.length ? [{ type: 'series', id: seed.addonId, name: seed.name, extra: [{ name: 'search', isRequired: false }] }] : [])],
     behaviorHints: { configurable: false, ...(testOnly ? { testOnly: true } : {}) },
   }));
   files.set(`catalog/movie/${seed.addonId}.json`, json({ metas }));
+  if (seriesMetas.length) files.set(`catalog/series/${seed.addonId}.json`, json({ metas: seriesMetas }));
   const digests: Record<string, string> = {};
   for (const [path, body] of [...files].sort((x, y) => x[0].localeCompare(y[0], 'en'))) digests[path] = o.sha256(body);
   const payload = json({ schemaVersion: 2, addonId: seed.addonId, policySequence: o.policySequence, generatedAt: o.generatedAt, userAddonsAllowed: o.userAddonsAllowed, testOnly,
