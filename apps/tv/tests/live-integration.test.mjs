@@ -120,3 +120,19 @@ test('guide loader: fresh guide persisted; later starts use last-known-good; a p
   const svc = ls.createLiveService({ channels: CH, guides: r.guides, playable, origin: 'user', nowMs: NOW });
   assert.equal(svc.nowNext('a1', NOW).now.title, 'Match A', 'cached guide drives Now/Next');
 });
+
+test('programme search: folded match, airing now first, word starts before mid-word, bounded window and query', () => {
+  const g = guide([{ id: 'news24.x', name: 'News 24' }, { id: 's1', name: 'Sport 1' }], [
+    prog('news24.x', 'Évening Headlines', NOW + H, NOW + 2 * H), prog('news24.x', 'Headlines', NOW - H / 2, NOW + H / 2),
+    prog('s1', 'Football Headlines Show', NOW + H / 2, NOW + H), prog('s1', 'Subheadlines', NOW + 2 * H, NOW + 3 * H),
+    prog('s1', 'Headlines far away', NOW + 3 * 86400000, NOW + 3 * 86400000 + H), prog('s1', 'Headlines past', NOW - 2 * H, NOW - H) ]);
+  const svc = ls.createLiveService({ channels: CH, guides: [{ id: 'g', priority: 1, guide: g }], playable, origin: 'user', nowMs: NOW });
+  const hits = svc.searchProgrammes('HEADLINES', NOW);
+  assert.deepEqual(hits.map(h => [h.programme.title, h.live]), [['Headlines', true], ['Football Headlines Show', false], ['Évening Headlines', false], ['Subheadlines', false]]);
+  assert.equal(hits[0].channelName, 'News 24');
+  assert.deepEqual(svc.searchProgrammes('evening', NOW).map(h => h.programme.title), ['Évening Headlines'], 'accents folded');
+  assert.equal(svc.searchProgrammes('h', NOW).length, 0, 'at least two characters');
+  assert.equal(svc.searchProgrammes('headlines', NOW, { windowMs: 4 * 86400000 }).length, 5, 'longer window reaches later airings');
+  assert.equal(svc.searchProgrammes('headlines', NOW, { limit: 2 }).length, 2);
+  assert.deepEqual(ls.createLiveService({ channels: CH, playable, origin: 'user', nowMs: NOW }).searchProgrammes('headlines', NOW), [], 'no guide, no hits');
+});

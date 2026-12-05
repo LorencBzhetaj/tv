@@ -10,8 +10,10 @@
 // - Merging never makes anything playable: each variant keeps its own gate result.
 import { nowNext, type GuideProgramme, type GuideResult } from './xmltv';
 import { mergeChannels, qualityRank, variantOrder, type ManualMerges, type QualityCap } from './channel-merge';
+import { fold } from '../search/index';
 import { matchEpg, coverageOf, type EpgLink, type EpgSuggestion, type GuideSource } from './epg-match';
 
+export interface ProgrammeHit { channelId: string; channelName: string; programme: GuideProgramme; live: boolean; wordStart: boolean }
 export interface LiveChannelInput { id: string; name: string; url: string; group?: string | null; tvgId?: string | null }
 export interface LiveVariant { id: string; name: string; url: string; quality: number; playable: boolean }
 export interface LiveChannel {
@@ -39,6 +41,8 @@ export interface LiveService {
   nowNext(id: string, nowMs: number): { now: GuideProgramme | null; next: GuideProgramme | null };
   /** Programmes for a channel overlapping [fromMs, toMs), in start order, at most `limit`. */
   schedule(id: string, fromMs: number, toMs: number, limit?: number): GuideProgramme[];
+  /** Programme search over the mapped guides (roadmap row 13): airing now first, then by start, within `windowMs`. */
+  searchProgrammes(query: string, nowMs: number, o?: { windowMs?: number; limit?: number }): ProgrammeHit[];
   /** Playable variants in fallback order for the quality cap (declared quality, not measured). */
   variants(id: string, cap?: QualityCap): LiveVariant[];
   /** EPG suggestions for Manager (never applied automatically). */
@@ -96,6 +100,25 @@ export function createLiveService(o: {
     get: id => lookup.get(id),
     nowNext: (id, now) => { const c = lookup.get(id); return c?.guideId ? nowNext(programmesOf(id), c.guideId, now) : { now: null, next: null }; },
     schedule: (id, fromMs, toMs, limit = 6) => programmesOf(id).filter(p => p.stopMs > fromMs && p.startMs < toMs).slice(0, limit),
+    searchProgrammes(query, nowMs, o = {}) {
+      const q = fold(query).trim();
+      if (q.length < 2 || q.length > 100) return [];
+      const until = nowMs + Math.min(o.windowMs ?? 86400000, 7 * 86400000), limit = Math.min(o.limit ?? 20, 50);
+      const hits: ProgrammeHit[] = [];
+      for (const c of list) {
+        if (!c.epg) continue;
+        for (const p of programmesOf(c.id)) {
+          if (p.stopMs <= nowMs || p.startMs >= until) continue;
+          const title = fold(p.title);
+          const at = title.indexOf(q);
+          if (at < 0) continue;
+          // Word-start matches rank above mid-word ones; the same airing is listed once per canonical channel.
+          hits.push({ channelId: c.id, channelName: c.name, programme: p, live: p.startMs <= nowMs, wordStart: at === 0 || title[at - 1] === ' ' });
+        }
+      }
+      hits.sort((a, b) => Number(b.live) - Number(a.live) || Number(b.wordStart) - Number(a.wordStart) || a.programme.startMs - b.programme.startMs || a.channelName.localeCompare(b.channelName));
+      return hits.slice(0, limit);
+    },
     variants(id, cap = 'best') {
       const c = lookup.get(id); if (!c) return [];
       const v = new Map(c.variants.map(x => [x.id, x]));

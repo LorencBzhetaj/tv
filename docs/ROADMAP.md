@@ -192,7 +192,7 @@ Source: competitive investigation 02 (`C:\Users\Krris\lori-research\competitive-
 | 11 | Sports Center event→channel mapping on a licensed feed (mocked fixtures first) | MISS | Phase 06 | Planned (licensed data decision) |
 | 12 | Manager declarative import rules (strip/rename/category map) feeding the merge key | IMP | Manager | Wired 2026-12-05 (host and browser tested): per-source rules (literal strip, rename, group map, skip groups) applied at preview with counts; stable ids, merges and authorization kept; cleaner names feed the merge key; Manager "Rules…" editor (EN/SQ) |
 | 12b | Signed live lineup (Manager export → `scripts/sign-lineup.mjs` → TV `live/lineup.ts`: DEC-10 verification, anti-rollback, join with TV-held streams) and series/episode export (Manager episodes → seed → publisher) | IMP | Manager, M4/M5 | Done 2026-12-05 (host-tested). TV-side series playback from publications and loading a lineup into the dev app are next |
-| 13 | EPG programme search; Back restores the exact view and scroll | IMP | `search/`, navigation | Planned |
+| 13 | EPG programme search; Back restores the exact view and scroll | IMP | `search/`, navigation | Programme search wired 2026-12-05 (host and DOM tested, not yet on the TV): "On TV" in Search over mapped guides; airing first, accent-folded, 24 h window; OK on an airing programme opens the channel, later ones show the start time; never for kids profiles. Back already restores view and scroll |
 
 **Future optional:** Multi-Watch/PiP tiles (second-`<video>` device test first); live pause, recording, NAS, Stalker (user-issued portal only); bundled `<tizen:service>`.
 

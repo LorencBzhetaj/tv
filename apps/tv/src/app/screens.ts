@@ -601,11 +601,21 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       const suggestions = index.suggest(q);
       if (suggestions.length) chips(suggestions.map((x, i): [string, string, () => void] => [`suggest-${i}`, x, () => { query = x; void s.recent.add(s.profileId(), x); void render('search-input'); }]));
       const m = searchModel(index.search(q));
-      if (m.empty) {
+      // Programmes on TV (roadmap row 13): mapped guides only, never for a kids profile (live is closed to kids).
+      const kidsActive = s.profiles ? !!(await s.profiles.active())?.kids : false;
+      if (!current() || q !== query) return [];
+      const live = s.live && !kidsActive ? s.live : null;
+      const onTv = live ? live.searchProgrammes(q, Date.parse(s.now()), { limit: 12 }) : [];
+      if (m.empty && !onTv.length) {
         frag.append(el('p', 'empty', t('noResults')));
         chips([['search-clear', t('clear'), () => { query = ''; void render('search-input'); }], ['search-edit', t('editSearch'), () => { f.focus.focus('search-input'); }]]);
       }
       for (const g of m.groups) rows.push(rail(t(g.id), g.cards, `result-${g.id}`, frag));
+      if (live && onTv.length) {
+        frag.append(el('h2', '', t('onTv')));
+        chips(onTv.map((h, i): [string, string, () => void] => [`ontv-${i}`, `${h.live ? t('nowLabel') : hhmm(h.programme.startMs)} · ${h.programme.title} · ${h.channelName}`,
+          () => { if (h.live) watchChannel(live, h.channelId); else f.status(format(f.locale(), 'startsAt', hhmm(h.programme.startMs), h.programme.title)); }]));
+      }
       if (m.people.length) { frag.append(el('h2', '', t('people'))); chips(m.people.map((p, i): [string, string, () => void] => [`person-${i}`, `${p.name} (${p.count})`, () => { query = p.name; void render('search-input'); }])); }
     }
     if (!current() || q !== query) return [];

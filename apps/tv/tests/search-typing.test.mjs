@@ -119,3 +119,12 @@ test('LORI keyboard: the Samsung keyboard stays available and the LORI keyboard 
   assert.equal(app.get('search-input').readOnly, true);
   assert.equal(app.document.activeElement?.id, 'osk-1-0');
 });
+
+test('programme search: "On TV" lists matching guide programmes (airing first) without moving focus', async () => {
+  const { app, input } = await openSearch();
+  type(input, 'tone'); await wait(250); await settle();
+  const chips = (app.get('search-results')?.querySelectorAll('button') ?? []).filter(b => /^ontv-/.test(b.id)).map(b => b.textContent);
+  assert.ok(chips.length >= 1, 'programme hits shown');
+  assert.ok(chips.every(c => /tone/i.test(c) && c.split(' · ').length === 3), chips.join('|'));
+  assert.equal(app.document.activeElement, input, 'focus stays in the field');
+});
