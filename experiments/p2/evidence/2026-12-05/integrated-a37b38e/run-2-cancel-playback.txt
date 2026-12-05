@@ -1,0 +1,144 @@
+--- cancel30
+{
+ "cycles": [
+  "0ms:NONE>NONE",
+  "20ms:NONE>NONE",
+  "50ms:IDLE>NONE",
+  "100ms:IDLE>NONE",
+  "150ms:IDLE>NONE",
+  "200ms:IDLE>NONE",
+  "300ms:IDLE>NONE",
+  "400ms:PLAYING>NONE",
+  "500ms:PLAYING>NONE",
+  "600ms:PLAYING>NONE",
+  "700ms:PLAYING>NONE",
+  "800ms:PLAYING>NONE",
+  "1000ms:PLAYING>NONE",
+  "1200ms:PLAYING>NONE",
+  "1500ms:PLAYING>NONE",
+  "0ms:NONE>NONE",
+  "20ms:NONE>NONE",
+  "50ms:IDLE>NONE",
+  "100ms:IDLE>NONE",
+  "150ms:IDLE>NONE",
+  "200ms:IDLE>NONE",
+  "300ms:PLAYING>NONE",
+  "400ms:IDLE>NONE",
+  "500ms:PLAYING>NONE",
+  "600ms:PLAYING>NONE",
+  "700ms:PLAYING>NONE",
+  "800ms:PLAYING>NONE",
+  "1000ms:PLAYING>NONE",
+  "1200ms:PLAYING>NONE",
+  "1500ms:PLAYING>NONE"
+ ],
+ "leaks": 0,
+ "notNone": 0,
+ "after": {
+  "ok": true,
+  "ms": 850
+ },
+ "afterNative": "NONE"
+}
+--- play
+{
+ "start": {
+  "ok": true,
+  "ms": 1285
+ },
+ "native": {
+  "state": "PLAYING",
+  "t": 1085
+ },
+ "focus": "player-toggle",
+ "enabled": {
+  "ok": true,
+  "ms": 2269
+ },
+ "audioLabel": "Audio: eng",
+ "subLabel": "Subtitles: Off",
+ "streamsBefore": [
+  "VIDEO:",
+  "AUDIO:eng",
+  "TEXT:un  "
+ ],
+ "audioAfter": "Audio: sqi",
+ "streamsAfter": [
+  "VIDEO:",
+  "AUDIO:sqi",
+  "TEXT:un  "
+ ],
+ "subAfter": "Subtitles: eng",
+ "caption": {
+  "ok": true,
+  "ms": 9386
+ },
+ "captionText": "LORI subtitle test two",
+ "captionAt": 15081,
+ "pause": {
+  "p1": {
+   "state": "PAUSED",
+   "t": 15088
+  },
+  "p2": {
+   "state": "PAUSED",
+   "t": 15088
+  },
+  "label": "Play"
+ },
+ "resumed": {
+  "state": "PLAYING",
+  "t": 16948
+ },
+ "fwd10": {
+  "before": 16952,
+  "after": 29787
+ },
+ "back10": {
+  "before": 29790,
+  "after": 19796
+ },
+ "mem": 10
+}
+--- backRelease
+{
+ "openBefore": true,
+ "nativeBefore": {
+  "state": "PLAYING",
+  "t": 19940
+ },
+ "closed": {
+  "ok": true,
+  "ms": 198
+ },
+ "native": {
+  "state": "NONE",
+  "t": 0
+ },
+ "focus": "details-primary",
+ "primary": "Play"
+}
+--- roundTrips
+{
+ "ok": 40,
+ "of": 40,
+ "afterBack": "grid-movies-0"
+}
+--- cycles
+{
+ "n": 30,
+ "ok": 30,
+ "fail": [],
+ "mem0": 10,
+ "start": {
+  "p50": 845,
+  "p95": 892,
+  "max": 966
+ },
+ "close": {
+  "p50": 163,
+  "p95": 178,
+  "max": 178
+ },
+ "mem1": 10
+}

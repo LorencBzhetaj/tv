@@ -1,5 +1,16 @@
 # LORI TV — Agent handoff
 
+## Installed: LORI TV Dev @ a37b38e (owner-approved), 2026-12-05
+
+Verified on the TV (`experiments/p2/evidence/2026-12-05/integrated-a37b38e/`):
+- `[Test]` titles sort last.
+- Finished sports events say "This event has ended."
+- Multi-Watch Quick Switch works: tiles, CH± within the pins skipping the blocked one, the active tile marked, one stream at a time.
+- Cancellation is still 30/30 clean.
+- The integrated regression passes.
+
+Owner checks still open: Search visual acceptance, exact trailer, mini-player appearance, mirroring receiver.
+
 ## Fix verification — LORI TV Dev @ 701e092 installed (owner-approved), 2026-12-05
 
 **Installed on the TV:** 701e092, after the full suite and tsc passed at that commit. WGT sha256 e7c641f6…c38392. Same id, the same five privileges, no internet, no <access>, CSP unchanged; 0 secret hits. Evidence: `experiments/p2/evidence/2026-12-05/integrated-701e092/`.

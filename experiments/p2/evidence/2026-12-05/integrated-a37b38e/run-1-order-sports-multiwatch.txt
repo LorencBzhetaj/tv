@@ -1,0 +1,112 @@
+--- catalogOrder
+{
+ "movies": {
+  "count": 52,
+  "first5": [
+   "No artworkLORI Test Clip",
+   "No artworkLORI Track Test",
+   "12 Angry MenNot available",
+   "Accidental PartnersNot available",
+   "Avatar Aang: The Last AirbenderNot available"
+  ],
+  "firstTest": 50,
+  "lastReal": 49,
+  "testAfterReal": true
+ },
+ "series": {
+  "count": 59,
+  "first5": [
+   "100 Days of DeceptionNot available",
+   "12 12 12Not available",
+   "American Horror StoryNot available",
+   "Among UsNot available",
+   "ArcaneNot available"
+  ],
+  "firstTest": 57,
+  "lastReal": 56,
+  "testAfterReal": true
+ }
+}
+--- sportsAll
+{
+ "sports-tab-live": [
+  {
+   "id": "sports-ev-0",
+   "text": "1–0Tirana Test – Durrës DemoFootball · LORI Test League · LORI Test 1",
+   "open": true,
+   "status": "PLAYER Connecting…"
+  },
+  {
+   "id": "sports-ev-1",
+   "text": "34–30Shkodër Sample – Vlorë MockBasketball · LORI Test Cup · LORI Test 3 (blocked origin) (Not available)",
+   "open": false,
+   "status": "This channel is not available."
+  }
+ ],
+ "sports-tab-upcoming": [
+  {
+   "id": "sports-ev-0",
+   "text": "16:08Korçë Fixture – Elbasan ExampleFootball · LORI Test League · LORI Test 2 (tracks)",
+   "open": true,
+   "status": "PLAYER Connecting…"
+  },
+  {
+   "id": "sports-ev-1",
+   "text": "18:58Player A – Player BTennis · LORI Test Open · No channel in your lineup",
+   "open": false,
+   "status": "No channel in your lineup"
+  }
+ ],
+ "sports-tab-results": [
+  {
+   "id": "sports-ev-0",
+   "text": "2–2Fier Placeholder – Berat StubFootball · LORI Test League · LORI Test 1",
+   "open": false,
+   "status": "This event has ended."
+  },
+  {
+   "id": "sports-ev-1",
+   "text": "Result n/aLezhë Lorem – Kukës IpsumBasketball · LORI Test Cup · No channel in your lineup",
+   "open": false,
+   "status": "This event has ended."
+  }
+ ],
+ "native": "NONE"
+}
+--- multiWatch
+{
+ "hintBefore": true,
+ "status": "Added to Multi-Watch.",
+ "tiles": [
+  "LT1LORI Test 1Now: Test Clip LoopNext: Night Test Pattern · 16:00",
+  "LT2LORI Test 2 (tracks)WatchingNow: Audio Track CheckNext: Subtitle Check · 16:00",
+  "LT3LORI Test 3 (blocked origin)Not availableNext: Still Blocked · 16:00"
+ ],
+ "focusAfterPin": "live-pin-2",
+ "blocked": {
+  "status": "This channel is not available.",
+  "open": false
+ },
+ "start": {
+  "ok": true,
+  "ms": 346
+ },
+ "startMs": 464,
+ "title1": "2 LORI Test 2 (tracks) · Audio Track Check",
+ "zap": {
+  "ok": true,
+  "ms": 2476
+ },
+ "title2": "1 LORI Test 1 · Test Clip Loop",
+ "native2": "PLAYING",
+ "title3": "2 LORI Test 2 (tracks) · Audio Track Check",
+ "closed": {
+  "ok": true,
+  "ms": 1
+ },
+ "native": "NONE",
+ "active": [
+  "LT2LORI Test 2 (tracks)WatchingNow: Audio Track CheckNext: Subtitle Check · 16:00"
+ ],
+ "mem": 10
+}

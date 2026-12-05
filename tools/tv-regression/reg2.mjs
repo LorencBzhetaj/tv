@@ -110,6 +110,24 @@ const T = {
       const firstTest = titles.findIndex(t => t.includes('[Test]')); const lastReal = titles.map(t => t.includes('[Test]')).lastIndexOf(false);
       out[s] = { count: titles.length, first5: titles.slice(0, 5), firstTest, lastReal, testAfterReal: firstTest === -1 || firstTest > lastReal }; }
     return out;`,
+  multiWatch: `
+    await H.go('live'); const r = { hintBefore: !!document.querySelector('.mw-hint') };
+    for (const i of [0, 1, 2]) { if (!/selected/.test(H.$('live-pin-' + i).className)) { await X.click('live-pin-' + i, 900); } }
+    r.status = X.status(); r.tiles = X.ids('mw-tile-').map(X.txt); r.focusAfterPin = H.focus();
+    await X.click('mw-tile-2', 600); r.blocked = { status: X.status(), open: H.playerOpen() };
+    const t0 = performance.now(); await X.click('mw-tile-1', 50);
+    r.start = await H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 0, 20000); r.startMs = Math.round(performance.now() - t0); await H.sleep(1200);
+    r.title1 = (H.$('player').querySelector('h1,h2,.player-title') || {}).textContent;
+    await H.key('ChannelUp', 427, 100); r.zap = await H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 0 && /^1 /.test((H.$('player').querySelector('h1,h2,.player-title') || {}).textContent || ''), 20000); await H.sleep(1000);
+    r.title2 = (H.$('player').querySelector('h1,h2,.player-title') || {}).textContent; r.native2 = H.nat().state;
+    await H.key('ChannelUp', 427, 100); await H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 0 && /^2 /.test((H.$('player').querySelector('h1,h2,.player-title') || {}).textContent || ''), 20000); await H.sleep(800);
+    r.title3 = (H.$('player').querySelector('h1,h2,.player-title') || {}).textContent;
+    await H.press('back', 1, 0); r.closed = await H.waitFor(() => !H.playerOpen(), 10000, 20); await H.sleep(400); r.native = H.nat().state;
+    await H.go('home'); await H.go('live'); r.active = X.ids('mw-tile-').filter(id => H.$(id).className.split(' ').includes('active')).map(X.txt);
+    r.mem = H.mem(); return r;`,
+  multiWatchCleanup: `
+    await H.go('live'); for (const i of [0, 1, 2]) { if (/selected/.test(H.$('live-pin-' + i).className)) await X.click('live-pin-' + i, 900); }
+    return { tiles: X.ids('mw-tile-').length, hint: !!document.querySelector('.mw-hint') };`,
   miniProbe: `
     await H.openDetails('LORI Test Clip'); H.$('details-primary').focus(); await H.press('ok', 1, 50);
     await H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 0, 20000); await H.sleep(1500);

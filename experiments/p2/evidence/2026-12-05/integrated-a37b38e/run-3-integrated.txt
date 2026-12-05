@@ -1,0 +1,146 @@
+--- live
+{
+ "channels": 3,
+ "rows": [
+  "1LORI Test 1Now: Night Test Pattern (16:00–16:30) · Next: Morning Loop",
+  "2LORI Test 2 (tracks)Now: Subtitle Check (16:00–16:30) · Next: Tone Loop",
+  "3LORI Test 3 (blocked origin)Not available · Now: Still Blocked (16:00–16:30) · Next: Origin Test"
+ ],
+ "start": {
+  "ok": true,
+  "ms": 276
+ },
+ "statusAfterOpen": "Connecting…",
+ "zap": {
+  "ok": true,
+  "ms": 5
+ },
+ "statusAfterZap": "Channel 2 LORI Test 2 (tracks)…",
+ "closed": {
+  "ok": true,
+  "ms": 0
+ },
+ "native": "NONE",
+ "focus": "live-ch-0"
+}
+--- sports
+{
+ "note": "Test data: fictional events until a licensed sports feed is chosen.",
+ "tabs": [
+  "sports-tab-live",
+  "sports-tab-upcoming",
+  "sports-tab-results"
+ ],
+ "filters": [
+  "sports-filter-all",
+  "sports-filter-0",
+  "sports-filter-1",
+  "sports-filter-2"
+ ],
+ "live": [
+  "1–0Tirana Test – Durrës DemoFootball · LORI Test League · LORI Test 1",
+  "34–30Shkodër Sample – Vlorë MockBasketball · LORI Test Cup · LORI Test 3 (blocked origin) (Not available)"
+ ],
+ "focus": "sports-tab-live",
+ "watch": {
+  "ok": true,
+  "ms": 285
+ },
+ "watchStatus": "Connecting…",
+ "closed": {
+  "ok": true,
+  "ms": 1
+ },
+ "blockedStatus": "This channel is not available.",
+ "blockedOpen": false,
+ "upcoming": [
+  "16:14Korçë Fixture – Elbasan ExampleFootball · LORI Test League · LORI Test 2 (tracks)",
+  "19:04Player A – Player BTennis · LORI Test Open · No channel in your lineup"
+ ],
+ "upcomingStatus": "PLAYER (starts within 15 min)",
+ "results": [
+  "2–2Fier Placeholder – Berat StubFootball · LORI Test League · LORI Test 1",
+  "Result n/aLezhë Lorem – Kukës IpsumBasketball · LORI Test Cup · No channel in your lineup"
+ ],
+ "native": "NONE"
+}
+--- searchBack
+{
+ "focus0": "osk-1-0",
+ "results": [
+  "No artworkLORI Track Test"
+ ],
+ "details": true,
+ "afterBack": {
+  "query": "Track",
+  "focus": "result-playable-0",
+  "results": 1
+ },
+ "afterSecondBack": {
+  "heading": "Watch now",
+  "focus": "osk-1-0"
+ }
+}
+--- profiles
+{
+ "before": [
+  "LLORI"
+ ],
+ "added": "Profile KidsTest added.",
+ "pinSaved": "Parental PIN saved.",
+ "switched": "Now watching as KidsTest.",
+ "kidsNote": "Kids profile: KidsTest. Only titles marked suitable for children are shown.",
+ "kidsSearch": {
+  "osk": 0,
+  "input": false
+ },
+ "kidsApps": "Kids profile: KidsTest. Only titles marked suitable for children are shown.",
+ "kidsSports": 2,
+ "kidsMovies": 1,
+ "gate": true,
+ "wrongPin": "Wrong PIN. 4 tries left.",
+ "stillGate": true,
+ "unlocked": "Now watching as LORI.",
+ "removed": "Profile removed.",
+ "pinCleared": "Parental PIN turned off.",
+ "after": [
+  "LLORI"
+ ]
+}
+--- perf
+{
+ "screenMs": {
+  "home": 6,
+  "live": 3,
+  "guide": 3,
+  "sports": 1,
+  "movies": 41,
+  "series": 488,
+  "search": 335,
+  "watchlist": 2,
+  "settings": 1
+ },
+ "focusMove": {
+  "p50": 51,
+  "p95": 134,
+  "max": 135
+ },
+ "longTasks": {
+  "n": 53,
+  "worst": [
+   363,
+   292,
+   277,
+   270,
+   256
+  ]
+ },
+ "frameGapsOver50": 48,
+ "memStart": 10,
+ "memEnd": 10
+}
+--- multiWatchCleanup
+{
+ "tiles": 0,
+ "hint": true
+}
