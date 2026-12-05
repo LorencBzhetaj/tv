@@ -2,6 +2,7 @@
 // last verified control state (DEC-26 item 2: enforced offline for Lane B).
 import type { KeyValueStore } from './kv';
 import { isWorkKey, type WorkKey } from '../identity/work-key';
+import type { CodecStats, SourceObservation } from '../resolver/intelligence';
 
 const PROFILE = /^[A-Za-z0-9_-]{1,40}$/;
 const checkProfile = (profileId: string) => { if (!PROFILE.test(profileId)) throw new Error('INVALID_PROFILE'); };
@@ -61,6 +62,15 @@ export function createStores(kv: KeyValueStore) {
       async get(profileId: string): Promise<RankingPrefs> { checkProfile(profileId); return { ...DEFAULT_RANKING, ...((await kv.get<RankingPrefs>(`ranking/${profileId}`)) ?? {}) }; },
       async put(profileId: string, prefs: RankingPrefs): Promise<void> { checkProfile(profileId); await kv.put(`ranking/${profileId}`, prefs); },
       async reset(profileId: string): Promise<void> { checkProfile(profileId); await kv.delete(`ranking/${profileId}`); },
+    },
+    /** Source learning (resolver/intelligence.ts): measured quality per source, codec outcomes on this TV, last good source per profile and title. */
+    learning: {
+      async observation(id: string): Promise<SourceObservation | undefined> { return kv.get<SourceObservation>(`obs/${id}`); },
+      async observe(o: SourceObservation): Promise<void> { await kv.put(`obs/${o.stableSourceId}`, o); },
+      async codecs(): Promise<CodecStats> { return (await kv.get<CodecStats>('codecs/device')) ?? {}; },
+      async putCodecs(stats: CodecStats): Promise<void> { await kv.put('codecs/device', stats); },
+      async lastGood(profileId: string, workKey: WorkKey): Promise<string | null> { checkProfile(profileId); checkWork(workKey); return (await kv.get<string>(`lastgood/${profileId}/${workKey}`)) ?? null; },
+      async setLastGood(profileId: string, workKey: WorkKey, id: string): Promise<void> { checkProfile(profileId); checkWork(workKey); await kv.put(`lastgood/${profileId}/${workKey}`, id); },
     },
     control: {
       async get(): Promise<ControlState | undefined> { return kv.get<ControlState>('control/state'); },

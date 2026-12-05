@@ -30,6 +30,8 @@ export interface ResolverDeps {
   now(): number;
   isOnline?(): boolean;
   onStatus?(status: ResolveStatus): void;
+  /** Every start outcome with its candidate (source learning). Faults here never affect playback. */
+  observe?(candidate: Candidate, result: StartResult): void;
   budget?: { maxAttempts: number; totalMs: number; midstreamMax: number };
 }
 
@@ -70,6 +72,7 @@ export function createResolver(deps: ResolverDeps) {
       if (session) session.current = candidate;
       const sub = candidate.subtitles.find(s => s.format === 'srt') ?? null;
       const result = await deps.controller.start({ stableSourceId: candidate.stableSourceId, url: candidate.url, kind, startPositionMs, externalSubtitle: sub ? { url: sub.url, language: sub.language } : null });
+      try { deps.observe?.(candidate, result); } catch { /* Learning never breaks playback. */ }
       const at = new Date(deps.now()).toISOString();
       if (result.ok) {
         await deps.health.success(candidate.stableSourceId, at).catch(() => undefined);

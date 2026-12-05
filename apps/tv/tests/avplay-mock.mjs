@@ -27,7 +27,7 @@ export function strictAvPlay(clock, behaviour = {}) {
     seekTo(ms, ok) { if (!['READY', 'PLAYING', 'PAUSED'].includes(native)) fail('seekTo'); time = ms; calls.push(`seek ${ms}`); clock.set(ok, 20); },
     getCurrentTime: () => time,
     getDuration: () => behaviour.duration ?? 600000,
-    getTotalTrackInfo: () => [{ type: 'AUDIO', index: 0, extra_info: 'en' }, { type: 'AUDIO', index: 1, extra_info: 'sq' }, { type: 'TEXT', index: 2, extra_info: 'en' }],
+    getTotalTrackInfo: () => behaviour.tracks ?? [{ type: 'AUDIO', index: 0, extra_info: 'en' }, { type: 'AUDIO', index: 1, extra_info: 'sq' }, { type: 'TEXT', index: 2, extra_info: 'en' }],
     setSelectTrack(type, index) { calls.push(`track ${type} ${index}`); },
     setSilentSubtitle(silent) { calls.push(`silent ${silent}`); },
   };

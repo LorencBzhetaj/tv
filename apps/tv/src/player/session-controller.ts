@@ -343,6 +343,11 @@ export function createSessionController(port: AvPlayPort, options: {
       try { port.seekTo(target, () => { lastChangeAt = clock.now(); }, () => { /* Seek failure keeps playback. */ }); } catch { return false; }
       return true;
     },
+    /** The raw VIDEO track (measured height/codec for source learning); empty when not playing. */
+    videoTrack(): AvPlayTrack[] {
+      if (state !== 'playing' && state !== 'paused') return [];
+      try { return (port.getTotalTrackInfo?.() ?? []).filter(t => String(t.type).toUpperCase() === 'VIDEO').slice(0, 1); } catch { return []; }
+    },
     tracks(): TrackInfo {
       let info: AvPlayTrack[] = [];
       try { info = port.getTotalTrackInfo?.() ?? []; } catch { info = []; }

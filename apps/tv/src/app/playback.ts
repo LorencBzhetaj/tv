@@ -3,7 +3,7 @@
 // the verified catalog (Lane A) only; there are no user sources in this build yet.
 import { createResolver, type ResolveOutcome, type ResolveStatus } from '../resolver/resolver';
 import { gateCandidate, type GateContext } from '../resolver/gate';
-import { rankCandidates } from '../resolver/ranking';
+import { intelligentRank, measureVideo, codecHints, isDecodeFailure, recordCodecOutcome, type Intelligence, type SourceObservation } from '../resolver/intelligence';
 import type { SessionController, SessionEvent } from '../player/session-controller';
 import { DEFAULT_RANKING, type Stores, type SourceHealth, type RankingPrefs } from '../storage/stores';
 import type { MediaFormat } from '../providers/contracts';
@@ -55,15 +55,39 @@ export function createPlaybackEngine(o: {
   };
   let healthCache = new Map<string, SourceHealth>();
   let rankingPrefs: RankingPrefs = DEFAULT_RANKING;
+  let intel: Intelligence = { observations: new Map(), codecs: {}, lastGood: null };
+  let lastAliases = new Map<string, string[]>();
   const resolver = createResolver({
     collect: async workKey => o.catalog.candidates(workKey as WorkKey),
     gate: c => (mediaOriginApproved(c.url, mediaOrigins) ? gateCandidate(c, gateCtx) : { ok: false, reason: 'MEDIA_ORIGIN_NOT_APPROVED' }),
     // Only the per-profile quality cap is user-settable so far (M7); source order and labels stay neutral.
-    rank: list => rankCandidates(list, { prefs: { ...DEFAULT_RANKING, qualityCap: rankingPrefs.qualityCap },
-      health: healthCache, nowMs: nowMs(), preferredAudio: [], individualEvidence: new Set(), providerPriority: new Map() }),
+    rank: list => {
+      const r = intelligentRank(list, { prefs: { ...DEFAULT_RANKING, qualityCap: rankingPrefs.qualityCap },
+        health: healthCache, nowMs: nowMs(), preferredAudio: [], individualEvidence: new Set(), providerPriority: new Map() }, intel);
+      lastAliases = r.aliases;
+      return r.ranked;
+    },
+    observe: (c, result) => { void learn(c, result); },
     controller: opener, health: o.stores.health, now: nowMs,
     onStatus: s => { if (s.type === 'playing' && current) current.sourceId = s.stableSourceId; o.onStatus?.(s); },
   });
+
+  // Source learning: measured quality and codec outcome per start, last good source per profile and title.
+  async function learn(c: { stableSourceId: string; name: string; groupLabel: string | null; workKey: WorkKey }, result: { ok: true } | { ok: false; failure: import('../player/session-controller').FailureClass; code: string }): Promise<void> {
+    try {
+      if (result.ok) {
+        const m = measureVideo(o.controller.videoTrack?.() ?? []);
+        const codecs = m?.codec ? [m.codec] : codecHints(c);
+        if (m) await o.stores.learning.observe({ stableSourceId: c.stableSourceId, height: m.height, codec: m.codec, bitrateKbps: m.bitrateKbps, at: iso() } satisfies SourceObservation);
+        if (codecs.length) await o.stores.learning.putCodecs(recordCodecOutcome(await o.stores.learning.codecs(), codecs, true));
+        await o.stores.learning.setLastGood(o.profileId(), c.workKey, c.stableSourceId);
+      } else if (isDecodeFailure(result.failure, result.code)) {
+        const known = (await o.stores.learning.observation(c.stableSourceId))?.codec;
+        const codecs = known ? [known] : codecHints(c);
+        if (codecs.length) await o.stores.learning.putCodecs(recordCodecOutcome(await o.stores.learning.codecs(), codecs, false));
+      }
+    } catch { /* Learning is best effort. */ }
+  }
 
   async function save(ended = false): Promise<void> {
     const c = current;
@@ -81,11 +105,19 @@ export function createPlaybackEngine(o: {
     o.onEvent?.(e);
   });
 
+  async function loadIntel(workKey: WorkKey, ids: string[]): Promise<Intelligence> {
+    try {
+      const obs = await Promise.all(ids.map(async id => [id, await o.stores.learning.observation(id)] as const));
+      return { observations: new Map(obs.filter((x): x is readonly [string, SourceObservation] => !!x[1])), codecs: await o.stores.learning.codecs(), lastGood: await o.stores.learning.lastGood(o.profileId(), workKey) };
+    } catch { return { observations: new Map(), codecs: {}, lastGood: null }; }
+  }
+
   return {
     async play(workKey: WorkKey, startMs: number): Promise<ResolveOutcome> {
       const ids = o.catalog.candidates(workKey).map(c => c.stableSourceId);
       healthCache = new Map(await Promise.all(ids.map(async id => [id, await o.stores.health.get(id)] as const)));
       rankingPrefs = await o.stores.ranking.get(o.profileId()).catch(() => DEFAULT_RANKING);
+      intel = await loadIntel(workKey, ids);
       current = { workKey, sourceId: null, positionMs: startMs, durationMs: 0, savedAt: nowMs() };
       const outcome = await resolver.resolve({ workKey, kind: 'vod', startPositionMs: startMs > 0 ? startMs : null });
       if (outcome.kind !== 'playing') { current = null; resolver.end(); }
@@ -115,6 +147,8 @@ export function createPlaybackEngine(o: {
     selectSubtitle: (i: number | 'off') => o.controller.selectSubtitle(i),
     state: () => o.controller.state(),
     playing: () => current?.workKey ?? null,
+    /** Upstream aliases folded in the last ranking (diagnostics). */
+    aliases: () => lastAliases,
   };
 }
 export type PlaybackEngine = ReturnType<typeof createPlaybackEngine>;
