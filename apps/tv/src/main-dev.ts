@@ -22,6 +22,7 @@ import { sha256Text } from './util/sha256';
 import { secureHex } from './util/secure-random';
 import { createLiveService } from './live/live-service';
 import { syntheticLive } from './live/synthetic-fixture';
+import { sportsFixture } from './sports/sports-fixture';
 import { loadGuides } from './live/live-loader';
 import { createSourceRegistry } from './sources/source-registry';
 import { createProfileService } from './profiles/profile-service';
@@ -93,7 +94,7 @@ async function start(): Promise<void> {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { apps?.refresh(); handoff.refresh(); } });
   const catalog = createCatalogService(parts);
   let frameApi: FrameApi | null = null;
-  mountFrame(host, { build: 'dev', live, sources, profiles, apps, handoff, catalog, stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
+  mountFrame(host, { build: 'dev', live, sports: () => sportsFixture(Date.now()), sources, profiles, apps, handoff, catalog, stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
     profileId: () => profiles.activeId(), now: () => new Date().toISOString() }, { storage, player, optionalKeys: ['ChannelUp', 'ChannelDown', 'MediaPlayPause', 'MediaPlay', 'MediaPause', ...(__LORI_REMOTE_RELAY__ ? ['ColorF2Yellow'] : [])], expose: api => { frameApi = api; } });
   // LORI Remote (dev flag only). The network gate stays closed (connect-src 'none') until DEC-24.
   if (__LORI_REMOTE_RELAY__) {

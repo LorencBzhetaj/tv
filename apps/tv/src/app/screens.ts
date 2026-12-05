@@ -14,6 +14,7 @@ import type { WorkKey } from '../identity/work-key';
 import type { CatalogService } from './catalog-service';
 import type { CatalogFeed } from './catalog-feed';
 import type { LiveService } from '../live/live-service';
+import { sportsList, sportsOf, isStale, mapEventToChannels, watchTarget, type SportsFeed, type SportsTab } from '../sports/sports';
 import type { SourceRegistry, AddError, SourceStatus } from '../sources/source-registry';
 import type { Handoff, HandoffResult } from '../home/handoff';
 import type { AppsService } from '../home/apps-service';
@@ -24,9 +25,9 @@ import type { PinCheck } from '../profiles/pin';
 
 /** Samsung IME keys (S1 K1-1 measured Done = 65376). */
 export const IME_DONE = 65376, IME_CANCEL = 65385;
-export type Screen = 'home' | 'live' | 'guide' | 'movies' | 'series' | 'search' | 'watchlist' | 'apps' | 'profiles' | 'settings' | 'details' | 'sources';
+export type Screen = 'home' | 'live' | 'guide' | 'sports' | 'movies' | 'series' | 'search' | 'watchlist' | 'apps' | 'profiles' | 'settings' | 'details' | 'sources';
 export type NavScreen = Exclude<Screen, 'details' | 'sources'>;
-export const NAV_SCREENS: readonly NavScreen[] = ['home', 'live', 'guide', 'movies', 'series', 'search', 'watchlist', 'apps', 'profiles', 'settings'];
+export const NAV_SCREENS: readonly NavScreen[] = ['home', 'live', 'guide', 'sports', 'movies', 'series', 'search', 'watchlist', 'apps', 'profiles', 'settings'];
 /** Live and Guide need a live source; without one (production today) their nav items stay disabled. */
 export const LIVE_SCREENS: ReadonlySet<NavScreen> = new Set(['live', 'guide']);
 /** Package-local artwork only (img-src 'self'); remote image URLs are never rendered. */
@@ -56,6 +57,8 @@ export interface AppServices {
   now(): string;
   /** Live TV channels and guide (M4). Null when no live source is configured. */
   live?: LiveService | null;
+  /** Sports Center feed (fixture until a licensed feed is chosen). Null: the Sports item stays disabled. */
+  sports?: (() => SportsFeed) | null;
   /** The user's own sources (M5). Null when this build has no Source Manager. */
   sources?: SourceRegistry | null;
   /** Official-app handoff (M6). Null when the platform has no application API (PC preview). */
@@ -173,6 +176,8 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       const model = homeModel(entries, { continueWatching: continueWatching(progress, s.catalog.episodes, s.now()), progress, watchlist });
       for (const r of model.rails) rows.push(rail(t(r.id === 'live' ? 'live' : r.id), r.cards, `rail-${r.id}`));
       if (!model.rails.length) f.container.append(el('p', 'empty', t('emptyLibrary')));
+    } else if (screen === 'sports' && s.sports) {
+      rows = renderSports(s.sports(), kids);
     } else if ((screen === 'live' || screen === 'guide') && kids) {
       f.container.append(el('p', 'empty', t('kidsNoLive')));
     } else if (screen === 'profiles' && s.profiles) {
@@ -243,6 +248,43 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     f.container.append(list);
     return rows;
   }
+  /** Sports Center: tabs, sport filter, event rows; Watch only for a live/imminent event with a mapped playable channel. */
+  function renderSports(feed: SportsFeed, kids: boolean): string[][] {
+    const now = Date.parse(s.now()), rows: string[][] = [];
+    if (feed.origin === 'fixture') f.container.append(el('p', 'muted live-note', t('sportsFixture')));
+    if (isStale(feed, now)) f.container.append(el('p', 'muted', t('sportsStale')));
+    const tabs = el('div', 'chips'), tabIds: string[] = [];
+    for (const tab of ['live', 'upcoming', 'results'] as SportsTab[]) {
+      const id = `sports-tab-${tab}`, b = btn(id, t(tab === 'live' ? 'sportsLive' : tab === 'upcoming' ? 'sportsUpcoming' : 'sportsResults'), `chip${sportsState.tab === tab ? ' selected' : ''}`);
+      b.addEventListener('click', () => { sportsState.tab = tab; void render(id); }); tabs.append(b); tabIds.push(id);
+    }
+    f.container.append(tabs); rows.push(tabIds);
+    const sports = sportsOf(feed);
+    if (sports.length > 1) {
+      const chips = el('div', 'chips'), ids: string[] = [];
+      for (const sp of [null, ...sports]) {
+        const id = `sports-filter-${sp ? sports.indexOf(sp) : 'all'}`, b = btn(id, sp ?? t('sportsAll'), `chip${sportsState.sport === sp ? ' selected' : ''}`);
+        b.addEventListener('click', () => { sportsState.sport = sp; void render(id); }); chips.append(b); ids.push(id);
+      }
+      f.container.append(chips); rows.push(ids);
+    }
+    const list = sportsList(feed, sportsState.tab, sportsState.sport), box = el('div', 'live-list');
+    if (!list.length) f.container.append(el('p', 'empty', t('sportsNone')));
+    list.forEach((e, i) => {
+      const id = `sports-ev-${i}`;
+      // Kids profiles: information only (live channels are closed to kids).
+      const matches = kids ? [] : mapEventToChannels(e, s.live ?? null), target = kids ? null : watchTarget(e, matches, now);
+      const b = btn(id, '', `channel${target ? '' : ' info-only'}`);
+      const score = e.score ? `${e.score.home}–${e.score.away}` : e.status === 'finished' ? t('sportsNoScore') : hhmm(e.startMs);
+      b.append(el('span', 'ch-number', score), el('span', 'ch-name', `${e.home} – ${e.away}`));
+      const where = matches.length ? matches.map(m => m.channelName + (m.playable ? '' : ` (${t('unavailable')})`)).join(', ') : t('sportsNoChannel');
+      b.append(el('span', 'ch-info', `${e.sport} · ${e.competition} · ${where}`));
+      b.addEventListener('click', () => { if (target && s.live) watchChannel(s.live, target.channelId); else f.status(matches.length ? t('sportsNotLive') : t('sportsNoChannel')); });
+      box.append(b); rows.push([id]);
+    });
+    f.container.append(box);
+    return rows;
+  }
   /** Guide: channel rows × programmes from the current slot on (up to 6 within 3 h). */
   function renderGuide(live: LiveService): string[][] {
     originNote(live);
@@ -266,6 +308,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   }
 
   let pendingRemove: string | null = null;
+  const sportsState: { tab: SportsTab; sport: string | null } = { tab: 'live', sport: null };
   const statusKey: Record<SourceStatus, MessageKey> = { 'waiting-network': 'srcWaitingNetwork', disabled: 'srcDisabled', 'credential-missing': 'srcCredentialMissing', ready: 'srcReady' };
   const errorKey = (e: AddError): MessageKey => ({ NAME: 'srcErrName', URL_INVALID: 'srcErrUrl', HTTPS_REQUIRED: 'srcErrSecure', CREDENTIALS_IN_URL: 'srcErrUserinfo', PATH_NOT_ALLOWED: 'srcErrServer', QUERY_NOT_ALLOWED: 'srcErrServer', CREDENTIAL_CHARSET: 'srcErrCharset', LIMIT: 'srcErrLimit', DUPLICATE: 'srcErrDuplicate' } as const)[e];
   const shown = (d: string) => { try { return decodeURI(d); } catch { return d; } };

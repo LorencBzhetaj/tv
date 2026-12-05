@@ -41,7 +41,7 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
   const navButtons = new Map<string,HTMLButtonElement>();
   for (const key of ['home','live','guide','sports','movies','series','search','favorites','watchlist','apps','profiles','settings'] as const) {
     const control = button(key,'nav-item'); control.id = `frame-nav-${key}`;
-    if (!(NAV_SCREENS as readonly string[]).includes(key) || (LIVE_SCREENS.has(key as NavScreen) && !services.live) || (key === 'profiles' && !services.profiles) || (key === 'apps' && !services.apps)) { control.disabled = true; named.push({node:control,attr:'title',key:'later'}); }
+    if (!(NAV_SCREENS as readonly string[]).includes(key) || (LIVE_SCREENS.has(key as NavScreen) && !services.live) || (key === 'sports' && !services.sports) || (key === 'profiles' && !services.profiles) || (key === 'apps' && !services.apps)) { control.disabled = true; named.push({node:control,attr:'title',key:'later'}); }
     navButtons.set(key,control); nav.append(control);
   }
   sidebar.append(nav);
