@@ -21,6 +21,7 @@ import { createRecentSearches } from './search/index';
 import { sha256Text } from './util/sha256';
 import { secureHex } from './util/secure-random';
 import { createLiveService } from './live/live-service';
+import { applyLineup } from './live/lineup';
 import { syntheticLive } from './live/synthetic-fixture';
 import { sportsFixture } from './sports/sports-fixture';
 import { watchFixture } from './content/watch-fixture';
@@ -33,6 +34,8 @@ import { mountRelayBridge } from './remote/relay-dom';
 import type { RelaySaved } from './remote/relay-client';
 
 declare const __LORI_BUNDLED_CATALOG__: string;
+/** Signed dev lineup publication (test-only signature), or null. */
+declare const __LORI_BUNDLED_LINEUP__: string;
 /** TMDB metadata packaged by `build-dev-stage.mjs --tmdb <dir>` (JSON text, or 'null' when not packaged). */
 declare const __LORI_TMDB__: string;
 /** LORI Remote relay origin. Empty (the default) removes the relay client from the bundle entirely.
@@ -81,7 +84,13 @@ async function start(): Promise<void> {
   const fixture = syntheticLive({ clipUrl: clipUri, tracksUrl: tracksUri, nowMs: Date.now() });
   // Guides go through the persistent guide cache: fresh data replaces it atomically, otherwise last-known-good.
   const { guides } = await loadGuides(kv, [{ id: 'synthetic', priority: 0, fresh: () => fixture.guide }], { nowMs: () => Date.now() });
-  const live = createLiveService({ channels: fixture.channels, guides, playable: url => mediaOriginApproved(url, mediaApproved), origin: 'synthetic' });
+  // Roadmap 12b: a signed Manager lineup (dev: test-only signature) names, orders and groups the channels the TV holds.
+  // Verified, anti-rollback against the last accepted sequence, joined with TV-held streams; any failure keeps the fixture channels.
+  const held = new Map(fixture.channels.map(c => [c.id, c.url]));
+  const lineup = await applyLineup(JSON.parse(__LORI_BUNDLED_LINEUP__) as Record<string, string> | null, { allowTestSignature: true, anchors: new Map(), sha256: sha256Text },
+    { nowMs: Date.now(), lastSequence: (await kv.get<number>('lineup/sequence')) ?? null, current: fixture.channels, stream: c => (c.sourceId === 'synthetic' ? held.get(c.id) ?? null : null) });
+  if (lineup.status === 'applied' && lineup.sequence !== null) await kv.put('lineup/sequence', lineup.sequence); else if (lineup.status !== 'none') console.warn('Lineup not applied:', lineup.status);
+  const live = createLiveService({ channels: lineup.channels, guides, playable: url => mediaOriginApproved(url, mediaApproved), origin: 'synthetic', ...(lineup.manual ? { merge: { manual: lineup.manual } } : {}) });
   // M5: the user's own sources are saved but never fetched or played: this build's network gate is closed
   // (connect-src 'none', no internet privilege). Credentials go to KeyManager (S1 H9; keymanager privilege
   // approved for the dev identity 2026-12-03); session memory if it is unavailable.
@@ -97,7 +106,7 @@ async function start(): Promise<void> {
   { const wf = watchFixture(); if (wf) parts.push(wf); } // labelled Where to Watch test data (Dev only)
   const catalog = createCatalogService(parts);
   let frameApi: FrameApi | null = null;
-  mountFrame(host, { build: 'dev', live, sports: () => sportsFixture(Date.now()), sources, profiles, apps, handoff, catalog, stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
+  mountFrame(host, { build: 'dev', live, lineup: { status: lineup.status, sequence: lineup.sequence, channels: lineup.status === 'applied' ? lineup.channels.length : 0, scheme: lineup.scheme }, sports: () => sportsFixture(Date.now()), sources, profiles, apps, handoff, catalog, stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
     profileId: () => profiles.activeId(), now: () => new Date().toISOString() }, { storage, player, optionalKeys: ['ChannelUp', 'ChannelDown', 'MediaPlayPause', 'MediaPlay', 'MediaPause', ...(__LORI_REMOTE_RELAY__ ? ['ColorF2Yellow'] : [])], expose: api => { frameApi = api; } });
   // LORI Remote (dev flag only). The network gate stays closed (connect-src 'none') until DEC-24.
   if (__LORI_REMOTE_RELAY__) {

@@ -43,6 +43,19 @@ async function bundledCatalog() {
   } finally { await fs.rm(tmp, { recursive: true, force: true }); }
 }
 
+/** Dev lineup publication (Manager format), TEST-ONLY signature: proves verify → anti-rollback → join on the TV. Metadata only, no URL. */
+async function bundledLineup() {
+  const lib = await build({ entryPoints: [path.join(root, 'src/live/lineup.ts')], bundle: true, platform: 'node', format: 'esm', target: 'node24', write: false });
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'lori-dev-lineup-'));
+  try {
+    const file = path.join(tmp, 'l.mjs'); await fs.writeFile(file, lib.outputFiles[0].contents);
+    const { buildLineupPublication } = await import(pathToFileURL(file).href);
+    const text = await fs.readFile(path.join(root, 'publisher/lineups/dev-lineup.json'), 'utf8');
+    const hash = t => crypto.createHash('sha256').update(t, 'utf8').digest('hex');
+    return Object.fromEntries(buildLineupPublication(text, { sequence: 1, generatedAt: GENERATED_AT, sha256: hash, sign: p => ({ scheme: 'test-only', keyId: 'test:unsigned-stub', value: 'TEST-NOT-A-SIGNATURE:' + hash(p) }) }));
+  } finally { await fs.rm(tmp, { recursive: true, force: true }); }
+}
+
 /** LORI Remote relay origin for a dev build (env LORI_REMOTE_RELAY); empty by default. Only https, or
  *  plain http on loopback. It does NOT open the network gate: CSP stays connect-src 'none' (DEC-24). */
 export function remoteRelayOrigin(value = process.env.LORI_REMOTE_RELAY ?? '') {
@@ -65,6 +78,7 @@ export async function buildDevStage(o = {}) {
   const clip = await fs.readFile(path.resolve(root, '../../LORITVDiagnostic/media/video-test.mp4'));
   if (sha(clip) !== CLIP_SHA) throw new Error('Unexpected test clip SHA-256');
   const catalog = await bundledCatalog();
+  const lineup = await bundledLineup();
   let tmdb = null, tmdbImages = [];
   if (o.tmdbDir) {
     tmdb = JSON.parse(await fs.readFile(path.join(o.tmdbDir, 'tmdb.json'), 'utf8'));
@@ -76,7 +90,7 @@ export async function buildDevStage(o = {}) {
   await fs.rm(next, { recursive: true, force: true });
   await fs.mkdir(path.join(next, 'assets'), { recursive: true }); await fs.mkdir(path.join(next, 'media'));
   await build({ entryPoints: [path.join(root, 'src', 'main-dev.ts')], outfile: path.join(next, 'app.js'), bundle: true, format: 'iife', platform: 'browser', target: 'chrome130', minify: true, sourcemap: false, legalComments: 'none',
-    define: { __LORI_BUNDLED_CATALOG__: JSON.stringify(JSON.stringify(catalog)), __LORI_TMDB__: JSON.stringify(JSON.stringify(tmdb)), __LORI_REMOTE_RELAY__: JSON.stringify(remoteRelayOrigin()) } });
+    define: { __LORI_BUNDLED_CATALOG__: JSON.stringify(JSON.stringify(catalog)), __LORI_BUNDLED_LINEUP__: JSON.stringify(JSON.stringify(lineup)), __LORI_TMDB__: JSON.stringify(JSON.stringify(tmdb)), __LORI_REMOTE_RELAY__: JSON.stringify(remoteRelayOrigin()) } });
   if (tmdbImages.length) { await fs.mkdir(path.join(next, 'media', 'tmdb')); for (const rel of tmdbImages) await fs.copyFile(path.join(o.tmdbDir, 'images', path.basename(rel)), path.join(next, rel)); }
   await fs.copyFile(path.join(root, 'src/boot.css'), path.join(next, 'boot.css'));
   await fs.copyFile(path.join(root, 'assets/icon.png'), path.join(next, 'assets/icon.png'));

@@ -92,3 +92,23 @@ export function buildLineupPublication(lineupText: string, o: { sequence: number
     ...(o.validUntil ? { validUntil: o.validUntil } : {}), files: { [LINEUP_FILE]: o.sha256(lineupText) } }) + '\n';
   return new Map([[LINEUP_FILE, lineupText], ['control.json', JSON.stringify({ payload, signature: o.sign(payload) }) + '\n']]);
 }
+
+export interface LineupApplied { channels: readonly LiveChannelInput[]; manual: ManualMerges | null; sequence: number | null; scheme: 'test-only' | 'ecdsa-p256-sha256' | null; status: 'applied' | 'none' | 'empty' | `rejected:${string}` }
+/**
+ * Applies a signed lineup on the TV: verify → anti-rollback against the last accepted sequence → join with
+ * the streams the TV holds. Any failure keeps the current channels (never a partial lineup). A lineup that
+ * joins to no channel is ignored. The accepted sequence is returned for the caller to persist.
+ */
+export async function applyLineup(files: Readonly<Record<string, string>> | null, trust: TrustAnchors, o: {
+  nowMs: number; lastSequence: number | null; current: readonly LiveChannelInput[];
+  /** The stream the TV holds for a lineup channel (its own source / credential store), or null. */
+  stream: (c: LineupChannel) => string | null;
+}): Promise<LineupApplied> {
+  const keep = (status: 'none' | 'empty' | `rejected:${string}`): LineupApplied => ({ channels: o.current, manual: null, sequence: o.lastSequence, scheme: null, status });
+  if (!files) return keep('none');
+  const r = await importLineup(files, trust, { nowMs: o.nowMs, lastSequence: o.lastSequence });
+  if (!r.ok) return keep(`rejected:${r.reason}`);
+  const j = joinLineup(r.lineup, o.stream);
+  if (!j.channels.length) return keep('empty');
+  return { channels: j.channels, manual: j.manual, sequence: r.control.sequence, scheme: r.control.scheme, status: 'applied' };
+}

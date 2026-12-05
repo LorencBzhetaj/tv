@@ -1,0 +1,13 @@
+{
+  "kind": "lori-live-lineup",
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T00:00:00Z",
+  "channels": [
+    { "id": "lori-test-1", "sourceId": "synthetic", "number": 1, "name": "LORI Test 1", "group": "LORI test", "categoryId": "test", "epgId": "test1.lori" },
+    { "id": "lori-test-2", "sourceId": "synthetic", "number": 2, "name": "LORI Test 2 (tracks)", "group": "LORI test", "categoryId": "test", "epgId": "test2.lori" },
+    { "id": "lori-test-blocked", "sourceId": "synthetic", "number": 3, "name": "LORI Test 3 (blocked origin)", "group": "LORI test", "categoryId": "test", "epgId": "test3.lori" }
+  ],
+  "merges": [],
+  "unmerged": [],
+  "categories": [ { "id": "test", "names": { "en": "LORI test channels (lineup)", "sq": "Kanale testimi LORI (lineup)" }, "order": 1 } ]
+}

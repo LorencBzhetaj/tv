@@ -61,6 +61,8 @@ export interface AppServices {
   now(): string;
   /** Live TV channels and guide (M4). Null when no live source is configured. */
   live?: LiveService | null;
+  /** Result of applying the signed Manager lineup (roadmap 12b), shown in Settings → Sources. */
+  lineup?: { status: string; sequence: number | null; channels: number; scheme: 'test-only' | 'ecdsa-p256-sha256' | null } | null;
   /** Sports Center feed (fixture until a licensed feed is chosen). Null: the Sports item stays disabled. */
   sports?: (() => SportsFeed) | null;
   /** The user's own sources (M5). Null when this build has no Source Manager. */
@@ -388,6 +390,10 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     const built = el('div', 'source-list');
     built.append(el('p', 'source-row', `${t('lori')} · ${t('srcBuiltIn')}`));
     if (s.live?.origin === 'synthetic') built.append(el('p', 'source-row', `${t('live')} · ${t('srcSynthetic')}`));
+    if (s.lineup && s.lineup.status !== 'none') {
+      const L = s.lineup, row = el('p', 'source-row', L.status === 'applied' ? `${t('liveLineup')} · ${format(f.locale(), 'lineupApplied', String(L.sequence), String(L.channels))}${L.scheme === 'test-only' ? ` · ${t('lineupTestSigned')}` : ''}` : `${t('liveLineup')} · ${t('lineupNotApplied')}`);
+      row.id = 'source-lineup'; built.append(row);
+    }
     f.container.append(built);
     if (!list.length) f.container.append(el('p', 'empty', t('srcNone')));
     const mineList = el('div', 'source-list'); f.container.append(mineList);
