@@ -170,3 +170,16 @@ test('P2: packaged SRT is set as an external path before prepare, hidden until c
   await run(g.clock, g.mock, 5000); await q;
   assert.deepEqual(g.paths, [], 'subtitle refused by the final gate');
 });
+
+test('P2 integrated regression 2026-12-05: Back before the player opened cancels the play; nothing starts in the background', async () => {
+  const s = setup();
+  const pending = s.engine.play(s.key, 0);
+  assert.equal(await s.engine.stop(), 'released', 'Back while play() is still preparing');
+  await run(s.clock, s.mock, 8000);
+  const r = await pending;
+  assert.equal(r.kind, 'unavailable'); assert.equal(r.message, 'CANCELLED');
+  assert.equal(s.mock.native(), 'NONE', 'no hidden playback');
+  assert.ok(!s.mock.calls.some(c => c.startsWith('open')), 'AVPlay never opened');
+  const again = s.engine.play(s.key, 0); await run(s.clock, s.mock, 5000);
+  assert.equal((await again).kind, 'playing', 'the next play works');
+});

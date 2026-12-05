@@ -112,14 +112,21 @@ export function createPlaybackEngine(o: {
     } catch { return { observations: new Map(), codecs: {}, lastGood: null }; }
   }
 
+  // Back can arrive while play() is still in its async preparation (stores, learning): stop() bumps the
+  // epoch so a cancelled play never starts the player afterwards, and a start that raced past is released.
+  let epoch = 0;
+  const cancelled = (): ResolveOutcome => ({ kind: 'unavailable', message: 'CANCELLED', reasons: [], offers: [] });
   return {
     async play(workKey: WorkKey, startMs: number): Promise<ResolveOutcome> {
+      const my = ++epoch;
       const ids = o.catalog.candidates(workKey).map(c => c.stableSourceId);
       healthCache = new Map(await Promise.all(ids.map(async id => [id, await o.stores.health.get(id)] as const)));
       rankingPrefs = await o.stores.ranking.get(o.profileId()).catch(() => DEFAULT_RANKING);
       intel = await loadIntel(workKey, ids);
+      if (my !== epoch) return cancelled();
       current = { workKey, sourceId: null, positionMs: startMs, durationMs: 0, savedAt: nowMs() };
       const outcome = await resolver.resolve({ workKey, kind: 'vod', startPositionMs: startMs > 0 ? startMs : null });
+      if (my !== epoch) { if (outcome.kind === 'playing') { await o.controller.release(); } current = null; resolver.end(); return cancelled(); }
       if (outcome.kind !== 'playing') { current = null; resolver.end(); }
       return outcome;
     },
@@ -134,6 +141,7 @@ export function createPlaybackEngine(o: {
     },
     /** Release barrier: progress is saved, then the player must reach NONE before the UI leaves. */
     async stop(): Promise<'released' | 'stuck'> {
+      epoch++;
       watchdog?.stop();
       await save();
       const result = await o.controller.release();
