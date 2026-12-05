@@ -30,3 +30,13 @@ Both installs reported "install completed". The device address is not recorded.
 
 ## Defect found and fixed in source (needs a new package to reach the TV)
 Long card titles were not clipped and overlapped the next card (visible in `movies.png`). `.card-title` now has `display:block; min-width:0; max-width:100%`. In the PC preview, 0 titles overflow their card and 49 long titles now end in "…".
+
+## Re-sign with the title fix — 2026-12-05 (user-approved)
+- Built from the clean tree at `02565e4`: TMDB catalog, title fix, and the Remote/Manager merges. The relay client is not in the bundle (no relay origin set), and `connect-src 'none'` is unchanged.
+- `LORITVDev.wgt` sha256 `86fa5eee90885fd6c91130ea851c72586974616577df3b546596eb80ef7a8444`, 218 entries. Package check: no problems. Install completed.
+- On the TV (Movies), 110 card titles:
+  - 0 extend past their card;
+  - 49 long titles end in "…";
+  - 106 of 106 posters loaded;
+  - JS heap 10 MB.
+- Screenshot: `movies-after-fix.png`.
