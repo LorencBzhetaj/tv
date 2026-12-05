@@ -20,6 +20,8 @@ export interface PlaybackPolicy {
   readonly vodReopens: number;
   readonly reopenDelayMs: number;
   readonly watchdogTickMs: number;
+  /** VOD forward-jump guard (roadmap row 4): a position jump larger than this without a seek is undone once, then recovered. Default 120 s. */
+  readonly forwardJumpMs?: number;
 }
 
 export const PROPOSED_POLICY: PlaybackPolicy = Object.freeze({

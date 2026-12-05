@@ -216,3 +216,23 @@ test('mini player: one surface resized (never a second stream), kept across stat
   const refuse = createMiniPlayer({ enabled: true, resize: () => false, covering: v => covering.push(v) });
   assert.equal(refuse.shrink(), false); assert.equal(refuse.state(), 'full', 'TV refused: stays full, playback untouched');
 });
+
+test('forward-jump guard (row 4): an unexplained VOD leap is undone once, a second goes to recovery; user seeks and live are exempt', async () => {
+  const s = setup();
+  assert.equal((await started(s)).ok, true);
+  const before = s.mock.av.getCurrentTime();
+  s.mock.tickMedia(200000); await run(s.clock, s.mock, 500);
+  assert.ok(s.mock.calls.includes(`seek ${before}`), 'jumped back to the last good position');
+  assert.equal(s.controller.state(), 'playing');
+  assert.ok(!s.events.some(e => e.type === 'recovering'));
+  await run(s.clock, s.mock, 6000);
+  assert.equal(s.controller.seekBy(300000), true); await run(s.clock, s.mock, 1000);
+  assert.ok(!s.events.some(e => e.type === 'recovering'), 'a seek LORI asked for is not a jump');
+  await run(s.clock, s.mock, 6000);
+  s.mock.tickMedia(200000); await run(s.clock, s.mock, 500);
+  assert.ok(s.events.some(e => e.type === 'recovering' && e.reason === 'FORWARD_JUMP'), 'second leap: recovery');
+  const l = setup();
+  assert.equal((await started(l, LIVE)).ok, true);
+  l.mock.tickMedia(200000); await run(l.clock, l.mock, 500);
+  assert.ok(!l.events.some(e => e.type === 'recovering') && !l.mock.calls.some(c => c.startsWith('seek')), 'live is exempt');
+});

@@ -16,7 +16,7 @@ export const realScheduler: Scheduler = {
 export type ControllerState = 'idle' | 'opening' | 'preparing' | 'starting' | 'playing' | 'paused' |
   'recovering' | 'ended' | 'releasing' | 'stuck';
 export type FailureClass = 'OPEN_FAILED' | 'PREPARE_TIMEOUT' | 'NATIVE_ERROR' | 'NO_CLOCK_ADVANCE' |
-  'FROZEN_FRAME' | 'STALL' | 'RELEASE_FAILED' | 'CANCELLED' | 'BUSY' | 'PLAYER_STUCK';
+  'FROZEN_FRAME' | 'FORWARD_JUMP' | 'STALL' | 'RELEASE_FAILED' | 'CANCELLED' | 'BUSY' | 'PLAYER_STUCK';
 export interface PlaybackRequest {
   stableSourceId: string; url: string; kind: 'vod' | 'live'; startPositionMs: number | null;
   /** Packaged sidecar subtitle (P2: in-stream mov_text produced no cue events on the UE50M70HAUXXH; an external SRT did). */
@@ -73,6 +73,8 @@ export function createSessionController(port: AvPlayPort, options: {
   let bufferingTimer: number | null = null;
   let firstTime: number | null = null;
   let lastTime = 0;
+  // Forward-jump guard: seeks LORI asked for open a short grace window; one unexplained jump is undone.
+  let seekGraceUntil = 0, jumpsUndone = 0;
   let lastChangeAt = 0;
   let verifying: { done: Waiter<'ok' | FailureClass>; code: string } | null = null;
   let recovering = false;
@@ -101,6 +103,13 @@ export function createSessionController(port: AvPlayPort, options: {
 
   function onTime(gen: number, ms: number): void {
     if (gen !== generation || !Number.isFinite(ms) || ms < 0) return;
+    const jump = policy.forwardJumpMs ?? 120000;
+    if (!verifying && state === 'playing' && current?.kind === 'vod' && ms - lastTime > jump && clock.now() > seekGraceUntil) {
+      // A VOD clock leaping ahead without a seek (bad segment timestamps, a broken playlist) would skip the
+      // film or reach a false end. Undo it once; a second leap is a source fault and goes to recovery.
+      if (jumpsUndone++ === 0) { const back = lastTime; seekGraceUntil = clock.now() + 5000; try { port.seekTo(back, () => undefined, () => undefined); } catch { /* recovery below on repeat */ } return; }
+      void midstream(gen, 'FORWARD_JUMP', 'position-jump'); return;
+    }
     if (ms !== lastTime) { lastTime = ms; lastChangeAt = clock.now(); }
     if (verifying) {
       if (firstTime === null) firstTime = ms;
@@ -320,7 +329,7 @@ export function createSessionController(port: AvPlayPort, options: {
     async start(request: PlaybackRequest): Promise<StartResult> {
       if (state === 'stuck') return { ok: false, failure: 'PLAYER_STUCK', code: 'stuck' };
       if (state !== 'idle' && state !== 'ended') return { ok: false, failure: 'BUSY', code: state };
-      current = request; reopenTimes = []; vodReopensUsed = 0; recoveryAttempt = 0; externalOn = false;
+      current = request; reopenTimes = []; vodReopensUsed = 0; jumpsUndone = 0; recoveryAttempt = 0; externalOn = false;
       return openAndVerify(request, request.startPositionMs);
     },
     release,
@@ -343,6 +352,7 @@ export function createSessionController(port: AvPlayPort, options: {
       try { duration = port.getDuration(); position = port.getCurrentTime(); } catch { return false; }
       if (!(duration > 0)) return false;
       const target = Math.max(0, Math.min(duration - 1000, position + deltaMs));
+      seekGraceUntil = clock.now() + 5000;
       try { port.seekTo(target, () => { lastChangeAt = clock.now(); }, () => { /* Seek failure keeps playback. */ }); } catch { return false; }
       return true;
     },
