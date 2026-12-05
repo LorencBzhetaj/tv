@@ -197,7 +197,9 @@ Source: competitive investigation 02 (`C:\Users\Krris\lori-research\competitive-
 
 **Mini player (TV_ENHANCEMENTS_SPEC D), 2026-12-05:** `player/mini-player.ts` coordinator + `SessionController.resize()` (one surface resized to a corner, kept across recovery reopens, cleared on release; never a second stream) — host tested, **flag OFF**, not in the player UI until the device proof MP-1..4 (surface resize, overlays above video, focus, lifecycle/memory). If the proof fails: report BLOCKED and keep return-to-player.
 
-**Future optional:** Multi-Watch/PiP tiles (second-`<video>` device test first; a second simultaneous stream is never played silently); live pause, recording, NAS, Stalker (user-issued portal only); bundled `<tizen:service>`.
+**Device result 2026-12-05 (integrated-0399cb4):** the mini player resize (MP-1) is accepted by AVPlay while playing (visual check pending). The second-`<video>` test showed **one decoder per app**: starting an HTML5 video paused AVPlay. **Multi-Watch with two live streams is BLOCKED on the UE50M70HAUXXH**; the options for owner decision are a single stream with static Now/Next tiles, or a sequential quick-switch view.
+
+**Future optional:** Multi-Watch alternatives above (a second simultaneous stream is never played silently); live pause, recording, NAS, Stalker (user-issued portal only); bundled `<tizen:service>`.
 
 **Rejected:**
 - embed aggregation and named "server" menus, including SigmaPlay's nested third-party players;

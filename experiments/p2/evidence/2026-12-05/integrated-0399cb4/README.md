@@ -38,6 +38,8 @@
 | Navigation performance and memory | INFO | run-5 `perf`: screen render 1–198 ms (Movies/Series about 195 ms); focus move p50 60 ms, p95 150 ms; 53 long tasks (worst 297 ms) over 27 screen changes and 60 moves; heap flat at 10 MB. The Watchlist figure of 3024 ms is the harness waiting on an empty screen, not a render |
 | Mini player (isolated; app feature stays OFF) | MP-1 PASS by state | run-5 `miniProbe`: `setDisplayRect` to a 480×270 corner and back to full screen accepted while PLAYING; the clock kept advancing; Back released in 168 ms. **Visual check (tile position, overlays above video) needs a photo or the owner's eyes**, because the video is on the hardware plane |
 
+| Multi-Watch feasibility (isolated probe) | **BLOCKED on this model** | run-7 (`tools/tv-regression/multiwatch-probe.js`): while AVPlay played, a muted HTML5 `<video>` tile started (640×360, advanced 5 s), and the TV **paused AVPlay** (stuck at 848 ms, still PAUSED after the tile was removed). One decoder per app: two simultaneous streams are not possible with AVPlay + HTML5. PiP therefore means the single-surface mini player; Multi-Watch needs another approach (e.g. static live previews), for owner decision |
+
 ## Notes
 - The Details label lags about 1 s after Back (async refresh); this is a harness timing effect, not a bug (re-probed: "Continue 00:33" after 1 s).
 - The two fixes are committed but **not on the TV yet**. Verifying them needs one more approved sign and install.

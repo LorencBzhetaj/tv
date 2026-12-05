@@ -1,0 +1,25 @@
+{
+ "avplayBefore": [
+  "PLAYING",
+  510
+ ],
+ "play": "ok",
+ "html5": {
+  "t": 5015,
+  "paused": false,
+  "readyState": 4,
+  "w": 640,
+  "h": 360,
+  "errs": [],
+  "firstMs": 5589
+ },
+ "avplayDuring": [
+  "PAUSED",
+  848
+ ],
+ "avplayAfter": [
+  "PAUSED",
+  848
+ ],
+ "native": "NONE"
+}
