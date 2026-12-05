@@ -67,3 +67,45 @@ test('leaving Search during the debounce does not draw results into another scre
   assert.equal(app.get('search-results'), null);
   assert.equal(app.get('search-input'), null);
 });
+
+// LORI on-screen keyboard (physical finding 2026-12-05: the Samsung IME dismissal flashes black because the
+// window resizes 568 -> 1080 px). The field stays mounted, read-only (no IME), and keys edit it through the
+// same debounce; Done goes to the results without any layout change.
+test('LORI keyboard: Search opens on the keyboard; the read-only field is edited in place; Done focuses the results', async () => {
+  const app = await boot(undefined, path.join(devStage, 'app.js'));
+  await settle();
+  app.get('frame-header-search').fire('click'); await settle();
+  const input = app.get('search-input');
+  assert.equal(input.readOnly, true, 'read-only: focusing it can never open the Samsung IME');
+  assert.equal(app.document.activeElement?.id, 'osk-1-0', 'focus starts on the keyboard, not the field');
+  const key = ch => app.get('search-osk').querySelectorAll('button').find(b => b.textContent === ch);
+  for (const ch of ['l', 'o', 'r', 'i']) { key(ch).click(); await settle(3); }
+  assert.equal(input.value, 'lori'); assert.equal(app.get('search-input'), input, 'same field');
+  key('ë').click(); assert.equal(input.value, 'lorië', 'Albanian letters');
+  app.get('osk-4-1').click(); assert.equal(input.value, 'lori', 'Delete');
+  await wait(250); await settle();
+  assert.ok(titles(app).some(t => /LORI/i.test(t)), titles(app).join('|'));
+  const results = app.get('search-results');
+  app.get('osk-4-3').click(); await settle();
+  assert.match(app.document.activeElement?.id ?? '', /^(result-|suggest-)/, `Done focused the results: ${app.document.activeElement?.id}`);
+  assert.equal(app.get('search-results'), results, 'results not rebuilt by Done');
+  assert.equal(app.get('search-input'), input);
+  app.get('osk-4-2').click(); assert.equal(input.value, '', 'Clear');
+  // Phone input (LORI Remote) sets the value programmatically: works on the read-only field.
+  input.value = 'track'; input.fire('input'); await wait(250); await settle();
+  assert.ok(titles(app).some(t => /Track/i.test(t)), titles(app).join('|'));
+});
+
+test('LORI keyboard: the Samsung keyboard stays available and the LORI keyboard can be restored', async () => {
+  const app = await boot(undefined, path.join(devStage, 'app.js'));
+  await settle();
+  app.get('frame-header-search').fire('click'); await settle();
+  app.get('osk-4-4').click(); await settle();
+  const input = app.get('search-input');
+  assert.equal(input.readOnly, false, 'native mode: the field takes the Samsung IME');
+  assert.equal(app.document.activeElement, input);
+  assert.equal(app.get('search-osk'), null);
+  app.get('search-lori-keyboard').click(); await settle();
+  assert.equal(app.get('search-input').readOnly, true);
+  assert.equal(app.document.activeElement?.id, 'osk-1-0');
+});

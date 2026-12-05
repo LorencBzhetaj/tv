@@ -33,6 +33,14 @@ export const LIVE_SCREENS: ReadonlySet<NavScreen> = new Set(['live', 'guide']);
 const LOCAL_IMAGE = /^media\/tmdb\/[A-Za-z0-9_.-]+$/;
 /** Results refresh delay while typing; the typed text itself appears immediately (the field is never rebuilt). */
 export const SEARCH_DEBOUNCE_MS = 150;
+/**
+ * LORI on-screen keyboard (2026-12-05). The Samsung IME shrinks the app window (1080 -> 568 px) and its
+ * dismissal re-rasters the whole surface (black flash, measured as platform cost). With the LORI
+ * keyboard the field stays mounted and focused but read-only, so the IME never opens and the window never
+ * resizes. The Samsung keyboard remains available from the last key row.
+ */
+export const OSK_ROWS: readonly (readonly string[])[] = [['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'], ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'], ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'ë'], ['z', 'x', 'c', 'v', 'b', 'n', 'm', 'ç', '-', "'"]];
+const QUERY_MAX = 100;
 const hhmm = (ms: number) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 export interface AppServices {
@@ -80,7 +88,7 @@ export interface ScreenFrame {
 }
 
 export function createScreens(f: ScreenFrame, s: AppServices) {
-  let detailsSeason: number | null = null, searchSeq = 0, searchStale = false, searchTimer: ReturnType<typeof setTimeout> | null = null;
+  let detailsSeason: number | null = null, searchSeq = 0, searchStale = false, nativeKeyboard = false, oskRows: string[][] = [], searchTimer: ReturnType<typeof setTimeout> | null = null;
   let screen: Screen = 'home', detailsKey: WorkKey | null = null, query = '', seq = 0, sourcesOpen = false;
   const t = (key: MessageKey) => translate(f.locale(), key);
   const navOf = (x: Screen): NavScreen => (x === 'details' ? (f.navigation.current.state.from as NavScreen | undefined) ?? 'home' : x === 'sources' ? 'settings' : x);
@@ -177,7 +185,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     } else if (screen === 'apps') {
       if (kids) f.container.append(el('p', 'empty', t('kidsNoApps')));
       else if (s.apps) { rows = await renderApps(s.apps, mine); initial = appsState.selected ? 'app-fav' : rows.flat().find(id => /^app-\d+$/.test(id)) ?? null; }
-    } else if (screen === 'search') rows = kids ? [] : await renderSearch(mine);
+    } else if (screen === 'search') { rows = kids ? [] : await renderSearch(mine); if (!kids && !nativeKeyboard) initial = 'osk-1-0'; }
     else if (screen === 'settings') {
       rows = f.settingsRows();
       if (s.catalog.attributions.length) { const about = el('section', 'attribution'); about.append(el('h3', '', t('dataSources'))); for (const a of s.catalog.attributions) about.append(el('p', 'muted', a)); f.container.append(about); }
@@ -491,6 +499,8 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
    */
   async function renderSearch(mine: number): Promise<string[][]> {
     const input = el('input', 'search-input'); input.id = 'search-input'; input.type = 'search'; input.value = query; input.setAttribute('aria-label', t('search')); input.autocomplete = 'off';
+    // LORI keyboard: read-only so focusing the field never opens the Samsung IME (TV-verified: no window resize).
+    input.readOnly = !nativeKeyboard; input.maxLength = QUERY_MAX;
     const results = el('div', 'search-results'); results.id = 'search-results';
     input.addEventListener('input', () => { query = input.value; scheduleSearch(); });
     // Remote results that arrived while focus was on a result card are applied when focus returns to the field.
@@ -503,14 +513,52 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       if ((done && ev.keyCode === IME_DONE) || cancel) {
         // Results first (a pending debounce runs now), so Down lands on the newest results.
         ev.preventDefault();
-        void flushSearch().then(() => { if (document.activeElement === input && !f.focus.move('down')) f.focus.focus('frame-header-search'); });
+        void flushSearch().then(() => {
+          if (document.activeElement !== input) return;
+          const first = results.querySelectorAll('button')[0];
+          if (first?.id) f.focus.focus(first.id); else if (!f.focus.move('down')) f.focus.focus('frame-header-search');
+        });
       } else if (done) void flushSearch();
     });
-    f.container.append(input, results);
+    const keyboard = nativeKeyboard ? null : renderKeyboard(input, results);
+    if (nativeKeyboard) {
+      const back = btn('search-lori-keyboard', t('oskLori'), 'quiet');
+      back.addEventListener('click', () => { nativeKeyboard = false; void render('osk-1-0'); });
+      oskRows = [[back.id]];
+      f.container.append(input, back, results);
+    } else f.container.append(input, keyboard!, results);
     searchSeq++; if (searchTimer !== null) { clearTimeout(searchTimer); searchTimer = null; }
     const rows = await searchResults(results, () => mine === seq);
     remoteSearch();
-    return [['search-input'], ...rows];
+    return [['search-input'], ...oskRows, ...rows];
+  }
+  /** The LORI keyboard: mounted once per Search render; keys edit the same field through the same debounce. */
+  function renderKeyboard(input: HTMLInputElement, results: HTMLElement): HTMLElement {
+    const pad = el('div', 'osk'); pad.id = 'search-osk'; oskRows = [];
+    const edit = (next: string) => { query = next.slice(0, QUERY_MAX); input.value = query; scheduleSearch(); };
+    const key = (id: string, label: string, run: () => void, cls = 'osk-key') => { const b = btn(id, label, cls); b.addEventListener('click', run); return b; };
+    OSK_ROWS.forEach((chars, r) => {
+      const row = el('div', 'osk-row'), ids: string[] = [];
+      chars.forEach((ch, c) => { const b = key(`osk-${r}-${c}`, ch, () => edit(input.value + ch)); row.append(b); ids.push(b.id); });
+      pad.append(row); oskRows.push(ids);
+    });
+    const last = el('div', 'osk-row'), r = OSK_ROWS.length;
+    const actions: Array<[string, string, () => void, string]> = [
+      [`osk-${r}-0`, t('oskSpace'), () => { if (input.value && !input.value.endsWith(' ')) edit(input.value + ' '); }, 'osk-key wide'],
+      [`osk-${r}-1`, t('oskDelete'), () => edit(input.value.slice(0, -1)), 'osk-key wide'],
+      [`osk-${r}-2`, t('clear'), () => edit(''), 'osk-key wide'],
+      [`osk-${r}-3`, t('oskDone'), () => {
+        if (query.trim()) void s.recent.add(s.profileId(), query);
+        // Results first (a pending debounce runs now); focus then moves to them. No layout change, no IME.
+        void flushSearch().then(() => { const first = results.querySelectorAll('button')[0]; if (first?.id && screen === 'search') f.focus.focus(first.id); });
+      }, 'osk-key wide primary'],
+      [`osk-${r}-4`, t('oskNative'), () => { nativeKeyboard = true; void render('search-input'); }, 'osk-key wide quiet'],
+    ];
+    const ids = actions.map(([id, label, run, cls]) => { const b = key(id, label, run, cls); last.append(b); return id; });
+    pad.append(last); oskRows.push(ids);
+    // OK on the read-only field goes to the keyboard.
+    input.addEventListener('click', () => { if (!nativeKeyboard) f.focus.focus('osk-1-0'); });
+    return pad;
   }
   /** Fills the results area for the current query; returns its focus rows ([] when superseded). */
   async function searchResults(into: HTMLElement, current: () => boolean): Promise<string[][]> {
@@ -570,7 +618,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     // Re-register the screen's focus graph with the new result rows WITHOUT moving focus (no focus()
     // call on the field: that would restart the IME). The current element is synced instead.
     const active = document.activeElement instanceof HTMLElement ? document.activeElement.id : '';
-    graph([['search-input'], ...rows], 'search-input');
+    graph([['search-input'], ...oskRows, ...rows], 'search-input');
     if (active) f.focus.sync(active);
   }
 

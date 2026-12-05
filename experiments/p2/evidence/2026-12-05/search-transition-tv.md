@@ -46,3 +46,20 @@ Card-to-card focus without the IME also blocks the main thread for 145–178 ms 
 - **Pending: physical confirmation.**
   - Is the remaining dark flash brief (under 0.5 s) and acceptable?
   - Is there no blackout between typed characters?
+
+## Follow-up (same day): physical feedback said the flash is NOT acceptable
+Alternatives probed on the TV with the installed build (CDP), without repeating the earlier experiments:
+
+| Probe | Result |
+|---|---|
+| `navigator.virtualKeyboard.overlaysContent = true` (API present) | Ignored: the window still resizes to 568, and `boundingRect` stays 0. |
+| `inputmode="none"` on the field | Ignored: the Samsung IME still opens (568). |
+| `readOnly` field, focused | **No IME, no resize (1080 kept).** The field stays focusable and programmatic edits still work. |
+| Read-only field → move focus to the first result card (query "a") | **0 resizes**. One 144 ms task and one 133 ms frame gap, the same as an ordinary card-to-card move. Before: a resize, about 1.35 s of raster, gaps of 217–317 ms and the black flash. |
+
+**Change:** a LORI on-screen keyboard is now the default in Search.
+- The field stays mounted and focused but read-only, and the keys edit it through the same 150 ms debounce and stale-result guard.
+- Done focuses the first result with no layout change.
+- Results stay compact in Search.
+- The Samsung keyboard stays one key away (native path unchanged), and Remote phone input works unchanged.
+- **Open until physically verified on the TV.**

@@ -164,3 +164,10 @@ video.player-surface { background:#000; object-fit:contain; }
 .episode { display: grid; width: 100%; text-align: left; gap: 2px; padding: 10px 14px; border-radius: 12px; background: rgba(255,255,255,.04); }
 .episode-title { font-weight: 600; }
 .episode .desc { font-size: .9em; opacity: .8; }
+/* LORI on-screen keyboard (Search): no Samsung IME, so no window resize or black flash on dismissal. */
+.osk { display:flex; flex-direction:column; gap:calc(8 * var(--unit)); margin:var(--space-24) 0; }
+.osk-row { display:flex; gap:calc(8 * var(--unit)); }
+.osk-key { font:inherit; font-size:calc(24 * var(--unit)); min-width:calc(64 * var(--unit)); min-height:calc(56 * var(--unit)); padding:0 calc(12 * var(--unit)); border-radius:calc(10 * var(--unit)); background:var(--raised); color:var(--text); border:1px solid var(--border); }
+.osk-key.wide { min-width:calc(148 * var(--unit)); font-size:calc(20 * var(--unit)); }
+/* Search results stay compact (typing and browsing alike): no card expansion when focus moves to results. */
+.search-results { --poster-w:calc(132 * var(--unit)); --poster-h:calc(198 * var(--unit)); }
