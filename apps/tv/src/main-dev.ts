@@ -22,6 +22,7 @@ import { sha256Text } from './util/sha256';
 import { secureHex } from './util/secure-random';
 import { createLiveService } from './live/live-service';
 import { syntheticLive } from './live/synthetic-fixture';
+import { loadGuides } from './live/live-loader';
 import { createSourceRegistry } from './sources/source-registry';
 import { createProfileService } from './profiles/profile-service';
 import { selectCredentialStore } from './storage/credentials';
@@ -74,7 +75,9 @@ async function start(): Promise<void> {
 
   // M4: synthetic Live TV until a legal live source is chosen (DEC-30); clearly labelled in the UI.
   const fixture = syntheticLive({ clipUrl: clipUri, tracksUrl: tracksUri, nowMs: Date.now() });
-  const live = createLiveService({ ...fixture, playable: url => mediaOriginApproved(url, mediaApproved), origin: 'synthetic' });
+  // Guides go through the persistent guide cache: fresh data replaces it atomically, otherwise last-known-good.
+  const { guides } = await loadGuides(kv, [{ id: 'synthetic', priority: 0, fresh: () => fixture.guide }], { nowMs: () => Date.now() });
+  const live = createLiveService({ channels: fixture.channels, guides, playable: url => mediaOriginApproved(url, mediaApproved), origin: 'synthetic' });
   // M5: the user's own sources are saved but never fetched or played: this build's network gate is closed
   // (connect-src 'none', no internet privilege). Credentials go to KeyManager (S1 H9; keymanager privilege
   // approved for the dev identity 2026-12-03); session memory if it is unavailable.

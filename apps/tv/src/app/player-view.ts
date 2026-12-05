@@ -14,6 +14,8 @@ import { realScheduler } from '../player/session-controller';
 import type { AppServices } from './screens';
 import type { LiveService } from '../live/live-service';
 import { createZapper, type Zapper } from '../live/zapping';
+import type { QualityCap } from '../live/channel-merge';
+import { playWithFallback } from '../live/variant-fallback';
 import { createStreamHealth, type HealthStatus } from '../live/stream-health';
 
 export interface PlayerHost {
@@ -48,7 +50,7 @@ export function createPlayerView(o: {
     neighbors: { ...(i ? { left: ids[i - 1]! } : {}), ...(ids[i + 1] ? { right: ids[i + 1]! } : {}) } })) });
 
   // Live mode (M4): CH± zapping through the coalescing zapper; Stream Health drives the status line.
-  let live: { service: LiveService; zapper: Zapper; channelId: string | null } | null = null;
+  let live: { service: LiveService; zapper: Zapper; channelId: string | null; cap: QualityCap; variant: number } | null = null;
   const healthKey: Partial<Record<HealthStatus, MessageKey>> = { connecting: 'healthConnecting', buffering: 'healthBuffering', recovering: 'recovering' };
   const health = createStreamHealth(h => { if (!live || !open || closing) return; const k = healthKey[h.status]; if (k) say(k); else if (h.status === 'playing') say(null); });
   let open = false, closing = false, current: CatalogEntry | null = null, audio = 0, text: number | 'off' = 'off', statusKey: MessageKey | null = null, statusArgs: Array<string | number> = [];
@@ -102,15 +104,29 @@ export function createPlayerView(o: {
   };
   b['player-chdown'].addEventListener('click', () => zap(-1));
   b['player-chup'].addEventListener('click', () => zap(1));
+  /** The profile's quality setting (Settings → Quality) as a live variant cap; 'best' when unknown. */
+  async function qualityCap(): Promise<QualityCap> {
+    try { const p = await o.services.stores.ranking.get(o.services.profileId()); return p.qualityCap === 1080 || p.qualityCap === 720 ? p.qualityCap : 'best'; } catch { return 'best'; }
+  }
   async function openChannel(id: string): Promise<void> {
     const l = live; if (!l || !open || closing) return;
     const c = l.service.get(id); if (!c) return;
     l.channelId = id; audio = 0; text = 'off'; showCaption('', 0); health.reset(); say('preparing'); labels();
     if (engine.state() !== 'idle' && engine.state() !== 'ended') { const r = await engine.stop(); if (r !== 'released') { say('playerStuck'); return; } }
     if (!open || closing || live !== l) return;
-    const r = await engine.playLive(c);
-    if (!open || closing || live !== l) { if (r.ok) await engine.stop(); return; }
-    if (!r.ok) say(r.reason === 'MEDIA_ORIGIN_NOT_APPROVED' ? 'channelUnavailable' : 'allFailed');
+    // Quality variants in fallback order (declared quality within the profile's cap, playable only).
+    const variants = l.service.variants(id, l.cap);
+    if (!variants.length) { say('channelUnavailable'); labels(); return; }
+    const out = await playWithFallback(variants, {
+      play: v => engine.playLive(v),
+      release: async () => (engine.state() === 'idle' || engine.state() === 'ended' ? 'released' : engine.stop()),
+      current: () => open && !closing && live === l && l.channelId === id,
+      onTry: (n, of) => { l.variant = n - 1; say('trying', n, of); },
+    });
+    if (out.kind === 'cancelled') return;
+    if (out.kind === 'stuck') say('playerStuck');
+    else if (out.kind === 'failed') say(out.reason === 'MEDIA_ORIGIN_NOT_APPROVED' ? 'channelUnavailable' : 'allFailed');
+    else say(null);
     labels();
   }
   // Synthetic loop channels end; a live channel keeps going, so the same channel is reopened.
@@ -160,8 +176,10 @@ export function createPlayerView(o: {
     async playLive(service: LiveService, channelId: string): Promise<void> {
       if (open) return;
       const c = service.get(channelId); if (!c?.playable) return;
+      const cap = await qualityCap();
+      if (open) return;
       open = true; current = null; time.textContent = ''; fill.style.width = '0%';
-      live = { service, channelId: null, zapper: createZapper({ channels: () => service.channels(), eligible: id => !!service.get(id)?.playable, open: id => openChannel(id), scheduler: realScheduler }) };
+      live = { service, channelId: null, cap, variant: 0, zapper: createZapper({ channels: () => service.channels(), eligible: id => !!service.get(id)?.playable, open: id => openChannel(id), scheduler: realScheduler }) };
       overlay.hidden = false; o.covering(true); say('preparing'); labels();
       if (!o.focus.push('player')) { open = false; overlay.hidden = true; o.covering(false); live.zapper.dispose(); live = null; return; }
       await live.zapper.watch(channelId);

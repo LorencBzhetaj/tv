@@ -15,7 +15,7 @@ test('live service: numbering, duplicate ids dropped, gate decides playability, 
   const f = fx.syntheticLive({ clipUrl: 'media/a.mp4', tracksUrl: 'media/b.mp4', nowMs: NOW });
   assert.ok(f.guide, 'synthetic XMLTV passes the real parser');
   assert.equal(f.guide.quarantined.length, 0);
-  const svc = ls.createLiveService({ channels: [...f.channels, f.channels[0]], guide: f.guide, playable: u => !u.startsWith('https://unapproved'), origin: 'synthetic' });
+  const svc = ls.createLiveService({ channels: [...f.channels, f.channels[0]], guide: f.guide, playable: u => !u.startsWith('https://unapproved'), origin: 'synthetic', nowMs: NOW });
   assert.deepEqual(svc.channels().map(c => [c.number, c.id, c.playable]), [[1, 'lori-test-1', true], [2, 'lori-test-2', true], [3, 'lori-test-blocked', false]]);
   const nn = svc.nowNext('lori-test-1', NOW);
   assert.equal(nn.now.title, 'Test Clip Loop'); assert.equal(nn.next.title, 'Night Test Pattern');
