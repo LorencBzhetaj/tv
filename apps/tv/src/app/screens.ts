@@ -296,7 +296,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       b.append(el('span', 'ch-number', score), el('span', 'ch-name', `${e.home} – ${e.away}`));
       const where = matches.length ? matches.map(m => m.channelName + (m.playable ? '' : ` (${t('unavailable')})`)).join(', ') : t('sportsNoChannel');
       b.append(el('span', 'ch-info', `${e.sport} · ${e.competition} · ${where}`));
-      b.addEventListener('click', () => { if (target && s.live) watchChannel(s.live, target.channelId); else f.status(matches.length ? t('sportsNotLive') : t('sportsNoChannel')); });
+      b.addEventListener('click', () => { if (target && s.live) watchChannel(s.live, target.channelId); else f.status(!matches.length ? t('sportsNoChannel') : (e.status === 'live' || watchTarget(e, matches.map(m => ({ ...m, playable: true })), Date.parse(s.now()))) ? t('channelUnavailable') : t('sportsNotLive')); });
       box.append(b); rows.push([id]);
     });
     f.container.append(box);

@@ -58,6 +58,8 @@ test('Sports screen (dev app, test fixture): tabs, mapped channels, Watch opens 
   const text = id => { const n = app.get(id); return n ? [n.textContent ?? '', ...(n.querySelectorAll('span') ?? []).map(s => s.textContent)].join(' ') : ''; };
   assert.match(text('sports-ev-0'), /Tirana Test – Durrës Demo/); assert.match(text('sports-ev-0'), /LORI Test 1/);
   assert.match(text('sports-ev-1'), /Shkodër Sample/);
+  app.get('sports-ev-1').fire('click'); await settle();
+  assert.match(app.get('frame-status').textContent, /not available|nuk/i, 'live event on a blocked channel: "not available", not "not live yet" (TV regression 2026-12-05)');
   app.get('sports-tab-results').fire('click'); await settle();
   assert.match(text('sports-ev-1'), /Result n\/a|Pa rezultat/, 'finished without score is not invented');
 });
