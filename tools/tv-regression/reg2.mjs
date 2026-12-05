@@ -42,7 +42,7 @@ const T = {
       if (H.playerOpen()) { r.play = await H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 0, 20000); await H.press('back', 1, 0); r.closed = await H.waitFor(() => !H.playerOpen(), 10000, 20); } }
     return r;`,
   wtw: `
-    const r = { opened: await H.openDetails('[Test] Where to Watch 1') }; await H.sleep(300);
+    const r = { opened: await H.openDetails('Where to Watch') }; await H.sleep(300);
     r.heading = [...document.querySelectorAll('.where-to-watch h2')].map(h => h.textContent); r.chips = X.ids('wtw-').map(X.txt);
     r.attribution = (document.querySelector('.where-to-watch .attribution') || {}).textContent || null;
     r.primary = X.txt('details-primary'); r.availability = [...document.querySelectorAll('#frame-screen p')].map(p => p.textContent).find(t => /not available|Information only/i.test(t)) || null;
