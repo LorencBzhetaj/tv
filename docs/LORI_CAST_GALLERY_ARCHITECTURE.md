@@ -42,6 +42,20 @@ Phone PWA (LORI Remote)                      Relay (existing, DEC-24)           
 - **Cleanup:** buffers are dropped on stop, on Back, when the app is hidden, or on error. Nothing is written to TV storage (no `filesystem.write` privilege is requested).
 - **Privacy:** only the chosen file's bytes are sent; there is no gallery enumeration and no screen capture. The TV shows the file name and size, never a path. Kids profiles are refused.
 
+## Prepared without networking (2026-12-05)
+- **TV:** `apps/tv/src/cast/cast-file.ts` (tests: `tests/cast-file.test.mjs`).
+  - Strict offer parse; a name is reduced to its base and never a path.
+  - Decision: refuses when not paired, for kids profiles, while busy, and above the size/duration limits; otherwise an on-screen confirmation with name, size and phone.
+  - MP4/MOV `ftyp` signature check.
+  - Bounded receive budget: never beyond the declared size; `drop()` forgets everything.
+- **Relay:** `cast-file` offer and `cast-file-signal` (SDP offer / ICE, ≤16 kB) shapes in `services/remote-relay/src/schema.mjs` (tests: `tests/cast-file-schema.test.mjs`).
+- **Not built:**
+  - the WebRTC transport;
+  - the TV confirmation screen wiring;
+  - the phone file picker.
+
+  These wait for F1–F6 and the networking approval. Nothing in the app calls the module yet.
+
 ## Feasibility tests (real devices, before any implementation)
 
 | # | Test | Pass |

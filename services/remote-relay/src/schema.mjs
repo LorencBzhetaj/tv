@@ -13,6 +13,13 @@ export const MAX_SEEK_SECONDS = 3600;
 export const SOURCE_KINDS = Object.freeze(['m3u', 'xtream']);
 export const MAX_URL = 2048;
 export const MAX_SECRET = 128;
+// LORI Cast Gallery/Local File (PREPARATION, docs/LORI_CAST_GALLERY_ARCHITECTURE.md option B). Shapes only: the relay
+// carries the offer and WebRTC signalling (never media). Not reachable from the TV until F1–F6 and DEC-24 approval.
+export const CAST_FILE_MIME = Object.freeze(['video/mp4', 'video/quicktime']);
+export const MAX_CAST_FILE_BYTES = 1024 * 1024 * 1024;
+export const MAX_CAST_FILE_NAME = 80;
+export const MAX_SIGNAL = 16 * 1024;
+export const SIGNAL_KINDS = Object.freeze(['sdp-offer', 'ice']);
 // Passwords may hold any printable character; only controls and bidi/line separators are refused.
 const UNSAFE_SECRET = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
 const secret = v => typeof v === 'string' && v.length >= 1 && v.length <= MAX_SECRET && !UNSAFE_SECRET.test(v) ? v : null;
@@ -89,6 +96,20 @@ export function validateCommand(x) {
       // Direct navigation to a title's Details on the TV (no playback change). A WorkKey only.
       if (!keysAre(x, ['type', 'workKey']) || !isWorkKey(x.workKey)) return fail('SCHEMA');
       return { ok: true, msg: Object.freeze({ type: 'open', workKey: x.workKey }) };
+    case 'cast-file': {
+      // One chosen file: base name only (no path), size, MIME, optional duration. The TV re-checks and asks first.
+      const withDuration = keysAre(x, ['type', 'name', 'size', 'mime', 'durationS']);
+      if (!withDuration && !keysAre(x, ['type', 'name', 'size', 'mime'])) return fail('SCHEMA');
+      const name = cleanText(x.name, MAX_CAST_FILE_NAME);
+      if (!name || /[\\/]/.test(name) || !Number.isSafeInteger(x.size) || x.size < 1 || x.size > MAX_CAST_FILE_BYTES || !CAST_FILE_MIME.includes(x.mime)) return fail('SCHEMA');
+      if (withDuration && (typeof x.durationS !== 'number' || !Number.isFinite(x.durationS) || x.durationS < 0 || x.durationS > 3 * 3600)) return fail('SCHEMA');
+      return { ok: true, msg: Object.freeze({ type: 'cast-file', name, size: x.size, mime: x.mime, ...(withDuration ? { durationS: x.durationS } : {}) }) };
+    }
+    case 'cast-file-signal': {
+      // WebRTC signalling for an accepted cast-file (SDP offer / ICE candidate), bounded; never logged.
+      if (!keysAre(x, ['type', 'kind', 'data']) || !SIGNAL_KINDS.includes(x.kind) || typeof x.data !== 'string' || !x.data || x.data.length > MAX_SIGNAL || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(x.data)) return fail('SCHEMA');
+      return { ok: true, msg: Object.freeze({ type: 'cast-file-signal', kind: x.kind, data: x.data }) };
+    }
     case 'cast-url': {
       // LORI Cast stage 2: one direct https media URL. The relay only checks shape; the TV applies the SSRF
       // rules and its own media-origin approval, and asks on screen before anything plays.
