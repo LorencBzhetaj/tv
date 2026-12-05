@@ -12,6 +12,16 @@ export interface SeasonInfo { number: number; name: string; episodeCount: number
 export interface WorkExtras {
   backdropUrl: string | null; runtimeMin: number | null; certification: { country: string; rating: string } | null;
   directors: string[]; cast: Array<{ name: string; character: string | null }>; trailers: Trailer[]; seasons: SeasonInfo[]; originalTitle: string | null;
+  /** Where to watch (TMDB watch providers, data by JustWatch), by region. Information only: never makes a title playable. */
+  watch: Record<string, WatchOffer[]>;
+}
+export type OfferType = 'flatrate' | 'free' | 'ads' | 'rent' | 'buy';
+export interface WatchOffer { providerId: number; provider: string; type: OfferType }
+/** Display region order until the user's region is a setting: Albania, then UK, then US. */
+export const WATCH_REGION_ORDER = ['AL', 'GB', 'US'] as const;
+export function watchFor(x: Pick<WorkExtras, 'watch'> | null | undefined, regions: readonly string[] = WATCH_REGION_ORDER): { region: string; offers: WatchOffer[] } | null {
+  for (const r of regions) { const o = x?.watch[r]; if (o?.length) return { region: r, offers: o }; }
+  return null;
 }
 export interface DiscoveryRow { id: 'trending-movies' | 'trending-series' | 'popular-movies' | 'popular-series' | 'top_rated-movies' | 'top_rated-series'; keys: WorkKey[] }
 export interface TmdbPart extends CatalogPart { rows: DiscoveryRow[]; extras: Map<WorkKey, WorkExtras> }
@@ -39,6 +49,17 @@ export function parseEpisodes(v: unknown): EpisodeInfo[] {
  * One untrusted work (publisher file or catalog API). Images pass through `image` (anything it refuses
  * becomes null). METADATA ONLY: availability 'unavailable', no sources, whatever the input says.
  */
+const OFFER_TYPES: readonly OfferType[] = ['flatrate', 'free', 'ads', 'rent', 'buy'];
+function parseWatch(v: unknown): Record<string, WatchOffer[]> {
+  const out: Record<string, WatchOffer[]> = {};
+  if (!obj(v)) return out;
+  for (const [region, list] of Object.entries(v).slice(0, 10)) {
+    if (!/^[A-Z]{2}$/.test(region)) continue;
+    const offers = arr(list).filter(obj).flatMap(o => { const id = int(o.providerId, 1, 1e7), name = str(o.provider, 60), type = o.type as OfferType; return id !== null && name && OFFER_TYPES.includes(type) ? [{ providerId: id, provider: name, type }] : []; }).slice(0, 30);
+    if (offers.length) out[region] = offers;
+  }
+  return out;
+}
 export function parseWork(w: unknown, image: ImageRule): { ok: true; entry: CatalogEntry; extras: WorkExtras } | { ok: false; reason: string } {
   if (!obj(w) || typeof w.workKey !== 'string' || !KEY.test(w.workKey)) return { ok: false, reason: 'tmdb: invalid work' };
   const kind = w.workKey.startsWith('m:') ? 'movie' : 'series';
@@ -56,6 +77,7 @@ export function parseWork(w: unknown, image: ImageRule): { ok: true; entry: Cata
     directors: arr(w.directors).filter(obj).map(d => str(d.name, 120)).filter(Boolean).slice(0, 3), cast,
     trailers: arr(w.trailers).filter(obj).filter(t => t.site === 'youtube' && typeof t.key === 'string' && /^[A-Za-z0-9_-]{6,20}$/.test(t.key))
       .map(t => ({ site: 'youtube' as const, key: t.key as string, name: str(t.name, 120), type: t.type === 'teaser' ? 'teaser' as const : 'trailer' as const, official: t.official === true })).slice(0, TMDB_LIMITS.trailers),
+    watch: parseWatch(w.watch),
     seasons: arr(w.seasons).filter(obj).filter(s => int(s.number, 1, 500) !== null).slice(0, TMDB_LIMITS.seasons).map(s => {
       const d = details.get(s.number);
       return { number: s.number as number, name: str(s.name, 120), episodeCount: int(s.episodeCount) ?? 0, airDate: date(s.airDate),

@@ -149,3 +149,14 @@ test('discover: six lists, enriched union, rows keep order; images localized (CD
     assert.ok(!JSON.stringify(doc).includes(TOKEN) && doc.works.every(w => w.playable === false));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('watch providers: only AL/GB/US, known offer types, deduplicated, bounded; empty → null', async () => {
+  const { watchProviders } = await import('../src/tmdb-map.mjs');
+  const wp = { results: {
+    GB: { link: 'https://example.invalid', flatrate: [{ provider_id: 8, provider_name: 'Netflix' }, { provider_id: 8, provider_name: 'Netflix' }], buy: [{ provider_id: 2, provider_name: 'Apple TV' }], weird: [{ provider_id: 5, provider_name: 'X' }] },
+    DE: { flatrate: [{ provider_id: 8, provider_name: 'Netflix' }] },
+    US: { rent: [{ provider_id: 'x', provider_name: 'Bad id' }, { provider_id: 10, provider_name: '' }] } } };
+  assert.deepEqual(watchProviders(wp), { GB: [{ providerId: 8, provider: 'Netflix', type: 'flatrate' }, { providerId: 2, provider: 'Apple TV', type: 'buy' }] });
+  assert.equal(watchProviders(null), null);
+  assert.equal(watchProviders({ results: {} }), null);
+});

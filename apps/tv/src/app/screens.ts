@@ -13,6 +13,7 @@ import type { CatalogEntry } from '../catalog/unified';
 import type { WorkKey } from '../identity/work-key';
 import type { CatalogService } from './catalog-service';
 import type { CatalogFeed } from './catalog-feed';
+import { watchFor } from '../content/tmdb-part';
 import type { LiveService } from '../live/live-service';
 import { sportsList, sportsOf, isStale, mapEventToChannels, watchTarget, type SportsFeed, type SportsTab } from '../sports/sports';
 import type { SourceRegistry, AddError, SourceStatus } from '../sources/source-registry';
@@ -197,8 +198,18 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
         const cards = r.keys.flatMap(k => { const e = s.catalog.get(k); return e && allowed.has(k) ? [plain(e)] : []; });
         if (cards.length) rows.push(rail(t(r.id.startsWith('trending') ? 'discoverTrending' : r.id.startsWith('popular') ? 'discoverPopular' : 'discoverTopRated'), cards, `disc-${r.id}`));
       }
+      // Streaming-service categories (JustWatch via TMDB, subscription/free offers in the display region): a way to
+      // browse; Details shows where to watch and opens the provider's own app.
+      const byService = new Map<string, typeof list>();
+      for (const e of list) for (const o of watchFor(s.catalog.extras(e.workKey))?.offers ?? []) {
+        if (o.type !== 'flatrate' && o.type !== 'free' && o.type !== 'ads') continue;
+        const l = byService.get(o.provider) ?? []; if (!l.includes(e)) l.push(e); byService.set(o.provider, l);
+      }
+      const services = [...byService].filter(([, l]) => l.length >= 2).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).slice(0, 6);
+      if (services.length) f.container.append(el('p', 'muted attribution', t('wtwAttribution')));
+      services.forEach(([name, l], i) => rows.push(rail(name, l.slice(0, 20).map(plain), `svc-${screen}-${i}`)));
       if (!list.length) f.container.append(el('p', 'empty', t('emptyLibrary')));
-      else if (discovery.length) f.container.append(el('h2', '', t('allTitles')));
+      else if (discovery.length || services.length) f.container.append(el('h2', '', t('allTitles')));
       rows.push(...grid(list.map(plain), `grid-${screen}`));
     } else if (screen === 'watchlist') {
       const list = watchlist.flatMap(w => { const e = s.catalog.get(w.workKey); return e ? [plain(e)] : []; });
@@ -517,6 +528,26 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     if (sources.length) { const b = btn('details-sources', `${t('sources')} (${sources.length})`); b.addEventListener('click', () => openSources(sources)); actions.append(b); row.push(b.id); }
     body.append(actions);
     const rows = [row];
+    // Where to watch (JustWatch via TMDB): information and an app launch only; never makes the title playable here.
+    const wtw = watchFor(x);
+    if (wtw) {
+      const sec = el('div', 'where-to-watch'), chipRow = el('div', 'chips'), ids: string[] = [];
+      sec.append(el('h2', '', `${t('whereToWatch')} (${wtw.region})`));
+      const seen = new Set<string>();
+      wtw.offers.forEach((o, i) => {
+        const label = `${o.provider} · ${t(`offer_${o.type}` as MessageKey)}`;
+        if (seen.has(label)) return; seen.add(label);
+        const b = btn(`wtw-${i}`, label, 'chip');
+        b.addEventListener('click', async () => {
+          if (!s.handoff) { f.status(t('trailerFromHome')); return; }
+          const r = await s.handoff.openByName(o.provider);
+          f.status(r.ok ? format(f.locale(), 'wtwOpening', o.provider) : r.reason === 'NOT_INSTALLED' ? format(f.locale(), 'wtwNotInstalled', o.provider) : t('trailerFromHome'));
+        });
+        chipRow.append(b); ids.push(b.id);
+      });
+      sec.append(chipRow, el('p', 'muted attribution', t('wtwAttribution')));
+      body.append(sec); if (ids.length) rows.push(ids);
+    }
     if (x?.seasons.length) {
       const seasonsRow: string[] = [], bar = el('div', 'season-bar');
       const chosen = x.seasons.find(z => z.number === detailsSeason) ?? x.seasons[0]!;

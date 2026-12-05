@@ -84,3 +84,18 @@ test('launcher: appControl extra data is allow-listed (PAYLOAD only, one bounded
   for (const data of [[{ key: 'EVIL', value: ['x'] }], [{ key: 'PAYLOAD', value: ['x', 'y'] }], [{ key: 'PAYLOAD', value: ['x'.repeat(301)] }]])
     assert.deepEqual(await launchApp(port, installed, { appId: 'a.App', appControl: { operation: op, uri: null, data } }), { ok: false, reason: 'NOT_ALLOWED' });
 });
+
+test('where to watch: offers parsed strictly per region, region order AL→GB→US, metadata only', async () => {
+  const { watchFor } = await loadTs('src/content/tmdb-part.ts');
+  const r = parseTmdbPart(doc([movie(31, { watch: {
+    GB: [{ providerId: 8, provider: 'Netflix', type: 'flatrate' }, { providerId: 2, provider: 'Apple TV', type: 'buy' }, { providerId: 3, provider: 'Bad', type: 'steal' }, { providerId: 0, provider: 'Zero', type: 'free' }],
+    US: [{ providerId: 9, provider: 'Prime Video', type: 'rent' }], gb: [{ providerId: 1, provider: 'lower', type: 'free' }], XX1: [] } })]));
+  assert.equal(r.ok, true);
+  const x = r.part.extras.get('m:tmdb:31');
+  assert.deepEqual(Object.keys(x.watch).sort(), ['GB', 'US'], 'bad region codes dropped');
+  assert.deepEqual(x.watch.GB.map(o => o.provider), ['Netflix', 'Apple TV'], 'unknown offer type / id 0 dropped');
+  assert.deepEqual(watchFor(x), { region: 'GB', offers: x.watch.GB });
+  assert.equal(watchFor(x, ['US']).region, 'US');
+  assert.equal(watchFor(null), null);
+  assert.equal(r.part.entries[0].availability, 'unavailable', 'an offer never makes a title playable');
+});

@@ -101,8 +101,8 @@ export function createTmdbClient(o) {
     async authCheck() { const r = await get('/authentication', {}, { noCache: true }); return r?.success === true; },
     configuration: () => get('/configuration', {}),
     genres: kind => get(`/genre/${kind === 'tv' ? 'tv' : 'movie'}/list`),
-    movie: id => get(`/movie/${Number(id)}`, { append_to_response: 'credits,videos,images,release_dates', include_image_language: 'en,null', include_video_language: 'en,null' }),
-    tv: id => get(`/tv/${Number(id)}`, { append_to_response: 'credits,videos,images,content_ratings', include_image_language: 'en,null', include_video_language: 'en,null' }),
+    movie: id => get(`/movie/${Number(id)}`, { append_to_response: 'credits,videos,images,release_dates,watch/providers', include_image_language: 'en,null', include_video_language: 'en,null' }),
+    tv: id => get(`/tv/${Number(id)}`, { append_to_response: 'credits,videos,images,content_ratings,watch/providers', include_image_language: 'en,null', include_video_language: 'en,null' }),
     season: (id, n) => get(`/tv/${Number(id)}/season/${Number(n)}`),
     /** Discovery lists (one page): trending (week), popular, top_rated for movie or tv. */
     list: (kind, which, page = 1) => { const k = kind === 'tv' ? 'tv' : 'movie'; const p = which === 'trending' ? `/trending/${k}/week` : which === 'popular' ? `/${k}/popular` : which === 'top_rated' ? `/${k}/top_rated` : null; if (!p) throw new TmdbError('TMDB_LIST'); return get(p, { page: Math.max(1, Math.min(5, Number(page) || 1)) }); },

@@ -95,3 +95,18 @@ test('rows: a catalog update never rebuilds the screen under focus; it shows on 
   app.get('frame-nav-movies').fire('click'); await settle();
   assert.ok(app.get('disc-popular-movies-0'), 'new rail on the next visit');
 });
+
+test('where to watch: Details lists region offers with attribution; Movies gets a streaming-service rail (subscription only)', async () => {
+  const { app } = await start();
+  app.get('frame-nav-movies').fire('click'); await settle();
+  const ids = app.document.body.querySelectorAll('button').map(b => b.id ?? '');
+  assert.ok(ids.some(i => i.startsWith('svc-movies-0')), 'Netflix rail (two titles on a flatrate offer)');
+  assert.ok(!ids.some(i => i.startsWith('svc-movies-1')), 'buy-only Apple TV is not a service category');
+  const card = app.document.body.querySelectorAll('button').find(b => (b.id ?? '').startsWith('svc-movies-0'));
+  card.fire('click'); await settle();
+  const chips = app.document.body.querySelectorAll('button').filter(b => (b.id ?? '').startsWith('wtw-'));
+  assert.equal(chips.length, 2);
+  const text = app.document.body.querySelectorAll('span,p,h2').map(x => x.textContent).join('|');
+  assert.match(chips.map(b => b.textContent).join('|'), /Netflix · Subscription\|Apple TV · Buy/); assert.match(text, /\(GB\)/);
+  assert.match(text, /JustWatch/, 'attribution shown');
+});

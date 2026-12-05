@@ -46,6 +46,24 @@ function tvCert(contentRatings) {
   return null;
 }
 
+/** TMDB watch providers (data by JustWatch; attribution required). Names only, per listed region; no logos, no links fetched by the TV. */
+export const WATCH_REGIONS = CERT_COUNTRIES;
+const OFFER_TYPES = ['flatrate', 'free', 'ads', 'rent', 'buy'];
+export function watchProviders(wp) {
+  const out = {};
+  for (const cc of WATCH_REGIONS) {
+    const r = wp?.results?.[cc];
+    if (!r || typeof r !== 'object') continue;
+    const offers = [];
+    for (const type of OFFER_TYPES) for (const p of (Array.isArray(r[type]) ? r[type] : []).slice(0, 12)) {
+      const name = str(p?.provider_name, 60);
+      if (id(p?.provider_id) && name && !offers.some(o => o.providerId === p.provider_id && o.type === type)) offers.push({ providerId: p.provider_id, provider: name, type });
+    }
+    if (offers.length) out[cc] = offers.slice(0, 30);
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 export function mapMovie(m, base, genres) {
   if (!id(m?.id) || !str(m.title)) throw new Error('TMDB_MOVIE_INVALID');
   return {
@@ -55,7 +73,7 @@ export function mapMovie(m, base, genres) {
     genres: (m.genres ?? []).map(g => genres.get(g.id) ?? str(g.name, 60)).filter(Boolean),
     posterUrl: img(base, IMAGE_SIZES.poster, m.poster_path), backdropUrl: img(base, IMAGE_SIZES.backdrop, m.backdrop_path),
     cast: cast(m.credits, base), directors: (m.credits?.crew ?? []).filter(c => c.job === 'Director' && str(c.name)).slice(0, 3).map(c => ({ tmdb: c.id, name: str(c.name, 120) })),
-    certification: movieCert(m.release_dates), trailers: trailers(m.videos), rating: rating(m), playable: false, source: 'tmdb',
+    certification: movieCert(m.release_dates), trailers: trailers(m.videos), rating: rating(m), watch: watchProviders(m['watch/providers']), playable: false, source: 'tmdb',
   };
 }
 
@@ -66,7 +84,7 @@ export function mapSeries(t, base, genres) {
     year: year(t.first_air_date), firstAirDate: isoDate(t.first_air_date), overview: str(t.overview),
     genres: (t.genres ?? []).map(g => genres.get(g.id) ?? str(g.name, 60)).filter(Boolean),
     posterUrl: img(base, IMAGE_SIZES.poster, t.poster_path), backdropUrl: img(base, IMAGE_SIZES.backdrop, t.backdrop_path),
-    cast: cast(t.credits, base), certification: tvCert(t.content_ratings), trailers: trailers(t.videos), rating: rating(t),
+    cast: cast(t.credits, base), certification: tvCert(t.content_ratings), trailers: trailers(t.videos), rating: rating(t), watch: watchProviders(t['watch/providers']),
     seasons: (t.seasons ?? []).filter(s => Number.isInteger(s.season_number) && s.season_number >= 0).map(s => ({
       number: s.season_number, name: str(s.name, 120), episodeCount: Number.isInteger(s.episode_count) ? s.episode_count : 0, airDate: isoDate(s.air_date), posterUrl: img(base, IMAGE_SIZES.poster, s.poster_path) })),
     playable: false, source: 'tmdb',

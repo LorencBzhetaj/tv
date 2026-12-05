@@ -34,3 +34,19 @@ test('handoff: not installed, missing privilege and missing platform give clear 
   assert.equal((await h.createHandoff(h.tizenAppCatalog(scope().scope)).open(offer(null))).reason, 'NO_APP_ID');
   assert.equal((await h.createHandoff(h.tizenAppCatalog(scope({ launchOk: false, controlOk: false }).scope)).open(offer())).reason, 'NOT_OPENABLE');
 });
+
+test('where to watch: provider name → installed app by folded name; never guessed ids', async () => {
+  const apps = [{ id: 'A.Netflix', name: 'Netflix' }, { id: 'B.Disney', name: 'Disney+' }, { id: 'C.Prime', name: 'Prime Video' }, { id: 'D.Hidden', name: 'Hidden', show: false }];
+  assert.equal(h.matchProviderApp('Netflix basic with Ads', apps)?.id, 'A.Netflix');
+  assert.equal(h.matchProviderApp('Disney Plus', apps)?.id, 'B.Disney');
+  assert.equal(h.matchProviderApp('Amazon Prime Video', apps)?.id, 'C.Prime');
+  assert.equal(h.matchProviderApp('Hidden', apps), null, 'hidden system apps are not offered');
+  assert.equal(h.matchProviderApp('TV', apps), null, 'too short to match');
+  assert.equal(h.matchProviderApp('Mubi', apps), null);
+  const a = scope({ apps });
+  assert.deepEqual(await h.createHandoff(h.tizenAppCatalog(a.scope)).openByName('Netflix'), { ok: true, via: 'launch' });
+  assert.deepEqual(a.calls, [['launch', 'A.Netflix']]);
+  assert.equal((await h.createHandoff(h.tizenAppCatalog(scope({ apps }).scope)).openByName('Mubi')).reason, 'NOT_INSTALLED');
+  assert.equal((await h.createHandoff(h.tizenAppCatalog(scope({ denied: true }).scope)).openByName('Netflix')).reason, 'APPS_UNKNOWN');
+  assert.equal((await h.createHandoff(null).openByName('Netflix')).reason, 'NO_PLATFORM');
+});

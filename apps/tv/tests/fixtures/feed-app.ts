@@ -13,8 +13,9 @@ import { createStores } from '../../src/storage/stores';
 import { createRecentSearches } from '../../src/search/index';
 
 const work = (k: string, title: string, extra: Record<string, unknown> = {}) => ({ workKey: k, kind: k.startsWith('m:') ? 'movie' : 'series', title, playable: false, ...extra });
+const NFX = { GB: [{ providerId: 8, provider: 'Netflix', type: 'flatrate' }, { providerId: 2, provider: 'Apple TV', type: 'buy' }] };
 const part = parseTmdbPart({ schema: 1, source: 'tmdb', rows: [{ id: 'trending-movies', keys: ['m:tmdb:1', 'm:tmdb:2'] }], works: [
-  work('m:tmdb:1', 'Alpha Local'), work('m:tmdb:2', 'Beta Local'),
+  work('m:tmdb:1', 'Alpha Local', { watch: NFX }), work('m:tmdb:2', 'Beta Local', { watch: NFX }),
   work('s:tmdb:3', 'Gamma Show', { seasons: [{ number: 1, name: 'Season 1', episodeCount: 1 }, { number: 2, name: 'Season 2', episodeCount: 2 }], seasonDetails: [{ number: 1, episodes: [{ number: 1, title: 'Local Pilot' }] }] }),
 ] });
 if (!part.ok) throw new Error(part.reason);

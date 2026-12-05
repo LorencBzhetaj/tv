@@ -53,6 +53,18 @@ export type HandoffResult = LaunchResult | { ok: false; reason: 'NO_APP_ID' | 'N
 export function createHandoff(port: AppCatalogPort | null) {
   let installed: InstalledApp[] | null = null;
   return {
+    /**
+     * Where to watch: open the provider's own app when it is installed, matched by folded name (no app
+     * ids are guessed). LORI only launches the app; it never plays or deep-links the provider's content.
+     */
+    async openByName(provider: string): Promise<HandoffResult | { ok: false; reason: 'NOT_INSTALLED' }> {
+      if (!port) return { ok: false, reason: 'NO_PLATFORM' };
+      installed ??= await port.list().catch(() => []);
+      if (!installed.length) { installed = null; return { ok: false, reason: 'APPS_UNKNOWN' }; }
+      const app = matchProviderApp(provider, installed);
+      if (!app) return { ok: false, reason: 'NOT_INSTALLED' };
+      return launchApp(port, installed, { appId: app.id, appControl: null });
+    },
     async open(offer: HandoffOffer): Promise<HandoffResult> {
       if (!offer.appId) return { ok: false, reason: 'NO_APP_ID' };
       if (!port) return { ok: false, reason: 'NO_PLATFORM' };
@@ -82,3 +94,12 @@ export function createHandoff(port: AppCatalogPort | null) {
   };
 }
 export type Handoff = ReturnType<typeof createHandoff>;
+
+const foldName = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\+/g, ' plus').replace(/[^a-z0-9]+/g, ' ').trim();
+/** Provider name ("Disney Plus", "Amazon Prime Video", "Netflix basic with Ads") → installed app with the same core name. */
+export function matchProviderApp(provider: string, installed: readonly InstalledApp[]): InstalledApp | null {
+  const p = foldName(provider).replace(/\b(with ads|basic|standard|premium|kids|amazon channel|apple tv channel)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  if (p.length < 3) return null;
+  const visible = installed.filter(a => a.show !== false);
+  return visible.find(a => foldName(a.name) === p) ?? visible.find(a => { const n = foldName(a.name); return n.length >= 3 && (p.includes(n) || n.includes(p)); }) ?? null;
+}
