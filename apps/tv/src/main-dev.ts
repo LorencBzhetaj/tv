@@ -23,6 +23,7 @@ import { secureHex } from './util/secure-random';
 import { createLiveService } from './live/live-service';
 import { syntheticLive } from './live/synthetic-fixture';
 import { sportsFixture } from './sports/sports-fixture';
+import { watchFixture } from './content/watch-fixture';
 import { loadGuides } from './live/live-loader';
 import { createSourceRegistry } from './sources/source-registry';
 import { createProfileService } from './profiles/profile-service';
@@ -92,6 +93,7 @@ async function start(): Promise<void> {
   const appPort = tizenAppCatalog(window as never), handoff = createHandoff(appPort);
   const apps = appPort ? createAppsService({ port: appPort, kv, selfId: 'LoriDv0001.LORITVDev', profileId: () => profiles.activeId() }) : null;
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { apps?.refresh(); handoff.refresh(); } });
+  { const wf = watchFixture(); if (wf) parts.push(wf); } // labelled Where to Watch test data (Dev only)
   const catalog = createCatalogService(parts);
   let frameApi: FrameApi | null = null;
   mountFrame(host, { build: 'dev', live, sports: () => sportsFixture(Date.now()), sources, profiles, apps, handoff, catalog, stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
