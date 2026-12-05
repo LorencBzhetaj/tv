@@ -5,6 +5,7 @@
 //   catalog.json  categories, channels, guide (EPG) channels, media metadata, publication settings
 // Each write is atomic and writes are serialised. Changing a source's URL, credentials or origins clears
 // its authorization, so a new endpoint is never exported under an old rights decision.
+import { validateRules, EMPTY_RULES } from './rules.mjs';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { readJson, writeJsonAtomic } from './fsutil.mjs';
@@ -115,7 +116,7 @@ export async function createStore(dataDir, { now = Date.now } = {}) {
       const allowPrivateHttp = body.allowPrivateHttp === undefined ? false : v.bool(body.allowPrivateHttp, 'ALLOW_PRIVATE_HTTP');
       const s = { id: newId('src'), kind, name: v.text(body.name, 'NAME', { min: 1, max: 80 }), enabled: true, allowPrivateHttp,
         authorized: false, authorizationNote: '', authorizedAt: null, display: kind.endsWith('-file') ? 'file upload' : null,
-        origins: kind === 'direct' ? origins(body, null) : [], createdAt: iso(), updatedAt: iso(), lastImport: null };
+        origins: kind === 'direct' ? origins(body, null) : [], rules: LIVE_KINDS.has(kind) && body.rules !== undefined ? validateRules(body.rules) : { ...EMPTY_RULES }, createdAt: iso(), updatedAt: iso(), lastImport: null };
       const ep = endpoint(kind, body, allowPrivateHttp, null);
       if ((URL_KINDS.has(kind) || kind === 'xtream') && !ep) throw new InputError('URL_REQUIRED');
       if (ep) { state.secrets.sources[s.id] = ep.secret; s.display = ep.display; }
@@ -139,6 +140,8 @@ export async function createStore(dataDir, { now = Date.now } = {}) {
         if (state.catalog.media.some(m => m.sourceId === s.id && m.sources.some(x => !o.includes(new URL(x.url).origin)))) throw new InputError('ORIGINS_IN_USE');
         if (JSON.stringify(o) !== JSON.stringify(s.origins)) { s.origins = o; s.display = o.map(x => new URL(x).host).join(', '); changes.push('origins'); }
       }
+      // Import rules change names and groups only (never the endpoint): no re-authorization; they apply at the next import.
+      if (body.rules !== undefined) { if (!LIVE_KINDS.has(s.kind)) throw new InputError('KIND_NO_RULES'); s.rules = validateRules(body.rules); }
       const authReset = changes.length > 0 && s.authorized;
       if (authReset) { s.authorized = false; s.authorizedAt = null; }
       s.updatedAt = iso();

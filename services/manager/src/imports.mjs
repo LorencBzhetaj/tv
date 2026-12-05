@@ -2,6 +2,7 @@
 // files and fetched bodies are untrusted input and go through the bounded parsers. Fetching over the
 // network requires the source to be enabled and authorized, and happens only when the admin asks.
 // Reports carry counts, codes, line numbers and names only: never a stream URL or a credential.
+import { applyRules } from './rules.mjs';
 import crypto from 'node:crypto';
 import { parseM3u, M3U_LIMITS } from './parsers/m3u.mjs';
 import { parseXmltv, XMLTV_LIMITS } from './parsers/xmltv.mjs';
@@ -60,7 +61,13 @@ export function createImports(store, { fetchText = boundedFetchText, now = Date.
       if (s.kind === 'direct') throw new InputError('KIND_NO_IMPORT');
       if (!s.enabled) throw new InputError('SOURCE_DISABLED', 409);
       let report, parsed;
-      try { parsed = parse(s, await load(s, body)); report = reportOf(s, parsed); }
+      try {
+        parsed = parse(s, await load(s, body));
+        let ruleCounts = null;
+        if (parsed.ok && !s.kind.startsWith('xmltv') && s.rules) { const r = applyRules(parsed.channels, s.rules); parsed = { ...parsed, channels: r.channels }; ruleCounts = r.counts; }
+        report = reportOf(s, parsed);
+        if (ruleCounts && report.ok) report.rules = ruleCounts;
+      }
       catch (e) { if (e instanceof InputError && e.status !== 502) throw e; report = { ok: false, code: e.code ?? 'IMPORT_FAILED' }; }
       if (!report.ok) { await store.recordImport(s.id, { ok: false, code: report.code }); return { report }; }
       sweep();

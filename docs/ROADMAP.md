@@ -190,7 +190,7 @@ Source: competitive investigation 02 (`C:\Users\Krris\lori-research\competitive-
 | 9 | "Where to watch" chips from TMDB watch providers (server-side, regional, JustWatch/TMDB attribution) → Lane C handoff | IMP | catalog-api, Details | Planned (terms check) |
 | 10 | Add source from phone via LORI Remote (fills fields, secrets never echoed, TV confirms) | IMP | relay + Settings | Wired 2026-12-05 (d740751, host-tested): phone form → relay → TV confirmation; the password is never stored or echoed |
 | 11 | Sports Center event→channel mapping on a licensed feed (mocked fixtures first) | MISS | Phase 06 | Planned (licensed data decision) |
-| 12 | Manager declarative import rules (strip/rename/category map) feeding the merge key | IMP | Manager | Planned |
+| 12 | Manager declarative import rules (strip/rename/category map) feeding the merge key | IMP | Manager | Wired 2026-12-05 (host and browser tested): per-source rules (literal strip, rename, group map, skip groups) applied at preview with counts; stable ids, merges and authorization kept; cleaner names feed the merge key; Manager "Rules…" editor (EN/SQ) |
 | 12b | Signed live lineup (Manager export → `scripts/sign-lineup.mjs` → TV `live/lineup.ts`: DEC-10 verification, anti-rollback, join with TV-held streams) and series/episode export (Manager episodes → seed → publisher) | IMP | Manager, M4/M5 | Done 2026-12-05 (host-tested). TV-side series playback from publications and loading a lineup into the dev app are next |
 | 13 | EPG programme search; Back restores the exact view and scroll | IMP | `search/`, navigation | Planned |
 

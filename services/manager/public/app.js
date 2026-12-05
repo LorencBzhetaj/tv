@@ -19,7 +19,7 @@ const I18N = {
     url: 'URL', server: 'Server (https://host[:port])', username: 'Username', password: 'Password', keepSecret: 'Leave empty to keep the saved value',
     allowPrivate: 'Allow http to a private LAN address (192.168.x, 10.x, 172.16–31.x)', origins: 'Allowed media origins (one https origin per line)',
     rights: 'Rights', authorizeBox: 'I am authorized to use this source (it is mine, licensed to me, or openly licensed)', authNote: 'Authorization note (licence, subscription, evidence)',
-    authReset: 'The endpoint changed, so the authorization was cleared. Review and authorize again.', setAuth: 'Rights…', enable: 'Enable', disable: 'Disable',
+    authReset: 'The endpoint changed, so the authorization was cleared. Review and authorize again.', setAuth: 'Rights…', rulesBtn: 'Rules…', rulesTitle: 'Import rules', rulesLead: 'Applied at the next import preview. Names and groups only; channel ids, merges and manual edits are kept.', rulesStrip: 'Remove from names (one per line, literal text)', rulesRename: 'Rename (one per line: old name => new name)', rulesGroup: 'Group map (one per line: old group => new group)', rulesDrop: 'Skip groups (one per line)', enable: 'Enable', disable: 'Disable',
     confirmDelete: 'Delete this item? This cannot be undone.', confirmDeleteSource: 'Delete this source with its channels, guide channels and media, and its stored credentials?',
     report: 'Validation report', commit: 'Import these', discard: 'Discard', committed: 'Imported.', fileTooLarge: 'The file is too large.',
     rChannels: 'Channels', rGroups: 'Groups', rTvg: 'With tvg-id', rSkipped: 'Skipped entries', rTruncated: 'Truncated at limit', rGuide: 'Guide channels', rProgrammes: 'Valid programmes',
@@ -60,7 +60,7 @@ const I18N = {
     url: 'URL', server: 'Serveri (https://host[:port])', username: 'Përdoruesi', password: 'Fjalëkalimi', keepSecret: 'Lëre bosh për të mbajtur vlerën e ruajtur',
     allowPrivate: 'Lejo http drejt një adrese private LAN (192.168.x, 10.x, 172.16–31.x)', origins: 'Origjinat e lejuara të medias (një origjinë https për rresht)',
     rights: 'Të drejtat', authorizeBox: 'Jam i autorizuar ta përdor këtë burim (është imi, i licencuar për mua ose me licencë të hapur)', authNote: 'Shënim autorizimi (licenca, abonimi, dëshmia)',
-    authReset: 'Adresa ndryshoi, prandaj autorizimi u hoq. Rishikoje dhe autorizoje përsëri.', setAuth: 'Të drejtat…', enable: 'Aktivizo', disable: 'Çaktivizo',
+    authReset: 'Adresa ndryshoi, prandaj autorizimi u hoq. Rishikoje dhe autorizoje përsëri.', setAuth: 'Të drejtat…', rulesBtn: 'Rregullat…', rulesTitle: 'Rregullat e importit', rulesLead: 'Zbatohen në parapamjen e importit të radhës. Vetëm emrat dhe grupet; identifikuesit, bashkimet dhe ndryshimet manuale ruhen.', rulesStrip: 'Hiq nga emrat (një për rresht, tekst i saktë)', rulesRename: 'Riemërto (një për rresht: emri i vjetër => emri i ri)', rulesGroup: 'Harta e grupeve (një për rresht: grupi i vjetër => grupi i ri)', rulesDrop: 'Anashkalo grupet (një për rresht)', enable: 'Aktivizo', disable: 'Çaktivizo',
     confirmDelete: 'Ta fshij këtë? Nuk kthehet më.', confirmDeleteSource: 'Ta fshij këtë burim bashkë me kanalet, kanalet e udhëzuesit, mediat dhe kredencialet e ruajtura?',
     report: 'Raporti i vlerësimit', commit: 'Importoji', discard: 'Hidhe', committed: 'U importua.', fileTooLarge: 'Skedari është shumë i madh.',
     rChannels: 'Kanale', rGroups: 'Grupe', rTvg: 'Me tvg-id', rSkipped: 'Hyrje të anashkaluara', rTruncated: 'U ndërpre te kufiri', rGuide: 'Kanale udhëzuesi', rProgrammes: 'Programe të vlefshme',
@@ -274,6 +274,19 @@ async function authDialog(s) {
     { onSubmit: () => api('POST', `/api/sources/${s.id}/authorization`, { authorized: auth.checked, note: note.value }) });
 }
 
+async function rulesDialog(s) {
+  const r = s.rules ?? { strip: [], rename: [], groupMap: [], dropGroups: [] };
+  const area = (id, value) => h('textarea', { id, rows: 4, maxlength: 8000 }, value);
+  const strip = area('r-strip', r.strip.join('\n')), rename = area('r-rename', r.rename.map(p => `${p.from} => ${p.to}`).join('\n'));
+  const group = area('r-group', r.groupMap.map(p => `${p.from} => ${p.to}`).join('\n')), drop = area('r-drop', r.dropGroups.join('\n'));
+  const lines = el => el.value.split('\n').map(x => x.trim()).filter(Boolean);
+  const pairs = el => lines(el).map(l => { const i = l.indexOf('=>'); return i < 0 ? { from: l, to: '' } : { from: l.slice(0, i).trim(), to: l.slice(i + 2).trim() }; });
+  return dialog(`${t('rulesTitle')} — ${s.name}`, h('div', { class: 'form' }, h('p', { class: 'muted' }, t('rulesLead')),
+    h('label', { for: 'r-strip' }, t('rulesStrip'), strip), h('label', { for: 'r-rename' }, t('rulesRename'), rename),
+    h('label', { for: 'r-group' }, t('rulesGroup'), group), h('label', { for: 'r-drop' }, t('rulesDrop'), drop)),
+    { onSubmit: () => api('PUT', `/api/sources/${s.id}`, { rules: { strip: lines(strip), rename: pairs(rename), groupMap: pairs(group), dropGroups: lines(drop) } }) });
+}
+
 async function viewSources(main, notice) {
   const { sources } = await api('GET', '/api/sources');
   const add = h('button', { type: 'button', class: 'primary', onclick: async () => { const f = sourceForm(null); if (await dialog(t('addSource'), f.body, { onSubmit: () => api('POST', '/api/sources', f.values()) })) viewSources(main); } }, t('addSource'));
@@ -286,6 +299,7 @@ async function viewSources(main, notice) {
     h('div', { class: 'toolbar' },
       s.kind !== 'direct' ? h('button', { type: 'button', class: 'small', onclick: () => runImport(s, main) }, t('import')) : null,
       h('button', { type: 'button', class: 'small', onclick: async () => { if (await authDialog(s)) viewSources(main); } }, t('setAuth')),
+      s.kind.startsWith('m3u') || s.kind === 'xtream' ? h('button', { type: 'button', class: 'small', onclick: async () => { if (await rulesDialog(s)) viewSources(main); } }, t('rulesBtn')) : null,
       h('button', { type: 'button', class: 'small', onclick: async () => { const f = sourceForm(s); let reset = false; if (await dialog(t('editSource'), f.body, { onSubmit: async () => { const r = await api('PUT', `/api/sources/${s.id}`, f.values()); reset = r.authReset; } })) viewSources(main, reset ? msg(t('authReset'), 'warn') : null); } }, t('edit')),
       h('button', { type: 'button', class: 'small', onclick: async () => { await api('POST', `/api/sources/${s.id}/enabled`, { enabled: !s.enabled }); viewSources(main); } }, s.enabled ? t('disable') : t('enable')),
       h('button', { type: 'button', class: 'small danger', onclick: async () => { if (await confirmDialog(t('confirmDeleteSource'))) { await api('DELETE', `/api/sources/${s.id}`); viewSources(main); } } }, t('delete'))),
