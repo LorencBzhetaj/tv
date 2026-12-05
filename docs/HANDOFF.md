@@ -1,5 +1,12 @@
 # LORI TV — Agent handoff
 
+## Hardware regression — LORI TV Dev @ 0399cb4 installed (owner-approved), 2026-12-05
+- Package verified before install: identity, five privileges (no internet), no `<access>`, CSP unchanged, signatures complete, no secrets. Installed with the official CLI.
+- Results: `experiments/p2/evidence/2026-12-05/integrated-0399cb4/README.md`. All areas PASS except two findings, both fixed in code: hidden playback after an instant Back (3e1b60c, pre-existing since 586fc95a) and the Sports blocked-channel wording (837e572). **The fixes are not on the TV yet**; one more approved install is needed.
+- Owner checks still open: the exact trailer video for A/B/C, and what the Samsung Screen Mirroring receiver shows after "Open Screen Mirroring"; mini-player visual (MP-1 passes by player state).
+- Harness in the repo: `tools/tv-regression/` (M9 long run: `soak.mjs`).
+- Docs: `docs/LORI_CAST_GALLERY_ARCHITECTURE.md` (recommendation: Samsung-native now, WebRTC LAN transfer after F1–F6); DEC-24 experiment adds server requirements, interception, revocation, native bypass N9–N11 and rollback.
+
 ## Current handoff — roadmap integration part 2 (local only), 2026-12-05
 
 **Branch:** `checkpoint/b0-2026-11-21`. Commits are local only: not pushed, not deployed. No new LORI TV package was signed or installed in this part; the Shaka lab (`LoriShk001.LORIShakaLab`) is still installed from the approved lab install.

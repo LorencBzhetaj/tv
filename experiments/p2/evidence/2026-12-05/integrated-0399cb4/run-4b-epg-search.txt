@@ -1,0 +1,19 @@
+--- epgSearch
+{
+ "query": "Test Clip",
+ "ontv": [
+  "Now · Test Clip Loop · LORI Test 1"
+ ],
+ "afterOk": {
+  "playerOpen": true,
+  "status": ""
+ },
+ "play": {
+  "ok": true,
+  "ms": 7
+ },
+ "closed": {
+  "ok": true,
+  "ms": 1
+ }
+}

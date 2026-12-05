@@ -1,0 +1,80 @@
+--- profiles
+{
+ "before": [
+  "LLORI"
+ ],
+ "added": "Profile KidsTest added.",
+ "pinSaved": "Parental PIN saved.",
+ "switched": "Now watching as KidsTest.",
+ "kidsNote": "Kids profile: KidsTest. Only titles marked suitable for children are shown.",
+ "kidsSearch": {
+  "osk": 0,
+  "input": false
+ },
+ "kidsApps": "Kids profile: KidsTest. Only titles marked suitable for children are shown.",
+ "kidsSports": 2,
+ "kidsMovies": 1,
+ "gate": true,
+ "wrongPin": "Wrong PIN. 4 tries left.",
+ "stillGate": true,
+ "unlocked": "Now watching as LORI.",
+ "removed": "Profile removed.",
+ "pinCleared": "Parental PIN turned off.",
+ "after": [
+  "LLORI"
+ ]
+}
+--- perf
+{
+ "screenMs": {
+  "home": 2,
+  "live": 1,
+  "guide": 1,
+  "sports": 1,
+  "movies": 198,
+  "series": 195,
+  "search": 113,
+  "watchlist": 3024,
+  "settings": 2
+ },
+ "focusMove": {
+  "p50": 60,
+  "p95": 150,
+  "max": 150
+ },
+ "longTasks": {
+  "n": 53,
+  "worst": [
+   297,
+   287,
+   271,
+   256,
+   238
+  ]
+ },
+ "frameGapsOver50": 50,
+ "memStart": 10,
+ "memEnd": 10
+}
+--- miniProbe
+{
+ "before": {
+  "state": "PLAYING",
+  "t": 1518
+ },
+ "mini": "ok",
+ "duringMini": {
+  "state": "PLAYING",
+  "t": 5543
+ },
+ "full": "ok",
+ "afterFull": {
+  "state": "PLAYING",
+  "t": 7561
+ },
+ "closed": {
+  "ok": true,
+  "ms": 168
+ },
+ "native": "NONE"
+}

@@ -1,0 +1,75 @@
+--- epgSearch
+{
+ "query": "–11:30Test Clip",
+ "ontv": []
+}
+--- wtw
+{
+ "opened": true,
+ "heading": [
+  "Where to watch (GB)"
+ ],
+ "chips": [
+  "YouTube · Subscription",
+  "LORI Test Stream · Free",
+  "LORI Test Store · Rent"
+ ],
+ "attribution": "Streaming availability: JustWatch via TMDB. Opens the provider’s own app.",
+ "primary": null,
+ "availability": "Information only: no authorized source for this title yet.",
+ "notInstalled": "LORI Test Stream is not installed on this TV.",
+ "hidden": false
+}
+--- rails
+{
+ "movieHeadings": [
+  "Trending this week",
+  "Popular",
+  "Top rated",
+  "LORI Test Stream",
+  "YouTube",
+  "All titles"
+ ],
+ "movieServiceCards": [
+  "No artwork[Test] Where to Watch 1Not available",
+  "No artwork[Test] Where to Watch 2Not available",
+  "No artwork[Test] Where to Watch 1Not available",
+  "No artwork[Test] Where to Watch 2Not available"
+ ],
+ "seriesServiceCards": [
+  "No artwork[Test] Where to Watch 3Not available",
+  "No artwork[Test] Where to Watch 4Not available",
+  "No artwork[Test] Where to Watch 3Not available",
+  "No artwork[Test] Where to Watch 4Not available"
+ ],
+ "attribution": "Streaming availability: JustWatch via TMDB. Opens the provider’s own app."
+}
+--- searchBack
+{
+ "focus0": "osk-1-0",
+ "results": [
+  "No artworkLORI Track Test"
+ ],
+ "details": true,
+ "afterBack": {
+  "query": "Track",
+  "focus": "result-playable-0",
+  "results": 1
+ },
+ "afterSecondBack": {
+  "heading": "Watch now",
+  "focus": "osk-1-0"
+ }
+}
+--- settingsNav
+{
+ "order": [
+  "settings-sources",
+  "settings-mirror",
+  "frame-view",
+  "frame-language",
+  "frame-quality"
+ ],
+ "top": "frame-menu",
+ "mirror": "Show your phone on the TV\n\nAndroid: open Smart View or Cast / Screen mirroring on the phone and choose this TV.\n\niPhone: open Control Centre, Screen Mirroring, and choose this TV (AirPlay, where the TV supports it).\n\nMirroring shows everything on your phone, including notifications. To show only one"
+}

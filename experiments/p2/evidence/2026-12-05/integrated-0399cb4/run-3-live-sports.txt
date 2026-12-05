@@ -1,0 +1,78 @@
+--- live
+{
+ "channels": 3,
+ "rows": [
+  "1LORI Test 1Now: Test Clip Loop (11:00–11:30) · Next: Night Test Pattern",
+  "2LORI Test 2 (tracks)Now: Audio Track Check (11:00–11:30) · Next: Subtitle Check",
+  "3LORI Test 3 (blocked origin)Not available · Now: Gate Check (11:00–11:30) · Next: Still Blocked"
+ ],
+ "start": {
+  "ok": true,
+  "ms": 262
+ },
+ "statusAfterOpen": "Connecting…",
+ "zap": {
+  "ok": true,
+  "ms": 5
+ },
+ "statusAfterZap": "Channel 2 LORI Test 2 (tracks)…",
+ "closed": {
+  "ok": true,
+  "ms": 1
+ },
+ "native": "NONE",
+ "focus": "live-ch-0"
+}
+--- guide
+{
+ "cells": 18,
+ "sample": [
+  "11:00–11:30Test Clip Loop",
+  "11:30–12:00Night Test Pattern",
+  "12:00–12:30Morning Loop",
+  "12:30–13:00Countdown"
+ ],
+ "focus": "guide-0-0",
+ "mem": 10
+}
+--- sports
+{
+ "note": "Test data: fictional events until a licensed sports feed is chosen.",
+ "tabs": [
+  "sports-tab-live",
+  "sports-tab-upcoming",
+  "sports-tab-results"
+ ],
+ "filters": [
+  "sports-filter-all",
+  "sports-filter-0",
+  "sports-filter-1",
+  "sports-filter-2"
+ ],
+ "live": [
+  "1–0Tirana Test – Durrës DemoFootball · LORI Test League · LORI Test 1",
+  "34–30Shkodër Sample – Vlorë MockBasketball · LORI Test Cup · LORI Test 3 (blocked origin) (Not available)"
+ ],
+ "focus": "sports-tab-live",
+ "watch": {
+  "ok": true,
+  "ms": 371
+ },
+ "watchStatus": "Connecting…",
+ "closed": {
+  "ok": true,
+  "ms": 1
+ },
+ "blockedStatus": "Not live yet: watch becomes available when the event starts.",
+ "blockedOpen": false,
+ "upcoming": [
+  "11:36Korçë Fixture – Elbasan ExampleFootball · LORI Test League · LORI Test 2 (tracks)",
+  "14:26Player A – Player BTennis · LORI Test Open · No channel in your lineup"
+ ],
+ "upcomingStatus": "Not live yet: watch becomes available when the event starts.",
+ "results": [
+  "2–2Fier Placeholder – Berat StubFootball · LORI Test League · LORI Test 1",
+  "Result n/aLezhë Lorem – Kukës IpsumBasketball · LORI Test Cup · No channel in your lineup"
+ ],
+ "native": "PLAYING"
+}

@@ -1,0 +1,37 @@
+{
+ "variant": "A",
+ "button": "Trailer test A",
+ "trailers": [
+  "details-trailer",
+  "details-trailer-A",
+  "details-trailer-B",
+  "details-trailer-C"
+ ]
+}
+"{\"afterRelaunch\":[[\"trailer-A\",\"hidden\",\"2026-12-05T10:42:17.520Z\"]]}"
+{
+ "variant": "B",
+ "button": "Trailer test B",
+ "trailers": [
+  "details-trailer",
+  "details-trailer-A",
+  "details-trailer-B",
+  "details-trailer-C"
+ ]
+}
+"{\"afterRelaunch\":[[\"trailer-B\",\"hidden\",\"2026-12-05T10:42:35.205Z\"]]}"
+{
+ "variant": "C",
+ "button": "Trailer test C",
+ "trailers": [
+  "details-trailer",
+  "details-trailer-A",
+  "details-trailer-B",
+  "details-trailer-C"
+ ]
+}
+"{\"afterRelaunch\":[[\"trailer-C\",\"hidden\",\"2026-12-05T10:42:54.567Z\"]]}"
+{
+ "mirrorButton": "Open Screen Mirroring"
+}
+"{\"afterRelaunch\":[[\"mirror\",\"hidden\",\"2026-12-05T10:43:19.642Z\"]],\"status\":\"\"}"

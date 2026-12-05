@@ -1,0 +1,17 @@
+# TV regression harness (LORI TV Dev on the Samsung, over the web inspector)
+
+Drives the installed **LORI TV Dev** package from a PC through the Tizen web inspector (CDP). Remote keys are synthesized `KeyboardEvent`s with Tizen key codes. Native player state comes from `webapis.avplay`. Read-only towards the TV: nothing changes TV settings. The TV address is never committed: pass it as `LORI_TV=<ip>:<sdb-port>`.
+
+| File | Use |
+|---|---|
+| `launch.sh` | Debug-launch the app and forward the inspector port |
+| `p2.mjs` | P2 suite: `boot remote screens detailsWatchlist search settings play sleep`trailer=A|B|C mirrorLaunch visLog`tn backRelease continueRail resumePlay backDuringPrepare roundTrips cycles=N` |
+| `reg2.mjs` | Integrated suite (2026-12-05): `live guide sports epgSearch wtw rails search`trailer=A|B|C mirrorLaunch visLog`ack settingsNav profiles perf miniProbe trailer=A\|B\|C mirrorLaunch` |
+| `soak.mjs` | M9 long run: `node soak.mjs 9301 4 soak.jsonl` (20-cycle batches, relaunch every 2 h) |
+| `cdp.mjs`, `cap.mjs` | Evaluate an expression / capture the page (video is on the hardware plane and shows black) |
+
+Notes:
+- `trailer=*` and `mirrorLaunch` hand off to another app. The inspector connection drops while LORI is in the background; relaunch with `launch.sh` afterwards.
+- `profiles` creates a temporary kids profile and a test PIN, then removes both.
+- `miniProbe` resizes the AVPlay surface from the inspector only. The mini player stays disabled in the app.
+- Evidence of past runs: `experiments/p2/evidence/<date>/`.
