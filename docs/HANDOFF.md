@@ -1,6 +1,38 @@
 # LORI TV — Agent handoff
 
-## Current handoff — Search transition measured; dynamic catalog merged and integrated (local only), 2026-12-05
+## Current handoff — post-research functional completion, part 1 (local only), 2026-12-05
+
+**Branch:** `checkpoint/b0-2026-11-21`. Commits are local only: not pushed, not deployed, no new TV install yet.
+
+### Open acceptance issues (open until physically verified on the TV)
+- **Search flash.** Fixed in code with the LORI on-screen keyboard (0ca1fb4): the field stays mounted, focused and read-only, so the Samsung IME never opens.
+  - TV probes: `virtualKeyboard.overlaysContent` and `inputmode=none` are ignored; a read-only field means no IME.
+  - The field→results move had 0 resizes, against 1.35 s of raster plus a flash before.
+  - The Samsung keyboard stays available as a key.
+- **Trailer exact video** (4a6c441). The default sends the watch URL plus the Smart Hub `PAYLOAD {"values":"v=KEY"}`. Dev-only "Trailer test A/B/C" buttons exist for the physical check.
+  - No public Samsung or YouTube document confirms a Tizen deep link.
+  - App-control data is allow-listed (`PAYLOAD` only).
+
+### Done in this part
+- Research 02 is folded into `docs/ROADMAP.md` (104da69).
+- Live modules (3c6e211): `live/channel-merge.ts`, `live/epg-match.ts`, `live/guide-store.ts`. Host-tested, **not yet wired** into the Live screen, zapping or Manager.
+- `docs/CATALOG-NETWORK-PROPOSAL.md` (0f60f7f): a catalog-only network delta, with an evaluation of the VPS that is still unverified.
+
+### Tests
+tsc exit 0; 446/446 pass with 0 skipped, including `uri-security`.
+
+### Not started (next)
+- Wiring the Live modules into the Live screen, zapping and Manager.
+- Manager signed lineup importer and series export.
+- Port separation.
+- Remote WorkKey navigation, reconnect, device management, and add-source-from-phone.
+- Shaka feasibility package.
+- Resolver provider hierarchy.
+- Sports Center fixtures.
+- Where to Watch.
+- Cast, PiP, M8 and M9.
+
+## Previous handoff — Search transition measured; dynamic catalog merged and integrated (local only), 2026-12-05
 
 **Branch:** `checkpoint/b0-2026-11-21`. Commits are local only: **not pushed, not deployed, no new TV install**. Network stays closed (DEC-24 not active).
 
