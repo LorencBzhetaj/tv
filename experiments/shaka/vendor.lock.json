@@ -1,0 +1,8 @@
+{
+  "note": "Pinned Shaka Player build for the lab. Empty sha256 means the download has NOT been approved or made yet; build-lab.mjs refuses to stage until the file in vendor/ matches this hash.",
+  "package": "shaka-player",
+  "license": "Apache-2.0",
+  "version": "",
+  "file": "vendor/shaka-player.compiled.js",
+  "sha256": ""
+}
