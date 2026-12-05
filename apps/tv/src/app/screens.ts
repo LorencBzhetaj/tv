@@ -444,6 +444,12 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
         f.status(r.ok ? t(r.deepLink ? 'trailerOpening' : 'trailerYoutubeOpened') : t(r.reason === 'NOT_INSTALLED' ? 'trailerNoYoutube' : 'trailerFromHome'));
       });
       actions.append(b); row.push(b.id);
+      // Dev build only, temporary: one physical session finds which exact-video form the YouTube app honours.
+      if (s.build === 'dev') for (const v of ['A', 'B', 'C'] as const) {
+        const d = btn(`details-trailer-${v}`, `Trailer test ${v}`, 'quiet');
+        d.addEventListener('click', async () => { const r = await s.handoff!.trailer(trailer.key, v); f.status(`Trailer test ${v}: ${r.ok ? 'launched' : r.reason}`); });
+        actions.append(d); row.push(d.id);
+      }
     }
     const candidates = s.catalog.candidates(e.workKey);
     const health = await Promise.all(candidates.map(c => s.stores.health.get(c.stableSourceId)));

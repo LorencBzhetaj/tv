@@ -5,14 +5,18 @@
 import type { KeyValueStore } from '../storage/kv';
 
 export interface InstalledApp { id: string; name: string; show: boolean | null; iconPath: string | null }
-export interface LaunchRequest { appId: string; appControl: { operation: string; uri: string | null } | null }
+/** Optional appControl extra data (ApplicationControlData). Only allow-listed keys; values are bounded strings. */
+export interface AppControlData { key: string; value: string[] }
+export interface LaunchRequest { appId: string; appControl: { operation: string; uri: string | null; data?: AppControlData[] } | null }
+/** Extra-data keys LORI may send: PAYLOAD is the Samsung Smart Hub deep-link carrier ({"values": ...}). */
+export const ALLOWED_DATA_KEYS = new Set(['PAYLOAD']);
 export type LaunchResult = { ok: true; via: 'launch' | 'appControl' } | { ok: false; reason: 'NOT_INSTALLED' | 'NOT_OPENABLE' | 'NOT_ALLOWED' };
 
 /** Platform port: tizen.application on the TV, a mock in tests. */
 export interface AppCatalogPort {
   list(): Promise<InstalledApp[]>;
   launch(appId: string): Promise<boolean>;
-  launchAppControl(appId: string, operation: string, uri: string | null): Promise<boolean>;
+  launchAppControl(appId: string, operation: string, uri: string | null, data?: AppControlData[]): Promise<boolean>;
 }
 
 /** Couch TV HIDE: system entries left out of the launcher by name. */
@@ -107,9 +111,10 @@ export function validateLayout(input: unknown): HomeLayout | null {
 export async function launchApp(port: AppCatalogPort, installed: readonly InstalledApp[], req: LaunchRequest): Promise<LaunchResult> {
   if (!installed.some(a => a.id === req.appId)) return { ok: false, reason: 'NOT_INSTALLED' };
   if (req.appControl && !ALLOWED_OPERATIONS.has(req.appControl.operation)) return { ok: false, reason: 'NOT_ALLOWED' };
+  if (req.appControl?.data && (req.appControl.data.length > 2 || req.appControl.data.some(d => !ALLOWED_DATA_KEYS.has(d.key) || d.value.length !== 1 || d.value.some(v => typeof v !== 'string' || v.length > 300)))) return { ok: false, reason: 'NOT_ALLOWED' };
   if (!req.appControl) { try { if (await port.launch(req.appId)) return { ok: true, via: 'launch' }; } catch { /* fall through */ } }
   const op = req.appControl ?? { operation: 'http://tizen.org/appcontrol/operation/default', uri: null };
-  try { if (await port.launchAppControl(req.appId, op.operation, op.uri)) return { ok: true, via: 'appControl' }; } catch { /* fall through */ }
+  try { if (await port.launchAppControl(req.appId, op.operation, op.uri, req.appControl?.data)) return { ok: true, via: 'appControl' }; } catch { /* fall through */ }
   return { ok: false, reason: 'NOT_OPENABLE' };
 }
 

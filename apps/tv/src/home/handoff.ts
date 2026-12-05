@@ -3,7 +3,7 @@
 // allow-listed operations come from launcher.ts (launch, then appControl default/view). Without the
 // application.launch/info privileges (not in the dev manifest yet) the platform calls fail and the
 // user is told to open the app from the TV's Home: a clear message, never a silent failure.
-import { launchApp, type AppCatalogPort, type InstalledApp, type LaunchResult } from './launcher';
+import { launchApp, type AppCatalogPort, type AppControlData, type InstalledApp, type LaunchResult } from './launcher';
 import type { HandoffOffer } from '../providers/contracts';
 
 interface TizenApplicationApi {
@@ -11,11 +11,11 @@ interface TizenApplicationApi {
   launch(id: string, ok?: () => void, fail?: (e: unknown) => void): void;
   launchAppControl(control: unknown, id: string | null, ok?: () => void, fail?: (e: unknown) => void): void;
 }
-interface TizenScope { tizen?: { application?: TizenApplicationApi; ApplicationControl?: new (operation: string, uri: string | null) => unknown } }
+interface TizenScope { tizen?: { application?: TizenApplicationApi; ApplicationControl?: new (operation: string, uri: string | null, mime?: string | null, category?: string | null, data?: unknown[]) => unknown; ApplicationControlData?: new (key: string, value: string[]) => unknown } }
 
 /** tizen.application adapter. Every call is guarded: a SecurityError (missing privilege) is a false/empty result. */
 export function tizenAppCatalog(scope: TizenScope): AppCatalogPort | null {
-  const app = scope.tizen?.application, Control = scope.tizen?.ApplicationControl;
+  const app = scope.tizen?.application, Control = scope.tizen?.ApplicationControl, Data = scope.tizen?.ApplicationControlData;
   if (!app || typeof app.launch !== 'function') return null;
   const call = (run: (ok: () => void, fail: () => void) => void) => new Promise<boolean>(resolve => { try { run(() => resolve(true), () => resolve(false)); } catch { resolve(false); } });
   return {
@@ -23,12 +23,29 @@ export function tizenAppCatalog(scope: TizenScope): AppCatalogPort | null {
       try { app.getAppsInfo(list => resolve(list.map(a => ({ id: String(a.id), name: String(a.name), show: typeof a.show === 'boolean' ? a.show : null, iconPath: a.iconPath ?? null }))), () => resolve([])); } catch { resolve([]); }
     }),
     launch: id => call((ok, fail) => app.launch(id, ok, fail)),
-    launchAppControl: (id, operation, uri) => call((ok, fail) => { if (!Control) { fail(); return; } app.launchAppControl(new Control(operation, uri), id, ok, fail); }),
+    launchAppControl: (id, operation, uri, data) => call((ok, fail) => {
+      if (!Control || (data?.length && !Data)) { fail(); return; }
+      const extra = data?.length ? data.map(d => new Data!(d.key, d.value)) : undefined;
+      app.launchAppControl(extra ? new Control(operation, uri, null, null, extra) : new Control(operation, uri), id, ok, fail);
+    }),
   };
 }
 
 /** Samsung YouTube app on the UE50M70HAUXXH (observed app list 2026-12-03). */
 export const YOUTUBE_APP_ID = '9Ur5IzDKqV.TizenYouTube';
+/**
+ * Candidate deep-link forms for one exact video (no public Samsung/YouTube document confirms one for the
+ * Tizen YouTube app). B is the default: the watch URL as a view operation PLUS the Smart Hub PAYLOAD
+ * carrier, so whichever the app reads opens the video. A and C exist for the dev-build physical check.
+ * All are official URLs or official launch parameters; LORI never fetches or extracts anything.
+ */
+export type TrailerVariant = 'A' | 'B' | 'C';
+export function trailerControl(key: string, v: TrailerVariant): { operation: string; uri: string | null; data: AppControlData[] } {
+  const payload: AppControlData = { key: 'PAYLOAD', value: [JSON.stringify({ values: `v=${key}` })] };
+  if (v === 'A') return { operation: 'http://tizen.org/appcontrol/operation/default', uri: null, data: [payload] };
+  if (v === 'C') return { operation: 'http://tizen.org/appcontrol/operation/view', uri: `https://www.youtube.com/tv#/watch?v=${key}`, data: [] };
+  return { operation: 'http://tizen.org/appcontrol/operation/view', uri: `https://www.youtube.com/watch?v=${key}`, data: [payload] };
+}
 export type TrailerResult = { ok: true; deepLink: boolean } | { ok: false; reason: 'NOT_INSTALLED' | 'NOT_OPENABLE' | 'NO_PLATFORM' | 'APPS_UNKNOWN' | 'INVALID' };
 
 export type HandoffResult = LaunchResult | { ok: false; reason: 'NO_APP_ID' | 'NO_PLATFORM' | 'APPS_UNKNOWN' };
@@ -49,12 +66,12 @@ export function createHandoff(port: AppCatalogPort | null) {
      * appControl "view" with the watch URL (deep link; UNVERIFIED on this TV until checked), then a
      * plain launch, where the user finds the trailer themselves. LORI never fetches the URL.
      */
-    async trailer(key: string): Promise<TrailerResult> {
+    async trailer(key: string, variant: TrailerVariant = 'B'): Promise<TrailerResult> {
       if (!/^[A-Za-z0-9_-]{6,20}$/.test(key)) return { ok: false, reason: 'INVALID' };
       if (!port) return { ok: false, reason: 'NO_PLATFORM' };
       installed ??= await port.list().catch(() => []);
       if (!installed.length) { installed = null; return { ok: false, reason: 'APPS_UNKNOWN' }; }
-      const deep = await launchApp(port, installed, { appId: YOUTUBE_APP_ID, appControl: { operation: 'http://tizen.org/appcontrol/operation/view', uri: `https://www.youtube.com/watch?v=${key}` } });
+      const deep = await launchApp(port, installed, { appId: YOUTUBE_APP_ID, appControl: trailerControl(key, variant) });
       if (deep.ok) return { ok: true, deepLink: true };
       if (deep.reason === 'NOT_INSTALLED') return { ok: false, reason: 'NOT_INSTALLED' };
       const plain = await launchApp(port, installed, { appId: YOUTUBE_APP_ID, appControl: null });

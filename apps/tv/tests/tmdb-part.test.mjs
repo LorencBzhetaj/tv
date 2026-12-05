@@ -59,13 +59,28 @@ test('merge: metadata fills gaps but never makes a title playable; a playable so
 test('trailer: YouTube app via appControl view (deep link), plain launch fallback, refusals reported', async () => {
   const calls = [];
   const port = (deepOk, installed = [{ id: YOUTUBE_APP_ID, name: 'YouTube', show: true, iconPath: null }]) => ({ list: async () => installed,
-    launch: async id => { calls.push(['launch', id]); return true; }, launchAppControl: async (id, op, uri) => { calls.push(['control', id, op, uri]); return deepOk; } });
+    launch: async id => { calls.push(['launch', id]); return true; }, launchAppControl: async (id, op, uri, data) => { calls.push(['control', id, op, uri, data]); return deepOk; } });
   assert.deepEqual(await createHandoff(port(true)).trailer('abcDEF123_-'), { ok: true, deepLink: true });
-  assert.deepEqual(calls.shift(), ['control', YOUTUBE_APP_ID, 'http://tizen.org/appcontrol/operation/view', 'https://www.youtube.com/watch?v=abcDEF123_-']);
+  assert.deepEqual(calls.shift(), ['control', YOUTUBE_APP_ID, 'http://tizen.org/appcontrol/operation/view', 'https://www.youtube.com/watch?v=abcDEF123_-', [{ key: 'PAYLOAD', value: ['{"values":"v=abcDEF123_-"}'] }]], 'default B: exact video by URL and Smart Hub PAYLOAD');
+  calls.length = 0;
+  await createHandoff(port(true)).trailer('abcDEF123_-', 'A');
+  assert.deepEqual(calls.shift().slice(2), ['http://tizen.org/appcontrol/operation/default', null, [{ key: 'PAYLOAD', value: ['{"values":"v=abcDEF123_-"}'] }]]);
+  await createHandoff(port(true)).trailer('abcDEF123_-', 'C');
+  assert.deepEqual(calls.shift().slice(2), ['http://tizen.org/appcontrol/operation/view', 'https://www.youtube.com/tv#/watch?v=abcDEF123_-', []]);
   calls.length = 0;
   assert.deepEqual(await createHandoff(port(false)).trailer('abcDEF123_-'), { ok: true, deepLink: false });
   assert.deepEqual(calls.map(c => c[0]), ['control', 'launch']);
   assert.deepEqual(await createHandoff(port(true, [{ id: 'x.Other', name: 'Other', show: true, iconPath: null }])).trailer('abcDEF123_-'), { ok: false, reason: 'NOT_INSTALLED' });
   assert.deepEqual(await createHandoff(port(true)).trailer('bad key"'), { ok: false, reason: 'INVALID' });
   assert.deepEqual(await createHandoff(null).trailer('abcDEF123_-'), { ok: false, reason: 'NO_PLATFORM' });
+});
+
+test('launcher: appControl extra data is allow-listed (PAYLOAD only, one bounded value)', async () => {
+  const { launchApp } = await loadTs('src/home/launcher.ts');
+  const installed = [{ id: 'a.App', name: 'App', show: true, iconPath: null }];
+  const port = { list: async () => installed, launch: async () => true, launchAppControl: async () => true };
+  const op = 'http://tizen.org/appcontrol/operation/view';
+  assert.deepEqual(await launchApp(port, installed, { appId: 'a.App', appControl: { operation: op, uri: null, data: [{ key: 'PAYLOAD', value: ['x'] }] } }), { ok: true, via: 'appControl' });
+  for (const data of [[{ key: 'EVIL', value: ['x'] }], [{ key: 'PAYLOAD', value: ['x', 'y'] }], [{ key: 'PAYLOAD', value: ['x'.repeat(301)] }]])
+    assert.deepEqual(await launchApp(port, installed, { appId: 'a.App', appControl: { operation: op, uri: null, data } }), { ok: false, reason: 'NOT_ALLOWED' });
 });
