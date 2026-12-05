@@ -5,8 +5,8 @@ Drives the installed **LORI TV Dev** package from a PC through the Tizen web ins
 | File | Use |
 |---|---|
 | `launch.sh` | Debug-launch the app and forward the inspector port |
-| `p2.mjs` | P2 suite: `boot remote screens detailsWatchlist search settings play sleep`trailer=A|B|C mirrorLaunch visLog`tn backRelease continueRail resumePlay backDuringPrepare roundTrips cycles=N` |
-| `reg2.mjs` | Integrated suite (2026-12-05): `live guide sports epgSearch wtw rails search`trailer=A|B|C mirrorLaunch visLog`ack settingsNav profiles perf miniProbe trailer=A\|B\|C mirrorLaunch` |
+| `p2.mjs` | P2 suite: `boot remote screens detailsWatchlist search settings play sleep backRelease continueRail resumePlay backDuringPrepare cancel30 roundTrips cycles=N` |
+| `reg2.mjs` | Integrated suite: `live guide sports sportsAll catalogOrder epgSearch wtw rails searchBack settingsNav profiles perf miniProbe trailer=A|B|C mirrorLaunch visLog` |
 | `soak.mjs` | M9 long run: `node soak.mjs 9301 4 soak.jsonl` (20-cycle batches, relaunch every 2 h) |
 | `cdp.mjs`, `cap.mjs` | Evaluate an expression / capture the page (video is on the hardware plane and shows black) |
 

@@ -1,0 +1,279 @@
+--- remote
+{
+ "seq": [
+  "rail-continue-0",
+  "right>rail-continue-1",
+  "left>rail-continue-0",
+  "down>rail-movies-0",
+  "up>rail-continue-0",
+  "up>frame-menu",
+  "right>frame-header-search",
+  "left>frame-menu",
+  "down>rail-continue-0"
+ ]
+}
+--- screens
+{
+ "movies": {
+  "heading": "Trending this week",
+  "focus": "disc-trending-movies-0",
+  "items": [
+   "grid-movies-0:LORI Test Clip",
+   "grid-movies-1:LORI Track Test",
+   "grid-movies-2:12 Angry Men",
+   "grid-movies-3:Accidental Partners",
+   "grid-movies-4:Avatar Aang: The Last Airbender",
+   "grid-movies-5:Avengers: Doomsday"
+  ]
+ },
+ "series": {
+  "heading": "Trending this week",
+  "focus": "disc-trending-series-0",
+  "items": [
+   "grid-series-0:100 Days of Deception",
+   "grid-series-1:12 12 12",
+   "grid-series-2:American Horror Story",
+   "grid-series-3:Among Us",
+   "grid-series-4:Arcane",
+   "grid-series-5:Avatar: Seven Havens"
+  ]
+ },
+ "search": {
+  "heading": "Recent searches",
+  "focus": "osk-1-0",
+  "items": []
+ },
+ "watchlist": {
+  "heading": null,
+  "focus": "frame-menu",
+  "items": []
+ },
+ "settings": {
+  "heading": null,
+  "focus": "settings-sources",
+  "items": []
+ },
+ "home": {
+  "heading": "Continue Watching",
+  "focus": "rail-continue-0",
+  "items": [
+   "rail-continue-0:LORI Test Clip",
+   "rail-continue-1:LORI Track Test",
+   "rail-movies-0:LORI Test Clip",
+   "rail-movies-1:LORI Track Test"
+  ]
+ }
+}
+--- detailsWatchlist
+{
+ "details": true,
+ "primary": "Continue 00:00",
+ "focusOnOpen": "details-primary",
+ "wlBefore": "Add to Watchlist",
+ "wlAfter": "Remove from Watchlist",
+ "afterBack": {
+  "heading": "Trending this week",
+  "focus": "grid-movies-1"
+ },
+ "watchlist": [
+  "grid-watchlist-0:LORI Track Test"
+ ],
+ "metadataOnly": {
+  "primary": false,
+  "sources": false,
+  "text": "No artwork\nNight of the Living Dead\n\n1968 · Horror\n\nInternet Archive item labelled public domain by its uploader. Per-item rights review pending (DEC-29).\n\nNot "
+ }
+}
+--- search
+{
+ "track": [
+  "result-playable-0:No artworkLORI Track Test"
+ ],
+ "night": [
+  "result-unavailable-0:No artworkNight of the Living DeadNot available",
+  "result-unavailable-1:Fool NightNot available",
+  "result-unavailable-2:Violent Night 2Not available"
+ ],
+ "none": [],
+ "afterDone": "result-playable-0",
+ "recent": []
+}
+--- play
+{
+ "start": {
+  "ok": true,
+  "ms": 424
+ },
+ "native": {
+  "state": "PLAYING",
+  "t": 2103
+ },
+ "focus": "player-toggle",
+ "enabled": {
+  "ok": true,
+  "ms": 3279
+ },
+ "audioLabel": "Audio: eng",
+ "subLabel": "Subtitles: Off",
+ "streamsBefore": [
+  "VIDEO:",
+  "AUDIO:eng",
+  "TEXT:un  "
+ ],
+ "audioAfter": "Audio: sqi",
+ "streamsAfter": [
+  "VIDEO:",
+  "AUDIO:sqi",
+  "TEXT:un  "
+ ],
+ "subAfter": "Subtitles: eng",
+ "caption": {
+  "ok": true,
+  "ms": 7347
+ },
+ "captionText": "LORI subtitle test two",
+ "captionAt": 15045,
+ "pause": {
+  "p1": {
+   "state": "PAUSED",
+   "t": 15053
+  },
+  "p2": {
+   "state": "PAUSED",
+   "t": 15053
+  },
+  "label": "Play"
+ },
+ "resumed": {
+  "state": "PLAYING",
+  "t": 16914
+ },
+ "fwd10": {
+  "before": 16916,
+  "after": 29800
+ },
+ "back10": {
+  "before": 29803,
+  "after": 19794
+ },
+ "mem": 10
+}
+--- backRelease
+{
+ "openBefore": true,
+ "nativeBefore": {
+  "state": "PLAYING",
+  "t": 19961
+ },
+ "closed": {
+  "ok": true,
+  "ms": 204
+ },
+ "native": {
+  "state": "NONE",
+  "t": 0
+ },
+ "focus": "details-primary",
+ "primary": "Continue 00:00"
+}
+--- continueRail
+{
+ "rails": [
+  "Continue Watching",
+  "Movies",
+  "Watchlist"
+ ],
+ "cw": [
+  "rail-continue-0:LORI Track Test",
+  "rail-continue-1:LORI Test Clip"
+ ],
+ "focus": "rail-continue-0",
+ "footer": "LORI TV Dev · Test content only"
+}
+--- resumePlay
+{
+ "primary": "Continue 00:09",
+ "start": {
+  "ok": true,
+  "ms": 463
+ },
+ "native": {
+  "state": "PLAYING",
+  "t": 10906
+ },
+ "closed": {
+  "ok": true,
+  "ms": 220
+ },
+ "after": {
+  "state": "NONE",
+  "t": 0
+ }
+}
+--- backDuringPrepare
+[
+ {
+  "delay": 0,
+  "atBack": "NONE",
+  "closed": true,
+  "ms": 0,
+  "native": "NONE",
+  "focus": "details-primary"
+ },
+ {
+  "delay": 150,
+  "atBack": "IDLE",
+  "closed": true,
+  "ms": 0,
+  "native": "NONE",
+  "focus": "details-primary"
+ },
+ {
+  "delay": 300,
+  "atBack": "IDLE",
+  "closed": true,
+  "ms": 0,
+  "native": "NONE",
+  "focus": "details-primary"
+ },
+ {
+  "delay": 450,
+  "atBack": "PLAYING",
+  "closed": true,
+  "ms": 0,
+  "native": "NONE",
+  "focus": "details-primary"
+ },
+ {
+  "delay": 600,
+  "atBack": "PLAYING",
+  "closed": true,
+  "ms": 1,
+  "native": "NONE",
+  "focus": "details-primary"
+ }
+]
+--- roundTrips
+{
+ "ok": 40,
+ "of": 40,
+ "afterBack": "grid-movies-0"
+}
+--- cycles
+{
+ "n": 30,
+ "ok": 30,
+ "fail": [],
+ "mem0": 10,
+ "start": {
+  "p50": 843,
+  "p95": 879,
+  "max": 886
+ },
+ "close": {
+  "p50": 166,
+  "p95": 175,
+  "max": 219
+ },
+ "mem1": 10
+}

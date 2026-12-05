@@ -24,14 +24,14 @@ const T = {
     await H.go('guide'); const cells = X.ids('guide-'); const sample = cells.slice(0, 4).map(X.txt);
     return { cells: cells.length, sample, focus: H.focus(), mem: H.mem() };`,
   sports: `
-    await H.go('sports'); const note = [...document.querySelectorAll('#frame-screen p')].map(p => p.textContent).find(t => /Test data/.test(t)) || null;
+    await H.go('sports'); await X.click('sports-tab-live', 600); const note = [...document.querySelectorAll('#frame-screen p')].map(p => p.textContent).find(t => /Test data/.test(t)) || null;
     const tabs = X.ids('sports-tab-'), filters = X.ids('sports-filter-'), live = X.ids('sports-ev-').map(X.txt);
     const r = { note, tabs, filters, live, focus: H.focus() };
     const watch = document.querySelector('[id^="sports-ev-"]'); watch.focus(); await H.press('ok', 1, 50);
     r.watch = await H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 0, 20000); r.watchStatus = H.pstatus();
     await H.press('back', 1, 0); r.closed = await H.waitFor(() => !H.playerOpen(), 10000, 20); await H.sleep(500);
     const blocked = X.ids('sports-ev-')[1]; if (blocked) { await X.click(blocked, 800); r.blockedStatus = X.status(); r.blockedOpen = H.playerOpen(); if (H.playerOpen()) { await H.press('back', 1, 0); await H.waitFor(() => !H.playerOpen(), 10000, 20); } }
-    await X.click('sports-tab-upcoming', 600); r.upcoming = X.ids('sports-ev-').map(X.txt); await X.click(X.ids('sports-ev-')[0], 600); r.upcomingStatus = X.status();
+    await X.click('sports-tab-upcoming', 600); r.upcoming = X.ids('sports-ev-').map(X.txt); await X.click(X.ids('sports-ev-')[0], 600); r.upcomingStatus = H.playerOpen() ? 'PLAYER (starts within 15 min)' : X.status(); if (H.playerOpen()) { await H.press('back', 1, 0); await H.waitFor(() => !H.playerOpen(), 10000, 20); }
     await X.click('sports-tab-results', 600); r.results = X.ids('sports-ev-').map(X.txt);
     r.native = H.nat().state; return r;`,
   epgSearch: `
@@ -98,6 +98,18 @@ const T = {
     const v = window.__variant || 'A'; localStorage.removeItem('lori-test-vis'); document.addEventListener('visibilitychange', () => { const l = JSON.parse(localStorage.getItem('lori-test-vis') || '[]'); l.push([document.visibilityState, new Date().toISOString()]); localStorage.setItem('lori-test-vis', JSON.stringify(l)); });
     await H.go('movies'); const c = [...document.querySelectorAll('[id^="grid-movies-"]')].find(n => /12 Angry Men/.test(n.textContent)); c.focus(); await H.press('ok', 1, 1200);
     const b = H.$('details-trailer-' + v); setTimeout(() => b.click(), 300); return { variant: v, buttons: X.ids('details-trailer') };`,
+  sportsAll: `
+    await H.go('sports'); const out = {};
+    for (const tab of X.ids('sports-tab-')) { await X.click(tab, 600); out[tab] = [];
+      for (const id of X.ids('sports-ev-')) { const before = X.txt(id); await X.click(id, 900); const open = H.playerOpen();
+        out[tab].push({ id, text: before, open, status: open ? 'PLAYER ' + H.pstatus() : X.status() });
+        if (open) { await H.press('back', 1, 0); await H.waitFor(() => !H.playerOpen(), 10000, 20); await H.sleep(500); await H.go('sports'); await X.click(tab, 600); } } }
+    out.native = H.nat().state; return out;`,
+  catalogOrder: `
+    const out = {}; for (const s of ['movies', 'series']) { await H.go(s); const titles = X.ids('grid-' + s + '-').map(X.txt);
+      const firstTest = titles.findIndex(t => t.includes('[Test]')); const lastReal = titles.map(t => t.includes('[Test]')).lastIndexOf(false);
+      out[s] = { count: titles.length, first5: titles.slice(0, 5), firstTest, lastReal, testAfterReal: firstTest === -1 || firstTest > lastReal }; }
+    return out;`,
   miniProbe: `
     await H.openDetails('LORI Test Clip'); H.$('details-primary').focus(); await H.press('ok', 1, 50);
     await H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 0, 20000); await H.sleep(1500);

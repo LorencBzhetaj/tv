@@ -1,0 +1,102 @@
+--- catalogOrder
+{
+ "movies": {
+  "count": 52,
+  "first5": [
+   "No artworkLORI Test Clip",
+   "No artworkLORI Track Test",
+   "12 Angry MenNot available",
+   "Accidental PartnersNot available",
+   "Avatar Aang: The Last AirbenderNot available"
+  ],
+  "firstTest": 0,
+  "lastReal": -1,
+  "testAfterReal": true
+ },
+ "series": {
+  "count": 59,
+  "first5": [
+   "100 Days of DeceptionNot available",
+   "12 12 12Not available",
+   "American Horror StoryNot available",
+   "Among UsNot available",
+   "ArcaneNot available"
+  ],
+  "firstTest": 0,
+  "lastReal": -1,
+  "testAfterReal": true
+ }
+}
+--- sportsAll
+{
+ "sports-tab-live": [
+  {
+   "id": "sports-ev-0",
+   "text": "1–0Tirana Test – Durrës DemoFootball · LORI Test League · LORI Test 1",
+   "open": true,
+   "status": "PLAYER Connecting…"
+  },
+  {
+   "id": "sports-ev-1",
+   "text": "34–30Shkodër Sample – Vlorë MockBasketball · LORI Test Cup · LORI Test 3 (blocked origin) (Not available)",
+   "open": false,
+   "status": "This channel is not available."
+  }
+ ],
+ "sports-tab-upcoming": [
+  {
+   "id": "sports-ev-0",
+   "text": "12:08Korçë Fixture – Elbasan ExampleFootball · LORI Test League · LORI Test 2 (tracks)",
+   "open": true,
+   "status": "PLAYER Connecting…"
+  },
+  {
+   "id": "sports-ev-1",
+   "text": "14:58Player A – Player BTennis · LORI Test Open · No channel in your lineup",
+   "open": false,
+   "status": "No channel in your lineup"
+  }
+ ],
+ "sports-tab-results": [
+  {
+   "id": "sports-ev-0",
+   "text": "2–2Fier Placeholder – Berat StubFootball · LORI Test League · LORI Test 1",
+   "open": false,
+   "status": "Not live yet: watch becomes available when the event starts."
+  },
+  {
+   "id": "sports-ev-1",
+   "text": "Result n/aLezhë Lorem – Kukës IpsumBasketball · LORI Test Cup · No channel in your lineup",
+   "open": false,
+   "status": "No channel in your lineup"
+  }
+ ],
+ "native": "NONE"
+}
+--- catalogOrder
+{
+ "movies": {
+  "count": 52,
+   "No artworkLORI Test Clip",
+   "No artworkLORI Track Test",
+   "12 Angry MenNot available",
+   "Accidental PartnersNot available",
+   "Avatar Aang: The Last AirbenderNot available"
+  ],
+  "firstTest": 0,
+  "lastReal": -1,
+  "testAfterReal": true
+ },
+ "series": {
+  "count": 59,
+   "100 Days of DeceptionNot available",
+   "12 12 12Not available",
+   "American Horror StoryNot available",
+   "Among UsNot available",
+   "ArcaneNot available"
+  ],
+  "firstTest": 0,
+  "lastReal": -1,
+  "testAfterReal": true
+ }
+}

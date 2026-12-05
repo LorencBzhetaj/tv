@@ -1,0 +1,239 @@
+--- live
+{
+ "channels": 3,
+ "rows": [
+  "1LORI Test 1Now: Night Test Pattern (12:00–12:30) · Next: Morning Loop",
+  "2LORI Test 2 (tracks)Now: Subtitle Check (12:00–12:30) · Next: Tone Loop",
+  "3LORI Test 3 (blocked origin)Not available · Now: Still Blocked (12:00–12:30) · Next: Origin Test"
+ ],
+ "start": {
+  "ok": true,
+  "ms": 266
+ },
+ "statusAfterOpen": "Connecting…",
+ "zap": {
+  "ok": true,
+  "ms": 5
+ },
+ "statusAfterZap": "Channel 2 LORI Test 2 (tracks)…",
+ "closed": {
+  "ok": true,
+  "ms": 1
+ },
+ "native": "NONE",
+ "focus": "live-ch-0"
+}
+--- guide
+{
+ "cells": 18,
+ "sample": [
+  "12:00–12:30Night Test Pattern",
+  "12:30–13:00Morning Loop",
+  "13:00–13:30Countdown",
+  "13:30–14:00Signal Check"
+ ],
+ "focus": "guide-0-0",
+ "mem": 10
+}
+--- sports
+{
+ "note": "Test data: fictional events until a licensed sports feed is chosen.",
+ "tabs": [
+  "sports-tab-live",
+  "sports-tab-upcoming",
+  "sports-tab-results"
+ ],
+ "filters": [
+  "sports-filter-all",
+  "sports-filter-0",
+  "sports-filter-1",
+  "sports-filter-2"
+ ],
+ "live": [
+  "2–2Fier Placeholder – Berat StubFootball · LORI Test League · LORI Test 1",
+  "Result n/aLezhë Lorem – Kukës IpsumBasketball · LORI Test Cup · No channel in your lineup"
+ ],
+ "focus": "sports-tab-live",
+ "watch": {
+  "ok": false,
+  "ms": 20000
+ },
+ "watchStatus": "Stopping playback…",
+ "closed": {
+  "ok": true,
+  "ms": 0
+ },
+ "upcoming": [],
+ "upcomingStatus": "",
+ "results": [],
+ "native": "NONE"
+}
+--- epgSearch
+{
+ "query": "Night Test",
+ "ontv": [
+  "Now · Night Test Pattern · LORI Test 1"
+ ],
+ "afterOk": {
+  "playerOpen": true,
+  "status": ""
+ },
+ "play": {
+  "ok": true,
+  "ms": 5
+ },
+ "closed": {
+  "ok": true,
+  "ms": 1
+ }
+}
+--- wtw
+{
+ "opened": true,
+ "heading": [
+  "Where to watch (GB)"
+ ],
+ "chips": [
+  "YouTube · Subscription",
+  "LORI Test Stream · Free",
+  "LORI Test Store · Rent"
+ ],
+ "attribution": "Streaming availability: JustWatch via TMDB. Opens the provider’s own app.",
+ "primary": null,
+ "availability": "Information only: no authorized source for this title yet.",
+ "notInstalled": "LORI Test Stream is not installed on this TV.",
+ "hidden": false
+}
+--- rails
+{
+ "movieHeadings": [
+  "Trending this week",
+  "Popular",
+  "Top rated",
+  "LORI Test Stream",
+  "YouTube",
+  "All titles"
+ ],
+ "movieServiceCards": [
+  "No artworkWhere to Watch Test 1 [Test]Not available",
+  "No artworkWhere to Watch Test 2 [Test]Not available",
+  "No artworkWhere to Watch Test 1 [Test]Not available",
+  "No artworkWhere to Watch Test 2 [Test]Not available"
+ ],
+ "seriesServiceCards": [
+  "No artworkWhere to Watch Test 3 [Test]Not available",
+  "No artworkWhere to Watch Test 4 [Test]Not available",
+  "No artworkWhere to Watch Test 3 [Test]Not available",
+  "No artworkWhere to Watch Test 4 [Test]Not available"
+ ],
+ "attribution": "Streaming availability: JustWatch via TMDB. Opens the provider’s own app."
+}
+--- searchBack
+{
+ "focus0": "osk-1-0",
+ "results": [
+  "No artworkLORI Track Test"
+ ],
+ "details": true,
+ "afterBack": {
+  "query": "Track",
+  "focus": "result-playable-0",
+  "results": 1
+ },
+ "afterSecondBack": {
+  "heading": "Watch now",
+  "focus": "osk-1-0"
+ }
+}
+--- settingsNav
+{
+ "order": [
+  "settings-sources",
+  "settings-mirror",
+  "frame-view",
+  "frame-language",
+  "frame-quality"
+ ],
+ "top": "frame-menu",
+ "mirror": "Show your phone on the TV\n\nAndroid: open Smart View or Cast / Screen mirroring on the phone and choose this TV.\n\niPhone: open Control Centre, Screen Mirroring, and choose this TV (AirPlay, where the TV supports it).\n\nMirroring shows everything on your phone, including notifications. To show only one"
+}
+--- profiles
+{
+ "before": [
+  "LLORI"
+ ],
+ "added": "Profile KidsTest added.",
+ "pinSaved": "Parental PIN saved.",
+ "switched": "Now watching as KidsTest.",
+ "kidsNote": "Kids profile: KidsTest. Only titles marked suitable for children are shown.",
+ "kidsSearch": {
+  "osk": 0,
+  "input": false
+ },
+ "kidsApps": "Kids profile: KidsTest. Only titles marked suitable for children are shown.",
+ "kidsSports": 2,
+ "kidsMovies": 1,
+ "gate": true,
+ "wrongPin": "Wrong PIN. 4 tries left.",
+ "stillGate": true,
+ "unlocked": "Now watching as LORI.",
+ "removed": "Profile removed.",
+ "pinCleared": "Parental PIN turned off.",
+ "after": [
+  "LLORI"
+ ]
+}
+--- perf
+{
+ "screenMs": {
+  "home": 5,
+  "live": 2,
+  "guide": 1,
+  "sports": 1,
+  "movies": 101,
+  "series": 451,
+  "search": 72,
+  "watchlist": 2,
+  "settings": 2
+ },
+ "focusMove": {
+  "p50": 51,
+  "p95": 146,
+  "max": 150
+ },
+ "longTasks": {
+  "n": 54,
+  "worst": [
+   269,
+   233,
+   231,
+   230,
+   229
+  ]
+ },
+ "frameGapsOver50": 51,
+ "memStart": 10,
+ "memEnd": 10
+}
+--- miniProbe
+{
+ "before": {
+  "state": "PLAYING",
+  "t": 1603
+ },
+ "mini": "ok",
+ "duringMini": {
+  "state": "PLAYING",
+  "t": 5625
+ },
+ "full": "ok",
+ "afterFull": {
+  "state": "PLAYING",
+  "t": 7643
+ },
+ "closed": {
+  "ok": true,
+  "ms": 208
+ },
+ "native": "NONE"
+}

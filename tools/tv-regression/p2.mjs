@@ -92,6 +92,19 @@ const T = {
       const atBack = H.nat().state; await H.press('back', 1, 0); const c = await H.waitFor(() => !H.playerOpen(), 10000, 20);
       await H.sleep(300); r.push({ delay: i * 150, atBack, closed: c.ok, ms: c.ms, native: H.nat().state, focus: H.focus() }); await H.press('back'); }
     return r;`,
+  cancel30: `
+    const delays = [0, 20, 50, 100, 150, 200, 300, 400, 500, 600, 700, 800, 1000, 1200, 1500]; const out = { cycles: [], leaks: 0, notNone: 0 };
+    for (let i = 0; i < 30; i++) {
+      const d = delays[i % delays.length]; await H.openDetails(i % 2 ? 'LORI Test Clip' : 'LORI Track Test'); H.$('details-primary').focus();
+      await H.press('ok', 1, 0); await H.sleep(d); const atBack = H.nat().state; await H.press('back', 1, 0);
+      const c = await H.waitFor(() => !H.playerOpen(), 10000, 20); const seen = new Set(); let maxT = 0;
+      for (let k = 0; k < 20; k++) { await H.sleep(100); const n = H.nat(); seen.add(n.state); if (n.state === 'PLAYING' || n.state === 'READY') maxT = Math.max(maxT, n.t || 0); }
+      const fin = H.nat().state; const leak = seen.has('PLAYING') || seen.has('READY') || seen.has('PAUSED'); if (leak) out.leaks++; if (fin !== 'NONE') out.notNone++;
+      out.cycles.push(d + 'ms:' + atBack + '>' + [...seen].join('/') + (c.ok ? '' : ' OPEN') + (leak ? ' LEAK t=' + maxT : '')); await H.press('back');
+    }
+    await H.openDetails('LORI Test Clip'); H.$('details-primary').focus(); await H.press('ok', 1, 0);
+    out.after = await H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 500, 15000, 50); await H.sleep(500);
+    await H.press('back', 1, 0); await H.waitFor(() => !H.playerOpen(), 10000, 20); await H.sleep(300); out.afterNative = H.nat().state; await H.press('back'); return out;`,
   cycles: `
     const n = Number(window.__cycles || 30), out = { n, ok: 0, fail: [], startMs: [], closeMs: [], mem0: H.mem() };
     for (let i = 0; i < n; i++) {
