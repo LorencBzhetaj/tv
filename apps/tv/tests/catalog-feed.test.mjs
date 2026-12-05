@@ -133,6 +133,5 @@ test('client cache: concurrent lookups keep the LRU index exact and bounded', as
   await s.client.rows();
   await Promise.all([10, 20, 30, 40, 50, 60, 70].map(id => s.client.title(`m:tmdb:${id}`)));
   assert.equal(await s.client.cacheSize(), 4);
-  const stored = (await s.kv.keys?.()) ?? null;
-  if (stored) assert.ok(stored.filter(k => k.startsWith('catalog-client/meta:')).length <= 4, 'no orphaned entries beyond the bound');
+  assert.equal((await s.kv.keys('catalog-client/meta:')).length, 4, 'no orphaned entries beyond the bound');
 });

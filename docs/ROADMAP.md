@@ -179,9 +179,9 @@ Source: competitive investigation 02 (`C:\Users\Krris\lori-research\competitive-
 ### Accepted improvements, placed in existing phases
 | # | Improvement | Class | Phase / module | State |
 |---|---|---|---|---|
-| 1 | Live channel variant merge (canonical key, HD/FHD/4K/RAW rank, manual merge/unmerge, members as fallbacks) | MISS | M4 Live / `live/channel-merge.ts`, Manager | Implemented 2026-12-05 (host tests) |
-| 2 | EPG mapping ladder (manual → tvg-id by priority → exact name → normalised name with +1 awareness → one-edit suggestions only; "guide ran out" fallback) | IMP | M4 / `live/epg-match.ts`, Manager | Implemented 2026-12-05 (host tests) |
-| 3 | Atomic guide store (generation swap, last-known-good, refresh overdue on resume) | MISS | M4 / `live/guide-store.ts` | Implemented 2026-12-05 (host tests) |
+| 1 | Live channel variant merge (canonical key, HD/FHD/4K/RAW rank, manual merge/unmerge, members as fallbacks) | MISS | M4 Live / `live/channel-merge.ts`, Manager | Module + host tests 2026-12-05; not yet wired into the Live screen, zapping or Manager |
+| 2 | EPG mapping ladder (manual → tvg-id by priority → exact name → normalised name with +1 awareness → one-edit suggestions only; "guide ran out" fallback) | IMP | M4 / `live/epg-match.ts`, Manager | Module + host tests 2026-12-05; not yet wired into the Live screen, zapping or Manager |
+| 3 | Atomic guide store (generation swap, last-known-good, refresh overdue on resume) | MISS | M4 / `live/guide-store.ts` | Module + host tests 2026-12-05; not yet wired into the Live screen, zapping or Manager |
 | 4 | Player recovery refinements (started = position advanced ≥ 1 s, live freeze → reload once → next, forward-jump guard, suspend/restore check) | IMP | M2/M4 `player/`, `resolver/` | Planned; needs device verification |
 | 5 | Format learning (profile/codec/container; demote only after 2 independent failures) | IMP | `resolver/ranking.ts` | Planned |
 | 6 | Quality menu from the preflighted HLS master; declared vs measured quality | IMP | `net/media-preflight.ts`, player UI | Planned (needs DEC-24) |
