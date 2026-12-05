@@ -223,6 +223,12 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       rows = f.settingsRows();
       if (s.catalog.attributions.length) { const about = el('section', 'attribution'); about.append(el('h3', '', t('dataSources'))); for (const a of s.catalog.attributions) about.append(el('p', 'muted', a)); f.container.append(about); }
       if (s.sources) { const b = btn('settings-sources', t('manageSources')); b.addEventListener('click', () => { void go('sources'); }); f.container.append(b); rows = [['settings-sources'], ...rows]; }
+      if (!kids) {
+        // Phone mirroring (explicit mode): guidance plus Samsung's own receiver; LORI never captures the phone.
+        const m = el('section', 'mirroring'); m.append(el('h3', '', t('mirrorTitle')), el('p', 'muted', t('mirrorAndroid')), el('p', 'muted', t('mirrorIphone')), el('p', 'muted', t('mirrorPrivacy')));
+        f.container.append(m);
+        if (s.handoff) { const h = s.handoff, b = btn('settings-mirror', t('mirrorOpen')); b.addEventListener('click', async () => { const r = await h.openMirroring(); f.status(r.ok ? t('mirrorOpened') : t('mirrorUnavailable')); }); m.append(b); rows = [...rows, ['settings-mirror']]; }
+      }
     } else if (screen === 'sources' && s.sources) rows = await renderSources(s.sources, mine);
     else if (screen === 'details' && detailsKey) {
       const entry = s.catalog.get(detailsKey);

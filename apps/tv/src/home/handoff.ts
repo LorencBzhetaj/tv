@@ -33,6 +33,8 @@ export function tizenAppCatalog(scope: TizenScope): AppCatalogPort | null {
 
 /** Samsung YouTube app on the UE50M70HAUXXH (observed app list 2026-12-03). */
 export const YOUTUBE_APP_ID = '9Ur5IzDKqV.TizenYouTube';
+/** Samsung's own Screen Mirroring receiver (present on the UE50M70HAUXXH, TV probe 2026-12-04; foreground behaviour after launch unconfirmed). */
+export const SCREEN_MIRRORING_APP_ID = 'org.tizen.ScreenMirroring-app-tv';
 /**
  * Candidate deep-link forms for one exact video (no public Samsung/YouTube document confirms one for the
  * Tizen YouTube app). B is the default: the watch URL as a view operation PLUS the Smart Hub PAYLOAD
@@ -88,6 +90,16 @@ export function createHandoff(port: AppCatalogPort | null) {
       if (deep.reason === 'NOT_INSTALLED') return { ok: false, reason: 'NOT_INSTALLED' };
       const plain = await launchApp(port, installed, { appId: YOUTUBE_APP_ID, appControl: null });
       return plain.ok ? { ok: true, deepLink: false } : { ok: false, reason: 'NOT_OPENABLE' };
+    },
+    /**
+     * Full-phone mirroring (LORI_CAST_SPEC, explicit mode): LORI only opens Samsung's receiver; the phone
+     * starts mirroring with its own OS consent and the stream stays in Samsung's system path.
+     */
+    async openMirroring(): Promise<HandoffResult> {
+      if (!port) return { ok: false, reason: 'NO_PLATFORM' };
+      installed ??= await port.list().catch(() => []);
+      if (!installed.length) { installed = null; return { ok: false, reason: 'APPS_UNKNOWN' }; }
+      return launchApp(port, installed, { appId: SCREEN_MIRRORING_APP_ID, appControl: null });
     },
     /** Called after the TV returns to LORI (apps may have been installed meanwhile). */
     refresh(): void { installed = null; },

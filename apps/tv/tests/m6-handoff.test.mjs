@@ -50,3 +50,12 @@ test('where to watch: provider name → installed app by folded name; never gues
   assert.equal((await h.createHandoff(h.tizenAppCatalog(scope({ denied: true }).scope)).openByName('Netflix')).reason, 'APPS_UNKNOWN');
   assert.equal((await h.createHandoff(null).openByName('Netflix')).reason, 'NO_PLATFORM');
 });
+
+test('phone mirroring: opens Samsung Screen Mirroring only when installed; LORI captures nothing', async () => {
+  const apps = [{ id: h.SCREEN_MIRRORING_APP_ID, name: 'Screen Mirroring' }];
+  const a = scope({ apps });
+  assert.deepEqual(await h.createHandoff(h.tizenAppCatalog(a.scope)).openMirroring(), { ok: true, via: 'launch' });
+  assert.deepEqual(a.calls, [['launch', h.SCREEN_MIRRORING_APP_ID]]);
+  assert.equal((await h.createHandoff(h.tizenAppCatalog(scope({ apps: [{ id: 'X.Y', name: 'Other' }] }).scope)).openMirroring()).reason, 'NOT_INSTALLED');
+  assert.equal((await h.createHandoff(null).openMirroring()).reason, 'NO_PLATFORM');
+});
