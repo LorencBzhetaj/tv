@@ -58,7 +58,10 @@ export function createSessionController(port: AvPlayPort, options: {
 } = {}) {
   const policy = options.policy ?? PROPOSED_POLICY;
   const clock = options.scheduler ?? realScheduler;
-  const rect = options.rect ?? (() => [0, 0, 1920, 1080] as [number, number, number, number]);
+  const fullRect = options.rect ?? (() => [0, 0, 1920, 1080] as [number, number, number, number]);
+  // Mini player (TV_ENHANCEMENTS_SPEC D): a resized surface survives recovery reopens until release.
+  let rectOverride: [number, number, number, number] | null = null;
+  const rect = () => rectOverride ?? fullRect();
 
   let state: ControllerState = 'idle';
   let generation = 0;
@@ -303,7 +306,7 @@ export function createSessionController(port: AvPlayPort, options: {
     if (state === 'stuck') return 'stuck';
     generation++;
     clearTimers();
-    verifying = null;
+    verifying = null; rectOverride = null;
     cancelWaiters();
     setState('releasing');
     const result = await releaseNative();
@@ -342,6 +345,12 @@ export function createSessionController(port: AvPlayPort, options: {
       const target = Math.max(0, Math.min(duration - 1000, position + deltaMs));
       try { port.seekTo(target, () => { lastChangeAt = clock.now(); }, () => { /* Seek failure keeps playback. */ }); } catch { return false; }
       return true;
+    },
+    /** Resize the ONE active surface (mini player); null = full screen. False when nothing plays or the TV refused. */
+    resize(r: [number, number, number, number] | null): boolean {
+      if (state !== 'playing' && state !== 'paused') return false;
+      const prev = rectOverride; rectOverride = r;
+      try { port.setDisplayRect(...rect()); return true; } catch { rectOverride = prev; return false; }
     },
     /** The raw VIDEO track (measured height/codec for source learning); empty when not playing. */
     videoTrack(): AvPlayTrack[] {

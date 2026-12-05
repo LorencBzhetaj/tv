@@ -193,3 +193,26 @@ test('one error parser for every pilot payload shape', () => {
   assert.equal(player.avPlayErrorCode(42), 'unknown');
   assert.equal(player.PROPOSED_POLICY.verified, false, 'timings stay unverified until S1');
 });
+
+test('mini player: one surface resized (never a second stream), kept across states, reset on release; off by default', async () => {
+  const { createMiniPlayer, MINI_RECT } = await loadTs('src/player/mini-player.ts');
+  const s = setup();
+  const rects = []; const orig = s.mock.av.setDisplayRect.bind(s.mock.av);
+  s.mock.av.setDisplayRect = (...r) => { rects.push(r); return orig(...r); };
+  assert.equal(s.controller.resize(MINI_RECT), false, 'nothing plays: refused');
+  assert.equal((await started(s)).ok, true);
+  const covering = [];
+  const off = createMiniPlayer({ enabled: false, resize: r => s.controller.resize(r), covering: v => covering.push(v) });
+  assert.equal(off.shrink(), false); assert.equal(off.state(), 'full');
+  const mini = createMiniPlayer({ enabled: true, resize: r => s.controller.resize(r), covering: v => covering.push(v) });
+  assert.equal(mini.shrink(), true); assert.deepEqual(rects.at(-1), MINI_RECT); assert.deepEqual(covering, [false]);
+  assert.equal(mini.shrink(), false, 'already mini');
+  assert.equal(mini.expand(), true); assert.deepEqual(rects.at(-1), [0, 0, 1920, 1080]); assert.deepEqual(covering, [false, true]);
+  mini.shrink(); assert.equal(await s.controller.release(), 'released');
+  assert.equal(s.controller.resize(MINI_RECT), false, 'released: refused');
+  mini.reset(); assert.equal(mini.state(), 'full');
+  assert.equal((await started(s)).ok, true);
+  assert.deepEqual(rects.at(-1), [0, 0, 1920, 1080], 'next session opens full screen (override cleared on release)');
+  const refuse = createMiniPlayer({ enabled: true, resize: () => false, covering: v => covering.push(v) });
+  assert.equal(refuse.shrink(), false); assert.equal(refuse.state(), 'full', 'TV refused: stays full, playback untouched');
+});

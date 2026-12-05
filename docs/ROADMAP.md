@@ -195,7 +195,9 @@ Source: competitive investigation 02 (`C:\Users\Krris\lori-research\competitive-
 | 12b | Signed live lineup (Manager export → `scripts/sign-lineup.mjs` → TV `live/lineup.ts`: DEC-10 verification, anti-rollback, join with TV-held streams) and series/episode export (Manager episodes → seed → publisher) | IMP | Manager, M4/M5 | Done 2026-12-05 (host-tested). TV-side series playback from publications and loading a lineup into the dev app are next |
 | 13 | EPG programme search; Back restores the exact view and scroll | IMP | `search/`, navigation | Programme search wired 2026-12-05 (host and DOM tested, not yet on the TV): "On TV" in Search over mapped guides; airing first, accent-folded, 24 h window; OK on an airing programme opens the channel, later ones show the start time; never for kids profiles. Back already restores view and scroll |
 
-**Future optional:** Multi-Watch/PiP tiles (second-`<video>` device test first); live pause, recording, NAS, Stalker (user-issued portal only); bundled `<tizen:service>`.
+**Mini player (TV_ENHANCEMENTS_SPEC D), 2026-12-05:** `player/mini-player.ts` coordinator + `SessionController.resize()` (one surface resized to a corner, kept across recovery reopens, cleared on release; never a second stream) — host tested, **flag OFF**, not in the player UI until the device proof MP-1..4 (surface resize, overlays above video, focus, lifecycle/memory). If the proof fails: report BLOCKED and keep return-to-player.
+
+**Future optional:** Multi-Watch/PiP tiles (second-`<video>` device test first; a second simultaneous stream is never played silently); live pause, recording, NAS, Stalker (user-issued portal only); bundled `<tizen:service>`.
 
 **Rejected:**
 - embed aggregation and named "server" menus, including SigmaPlay's nested third-party players;
