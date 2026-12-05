@@ -7,13 +7,19 @@ const T = {
     search: 'Search', searchGo: 'Search', sendTitle: 'Send to TV', sendHint: 'Paste a LORI catalog key. The TV asks before it changes what is playing.', send: 'Send', unpair: 'Unpair this phone',
     invalidCode: 'The code is wrong or has expired.', rateLimited: 'Too many attempts. Try again in {s} s.', tvOffline: 'The TV is not connected.', expired: 'The pairing ended. Pair again.', denied: 'The TV did not allow this phone.',
     sent: 'Sent', sentConfirm: 'Sent. Confirm on the TV.', network: 'Cannot reach the LORI service.', voiceUnavailable: 'Voice search is not supported here. Type your search instead.', listening: 'Listening…',
-    voicePrivacy: 'Voice is recognised by your browser’s speech service.', noResults: 'No results on the TV yet.', invalidKey: 'That is not a LORI catalog key.', tvLine: 'Connected to {tv}', badInput: 'Check what you typed.', scanUnavailable: 'The camera is not available.' },
+    voicePrivacy: 'Voice is recognised by your browser’s speech service.', noResults: 'No results on the TV yet.', invalidKey: 'That is not a LORI catalog key.', tvLine: 'Connected to {tv}', badInput: 'Check what you typed.', scanUnavailable: 'The camera is not available.',
+    open: 'Open', opened: 'Opening on the TV.', tvOfflineBanner: 'The TV is offline. Commands resume when it reconnects.', addSourceTitle: 'Add a source to the TV',
+    addSourceHint: 'Your own playlist or IPTV account. The TV shows the name and host and asks before saving. Nothing is stored on this phone.', sourceKind: 'Type', sourceName: 'Name',
+    sourceUrl: 'Playlist address', sourceServer: 'Server', sourceUser: 'Username', sourcePass: 'Password', addSource: 'Send to TV', sourceSent: 'Sent. Confirm on the TV.' },
   sq: { title: 'LORI Remote', pairTitle: 'Lidhu me televizorin', pairHint: 'Hap LORI TV, zgjidh “Lidh telefonin”, pastaj shkruaj kodin që shfaqet në TV.', code: 'Kodi', deviceName: 'Emri i telefonit', pair: 'Lidh', scan: 'Skano kodin QR', cancel: 'Anulo',
     confirmTitle: 'Konfirmo në televizor', confirmHint: 'Televizori po pyet nëse ta lejojë këtë telefon. Zgjidh “Lejo” në TV.', ok: 'OK', back: 'Prapa', home: 'Kreu', play: 'Luaj', pause: 'Pauzë', stop: 'Ndalo', chUp: 'Kanali +', chDown: 'Kanali −',
     search: 'Kërko', searchGo: 'Kërko', sendTitle: 'Dërgo në TV', sendHint: 'Ngjit një çelës të katalogut LORI. Televizori pyet para se të ndryshojë atë që po luhet.', send: 'Dërgo', unpair: 'Shkëput këtë telefon',
     invalidCode: 'Kodi është i gabuar ose ka skaduar.', rateLimited: 'Shumë përpjekje. Provo përsëri pas {s} s.', tvOffline: 'Televizori nuk është i lidhur.', expired: 'Lidhja përfundoi. Lidhu përsëri.', denied: 'Televizori nuk e lejoi këtë telefon.',
     sent: 'U dërgua', sentConfirm: 'U dërgua. Konfirmo në TV.', network: 'Shërbimi LORI nuk arrihet.', voiceUnavailable: 'Kërkimi me zë nuk mbështetet këtu. Shkruaj kërkimin.', listening: 'Po dëgjoj…',
-    voicePrivacy: 'Zëri njihet nga shërbimi i të folurit i shfletuesit.', noResults: 'Ende asnjë rezultat në TV.', invalidKey: 'Ky nuk është çelës i katalogut LORI.', tvLine: 'Lidhur me {tv}', badInput: 'Kontrollo çfarë shkrove.', scanUnavailable: 'Kamera nuk është e disponueshme.' },
+    voicePrivacy: 'Zëri njihet nga shërbimi i të folurit i shfletuesit.', noResults: 'Ende asnjë rezultat në TV.', invalidKey: 'Ky nuk është çelës i katalogut LORI.', tvLine: 'Lidhur me {tv}', badInput: 'Kontrollo çfarë shkrove.', scanUnavailable: 'Kamera nuk është e disponueshme.',
+    open: 'Hap', opened: 'Po hapet në TV.', tvOfflineBanner: 'Televizori nuk është i lidhur. Komandat vazhdojnë kur të rilidhet.', addSourceTitle: 'Shto një burim në TV',
+    addSourceHint: 'Lista ose llogaria jote IPTV. Televizori tregon emrin dhe hostin dhe pyet para se ta ruajë. Asgjë nuk ruhet në këtë telefon.', sourceKind: 'Lloji', sourceName: 'Emri',
+    sourceUrl: 'Adresa e listës', sourceServer: 'Serveri', sourceUser: 'Përdoruesi', sourcePass: 'Fjalëkalimi', addSource: 'Dërgo në TV', sourceSent: 'U dërgua. Konfirmo në TV.' },
 };
 const $ = id => document.getElementById(id);
 const store = (() => { try { return window.localStorage; } catch { return null; } })();
@@ -73,6 +79,9 @@ async function pair() {
   setToken(r.json.sessionToken); $('code').value = ''; awaitingConfirm = true;
   show('wait'); startPolling();
 }
+let netFails = 0;
+// Coming back to the page (phone unlocked, tab shown) re-checks the session at once.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token) startPolling(); });
 function stopPolling() { if (pollTimer) clearTimeout(pollTimer); pollTimer = null; }
 function startPolling() {
   stopPolling();
@@ -81,8 +90,12 @@ function startPolling() {
     if (r.status === 401) { lost(t(awaitingConfirm ? 'denied' : 'expired')); awaitingConfirm = false; return; }
     if (r.status === 200) {
       tvName = r.json.tvName || 'LORI TV';
-      if (r.json.status === 'active') { awaitingConfirm = false; if ($('view-remote').hidden) { show('remote'); applyLang(); } pollTimer = setTimeout(tick, 15_000); return; }
+      $('tv-offline').hidden = r.json.tvOnline !== false;
+      if (r.json.status === 'active') { awaitingConfirm = false; if ($('view-remote').hidden) { show('remote'); applyLang(); } pollTimer = setTimeout(tick, r.json.tvOnline === false ? 5000 : 15_000); return; }
     }
+    // Network trouble keeps the pairing (the token stays); retries slow down to 30 s.
+    if (r.status === 0) { netFails = Math.min(netFails + 1, 5); $('tv-offline').hidden = $('view-remote').hidden; pollTimer = setTimeout(tick, Math.min(1500 * 2 ** netFails, 30_000)); return; }
+    netFails = 0;
     pollTimer = setTimeout(tick, 1500);
   };
   void tick();
@@ -135,7 +148,9 @@ function renderResults(items) {
     const title = document.createElement('span'); title.className = 't'; title.textContent = it.year ? `${it.title} (${it.year})` : it.title;
     const send = document.createElement('button'); send.type = 'button'; send.textContent = t('send');
     send.addEventListener('click', () => { void command({ type: 'send', workKey: it.workKey }, t('sentConfirm')); });
-    li.append(title, send); list.append(li);
+    const open = document.createElement('button'); open.type = 'button'; open.textContent = t('open'); open.className = 'small';
+    open.addEventListener('click', () => { void command({ type: 'open', workKey: it.workKey }, t('opened')); });
+    li.append(title, open, send); list.append(li);
   }
 }
 async function search(query) {
@@ -184,6 +199,20 @@ $('send').addEventListener('click', () => {
   const key = $('workkey').value.trim();
   if (!isWorkKey(key)) { toast(t('invalidKey')); return; }
   void command({ type: 'send', workKey: key }, t('sentConfirm'));
+});
+// Add a source: fields go to the TV once and are cleared here; nothing is stored on the phone.
+function syncSourceKind() { const x = $('src-kind').value === 'xtream'; $('src-url-row').hidden = x; for (const id of ['src-server-row', 'src-user-row', 'src-pass-row']) $(id).hidden = !x; }
+$('src-kind').addEventListener('change', syncSourceKind); syncSourceKind();
+$('add-source').addEventListener('submit', async e => {
+  e.preventDefault();
+  const kind = $('src-kind').value, name = $('src-name').value.trim();
+  const msg = kind === 'xtream'
+    ? { type: 'add-source', kind, name, server: (() => { try { return new URL($('src-server').value.trim()).origin; } catch { return ''; } })(), username: $('src-user').value, password: $('src-pass').value }
+    : { type: 'add-source', kind, name, url: $('src-url').value.trim() };
+  if (!name || (kind === 'xtream' ? !msg.server || !msg.username || !msg.password : !msg.url)) { toast(t('badInput')); return; }
+  const ok = await command(msg, t('sourceSent'));
+  $('src-pass').value = '';
+  if (ok) for (const id of ['src-name', 'src-url', 'src-server', 'src-user']) $(id).value = '';
 });
 $('unpair').addEventListener('click', () => { void api('POST', 'unpair', {}).finally(() => lost()); });
 

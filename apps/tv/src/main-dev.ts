@@ -4,7 +4,7 @@
 //    Production trust rejects that signature (catalog-service tests), so the key never becomes a
 //    production trust anchor. Rights-pending titles stay metadata-only and no media origin is approved;
 //  - the AVPlay session controller on the TV, or an HTML5 <video> stand-in in a desktop browser.
-import { mountFrame } from './frame';
+import { mountFrame, type FrameApi } from './frame';
 import type { PreferenceStorage } from './preferences';
 import { parseTmdbPart } from './content/tmdb-part';
 import { createCatalogService, loadBundledCatalog, localClips, type CatalogPart } from './app/catalog-service';
@@ -28,6 +28,7 @@ import { createProfileService } from './profiles/profile-service';
 import { selectCredentialStore } from './storage/credentials';
 import { readPreferences } from './preferences';
 import { mountRelayBridge } from './remote/relay-dom';
+import type { RelaySaved } from './remote/relay-client';
 
 declare const __LORI_BUNDLED_CATALOG__: string;
 /** TMDB metadata packaged by `build-dev-stage.mjs --tmdb <dir>` (JSON text, or 'null' when not packaged). */
@@ -91,12 +92,20 @@ async function start(): Promise<void> {
   const apps = appPort ? createAppsService({ port: appPort, kv, selfId: 'LoriDv0001.LORITVDev', profileId: () => profiles.activeId() }) : null;
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { apps?.refresh(); handoff.refresh(); } });
   const catalog = createCatalogService(parts);
+  let frameApi: FrameApi | null = null;
   mountFrame(host, { build: 'dev', live, sources, profiles, apps, handoff, catalog, stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
-    profileId: () => profiles.activeId(), now: () => new Date().toISOString() }, { storage, player, optionalKeys: ['ChannelUp', 'ChannelDown', 'MediaPlayPause', 'MediaPlay', 'MediaPause', ...(__LORI_REMOTE_RELAY__ ? ['ColorF2Yellow'] : [])] });
+    profileId: () => profiles.activeId(), now: () => new Date().toISOString() }, { storage, player, optionalKeys: ['ChannelUp', 'ChannelDown', 'MediaPlayPause', 'MediaPlay', 'MediaPause', ...(__LORI_REMOTE_RELAY__ ? ['ColorF2Yellow'] : [])], expose: api => { frameApi = api; } });
   // LORI Remote (dev flag only). The network gate stays closed (connect-src 'none') until DEC-24.
   if (__LORI_REMOTE_RELAY__) {
     const frameEl = host.querySelector<HTMLElement>('.app-frame');
-    if (frameEl) mountRelayBridge({ frame: frameEl, catalog, origin: __LORI_REMOTE_RELAY__, locale: () => readPreferences(storage).locale, restricted: async () => !!(await profiles.active()).kids });
+    // Session recovery: the relay TV token and approved phones live in the credential store (KeyManager on the TV).
+    const RELAY_HANDLE = 'cred-loriremoterelay';
+    const persist = {
+      load: async () => { const raw = await credentials.get(RELAY_HANDLE).catch(() => null); try { return raw ? JSON.parse(raw) as RelaySaved : null; } catch { return null; } },
+      save: async (v: RelaySaved | null) => { if (v) await credentials.put(RELAY_HANDLE, JSON.stringify(v)); else await credentials.remove(RELAY_HANDLE).catch(() => undefined); },
+    };
+    if (frameEl) mountRelayBridge({ frame: frameEl, catalog, origin: __LORI_REMOTE_RELAY__, locale: () => readPreferences(storage).locale, restricted: async () => !!(await profiles.active()).kids,
+      app: () => frameApi, sources: { addM3u: (n, u) => sources.addM3u(n, u), addXtream: (n, sv, us, pw) => sources.addXtream(n, sv, us, pw) }, persist });
   }
   bootStatus.dataset.state = 'ready';
 }

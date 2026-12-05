@@ -39,6 +39,7 @@
 
   <section id="view-remote" class="view" hidden>
     <p id="tv-line" class="muted small"></p>
+    <p id="tv-offline" class="banner" role="status" hidden data-i18n="tvOfflineBanner">The TV is offline. Commands resume when it reconnects.</p>
     <div class="dpad" role="group" aria-label="Navigation">
       <button type="button" class="pad up" data-nav="up" aria-label="Up">&#9650;</button>
       <button type="button" class="pad left" data-nav="left" aria-label="Left">&#9664;</button>
@@ -77,6 +78,19 @@
       <input id="workkey" class="field" maxlength="200" autocomplete="off" spellcheck="false" placeholder="m:tmdb:10378">
       <button type="button" id="send" class="primary small" data-i18n="send">Send</button>
     </div>
+
+    <h2 data-i18n="addSourceTitle">Add a source to the TV</h2>
+    <p class="muted small" data-i18n="addSourceHint">Your own playlist or IPTV account. The TV shows the name and host and asks before saving. Nothing is stored on this phone.</p>
+    <form id="add-source" class="stack" autocomplete="off">
+      <label><span data-i18n="sourceKind">Type</span>
+        <select id="src-kind" class="field"><option value="m3u">M3U playlist</option><option value="xtream">Xtream account</option></select></label>
+      <label><span data-i18n="sourceName">Name</span><input id="src-name" class="field" maxlength="40" required></label>
+      <label id="src-url-row"><span data-i18n="sourceUrl">Playlist address</span><input id="src-url" class="field" type="url" maxlength="2048" inputmode="url" spellcheck="false"></label>
+      <label id="src-server-row" hidden><span data-i18n="sourceServer">Server</span><input id="src-server" class="field" type="url" maxlength="300" inputmode="url" spellcheck="false" placeholder="https://"></label>
+      <label id="src-user-row" hidden><span data-i18n="sourceUser">Username</span><input id="src-user" class="field" maxlength="128" spellcheck="false" autocapitalize="off"></label>
+      <label id="src-pass-row" hidden><span data-i18n="sourcePass">Password</span><input id="src-pass" class="field" type="password" maxlength="128" autocomplete="new-password"></label>
+      <button type="submit" class="primary" data-i18n="addSource">Send to TV</button>
+    </form>
 
     <button type="button" id="unpair" class="danger" data-i18n="unpair">Unpair this phone</button>
   </section>

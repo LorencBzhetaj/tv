@@ -76,7 +76,7 @@ default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://
   - a 256 MB disk cache plus a state dir (configurable).
 - **Network:**
   - outbound HTTPS to `api.themoviedb.org` and `image.tmdb.org` only;
-  - inbound 443 through a TLS reverse proxy to `127.0.0.1:8787`. The service refuses public binding without `--allow-public-bind`.
+  - inbound 443 through a TLS reverse proxy to `127.0.0.1:8789`. The service refuses public binding without `--allow-public-bind`.
 - **Secrets:** the TMDB token file and the signing key file live outside any web root, owned by the service user, mode 0600. Neither is ever logged.
 - **Operations:** a systemd unit running as a dedicated user, plus log rotation.
 

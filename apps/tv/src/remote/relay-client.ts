@@ -20,7 +20,14 @@ export type RelayMsg =
   | { type: 'playback'; action: 'play' | 'pause' | 'stop' | 'ch+' | 'ch-' }
   | { type: 'playback'; action: 'seek'; seconds: number }
   | { type: 'search'; query: string }
-  | { type: 'send'; workKey: string };
+  | { type: 'send'; workKey: string }
+  | { type: 'open'; workKey: string }
+  | { type: 'add-source'; kind: 'm3u'; name: string; url: string }
+  | { type: 'add-source'; kind: 'xtream'; name: string; server: string; username: string; password: string };
+export type SourceRequest = Extract<RelayMsg, { type: 'add-source' }>;
+/** What the TV remembers to recover after a restart: its relay token and the phones it approved. */
+export interface RelaySaved { token: string; sessions: Array<{ id: string; deviceName: string }> }
+export interface RelayPersist { load(): Promise<RelaySaved | null>; save(v: RelaySaved | null): Promise<void> }
 export interface ResultItem { workKey: string; title: string; year: number | null; kind: 'movie' | 'series' | 'episode' | 'channel' }
 export type RelayEventName = 'ready' | 'pair-request' | 'command' | 'session-ended' | 'closed';
 export interface RelayEvent { event: RelayEventName; data: unknown }
@@ -36,6 +43,9 @@ export interface RelayTransport {
   revoke(sessionId?: string): Promise<number>;
   results(sessionId: string, query: string, items: ResultItem[]): Promise<void>;
   logout(): Promise<void>;
+  /** The current TV token (for session recovery) and restoring a saved one. */
+  token(): string | null;
+  restore(token: string): void;
 }
 export interface RelayTarget {
   /** Feeds one action through the app's normal remote-input path. */
@@ -48,15 +58,21 @@ export interface RelayTarget {
   lookup(workKey: string): { title: string } | null;
   /** Called only after the on-screen confirmation. */
   openWork(workKey: string): void;
+  /** Direct navigation to a title's Details (no playback change). False when the title is unknown. */
+  openDetails(workKey: string): boolean;
+  /** Saves a source the user confirmed on the TV. Secrets go to the TV credential store only. */
+  addSource(req: SourceRequest): Promise<{ ok: true } | { ok: false; error: string }>;
   /** True when the active profile is a kids profile (fail closed). */
   restricted(): Promise<boolean>;
 }
-export type RelayNotice = 'paired' | 'denied' | 'ended' | 'unknownItem' | 'restricted' | 'offline' | 'opened';
+export type RelayNotice = 'paired' | 'denied' | 'ended' | 'unknownItem' | 'restricted' | 'offline' | 'online' | 'opened' | 'sourceAdded' | 'sourceFailed' | 'expired';
 export interface RelayUi {
   showCode(code: string, qrText: string, expiresAt: number, onClose: () => void): void;
   hideCode(): void;
   confirmPair(deviceName: string): Promise<boolean>;
   confirmSend(title: string, deviceName: string): Promise<boolean>;
+  /** Shows the source name, kind and host only (never the path, query or credentials). */
+  confirmSource(name: string, kind: 'm3u' | 'xtream', host: string, deviceName: string): Promise<boolean>;
   notice(kind: RelayNotice, detail?: string): void;
 }
 
@@ -77,13 +93,42 @@ export function parseRelayCommand(x: unknown): RelayMsg | null {
     return q && [...q].length <= 80 && !UNSAFE_TEXT.test(q) ? { type: 'search', query: q } : null;
   }
   if (x.type === 'send' && exact(x, ['type', 'workKey']) && isWorkKey(x.workKey)) return { type: 'send', workKey: x.workKey as string };
+  if (x.type === 'open' && exact(x, ['type', 'workKey']) && isWorkKey(x.workKey)) return { type: 'open', workKey: x.workKey as string };
+  if (x.type === 'add-source' && typeof x.name === 'string') {
+    const name = x.name.normalize('NFC').trim();
+    if (!name || [...name].length > 40 || UNSAFE_TEXT.test(name)) return null;
+    const url = (v: unknown, originOnly: boolean): string | null => {
+      if (typeof v !== 'string' || v.length > 2048 || UNSAFE_TEXT.test(v)) return null;
+      let u: URL; try { u = new URL(v); } catch { return null; }
+      if ((u.protocol !== 'https:' && u.protocol !== 'http:') || u.username || u.password || u.hash) return null;
+      return originOnly ? (u.pathname === '/' && !u.search ? u.origin : null) : u.href;
+    };
+    const secret = (v: unknown) => (typeof v === 'string' && v.length >= 1 && v.length <= 128 && !UNSAFE_TEXT.test(v) ? v : null);
+    if (x.kind === 'm3u' && exact(x, ['type', 'kind', 'name', 'url'])) { const u = url(x.url, false); return u ? { type: 'add-source', kind: 'm3u', name, url: u } : null; }
+    if (x.kind === 'xtream' && exact(x, ['type', 'kind', 'name', 'server', 'username', 'password'])) {
+      const server = url(x.server, true), username = secret(x.username), password = secret(x.password);
+      return server && username && password ? { type: 'add-source', kind: 'xtream', name, server, username, password } : null;
+    }
+  }
   return null;
 }
 
 interface SessionInfo { deviceName: string }
 
-export function createRelayClient(o: { transport: RelayTransport; target: RelayTarget; ui: RelayUi; relayOrigin: string; tvName?: string }) {
+export function createRelayClient(o: { transport: RelayTransport; target: RelayTarget; ui: RelayUi; relayOrigin: string; tvName?: string;
+  /** Session recovery across app restarts (dev: the TV credential store). */
+  persist?: RelayPersist;
+  /** Reconnect scheduling after the relay stream gave up (backoff 2 s → 60 s). */
+  setTimer?: (fn: () => void, ms: number) => unknown }) {
   const approved = new Map<string, SessionInfo>();
+  let offline = false, retryMs = 2000, retrying = false;
+  const save = () => { const token = o.transport.token(); void o.persist?.save(token ? { token, sessions: [...approved].map(([id, v]) => ({ id, deviceName: v.deviceName })) } : null).catch(() => undefined); };
+  function scheduleReconnect(): void {
+    if (retrying || !o.setTimer || !registered) return;
+    retrying = true;
+    o.setTimer(() => { retrying = false; ensureConnected().catch(() => scheduleReconnect()); }, retryMs);
+    retryMs = Math.min(retryMs * 2, 60_000);
+  }
   const prompted = new Set<string>(); // pair requests already answered or on screen (a reconnect may repeat them)
   let modal = false, closer: (() => void) | null = null, connecting: Promise<void> | null = null, dropped = 0;
   const qrText = (code: string) => `${o.relayOrigin}/#pair=${code}`;
@@ -109,7 +154,7 @@ export function createRelayClient(o: { transport: RelayTransport; target: RelayT
     if (modal) { await o.transport.decide(sessionId, false).catch(() => false); return; }
     const allow = await withModal(() => o.ui.confirmPair(deviceName), false);
     const ok = await o.transport.decide(sessionId, allow).catch(() => false);
-    if (allow && ok) { approved.set(sessionId, { deviceName }); o.ui.notice('paired', deviceName); }
+    if (allow && ok) { approved.set(sessionId, { deviceName }); save(); o.ui.notice('paired', deviceName); }
     else o.ui.notice('denied', deviceName);
   }
 
@@ -140,6 +185,31 @@ export function createRelayClient(o: { transport: RelayTransport; target: RelayT
         if (yes && approved.has(data.sessionId)) { t.openWork(msg.workKey); o.ui.notice('opened', item.title); }
         return;
       }
+      case 'open': {
+        // Navigation only. While something plays, leaving the player needs the same confirmation as Send.
+        if (await t.restricted()) { o.ui.notice('restricted'); return; }
+        const item = t.lookup(msg.workKey);
+        if (!item) { o.ui.notice('unknownItem'); return; }
+        if (t.playerActive()) {
+          const yes = await withModal(() => o.ui.confirmSend(item.title, session.deviceName), false);
+          if (!yes || !approved.has(data.sessionId)) return;
+          t.key('back');
+        }
+        if (!t.openDetails(msg.workKey)) o.ui.notice('unknownItem');
+        return;
+      }
+      case 'add-source': {
+        // Kids profiles cannot add sources. The TV shows name, kind and host; nothing secret is displayed,
+        // logged or sent back to the phone. Only the TV's own remote can confirm.
+        if (await t.restricted()) { o.ui.notice('restricted'); return; }
+        let host = '';
+        try { host = new URL(msg.kind === 'm3u' ? msg.url : msg.server).host; } catch { return; }
+        const yes = await withModal(() => o.ui.confirmSource(msg.name, msg.kind, host, session.deviceName), false);
+        if (!yes || !approved.has(data.sessionId)) return;
+        const r = await t.addSource(msg).catch(() => ({ ok: false as const, error: 'FAILED' }));
+        if (r.ok) o.ui.notice('sourceAdded', msg.name); else o.ui.notice('sourceFailed', r.error);
+        return;
+      }
     }
   }
 
@@ -148,12 +218,19 @@ export function createRelayClient(o: { transport: RelayTransport; target: RelayT
       case 'pair-request': return onPairRequest(e.data);
       case 'command': return onCommand(e.data);
       case 'session-ended':
-        if (plain(e.data) && typeof e.data.sessionId === 'string' && approved.delete(e.data.sessionId)) o.ui.notice('ended');
+        if (plain(e.data) && typeof e.data.sessionId === 'string' && approved.delete(e.data.sessionId)) { save(); o.ui.notice('ended'); }
         return;
       case 'ready': {
         // The stream may open after a phone already submitted the code (its pair-request was emitted to
         // nobody): pending sessions are prompted now. Live sessions this TV did not approve are revoked.
         const list = plain(e.data) && Array.isArray(e.data.sessions) ? e.data.sessions : [];
+        if (offline) { offline = false; o.ui.notice('online'); }
+        retryMs = 2000;
+        // Recovery: phones approved earlier that the relay no longer knows (expired, relay restart) are forgotten.
+        const live = new Set(list.filter(plain).map(s => s.sessionId));
+        let changed = false;
+        for (const id of [...approved.keys()]) if (!live.has(id)) { approved.delete(id); changed = true; }
+        if (changed) save();
         for (const s of list) {
           if (!plain(s) || typeof s.sessionId !== 'string') continue;
           if (s.status === 'active' && !approved.has(s.sessionId)) await o.transport.revoke(s.sessionId).catch(() => 0);
@@ -161,7 +238,9 @@ export function createRelayClient(o: { transport: RelayTransport; target: RelayT
         }
         return;
       }
-      case 'closed': closer = null; approved.clear(); o.ui.notice('offline'); return;
+      // The stream gave up (relay or network down). Approved phones are kept; the client reconnects with
+      // backoff and the next 'ready' reconciles them. Only the relay can end a session.
+      case 'closed': closer = null; if (!offline) { offline = true; o.ui.notice('offline'); } scheduleReconnect(); return;
     }
   }
 
@@ -171,12 +250,33 @@ export function createRelayClient(o: { transport: RelayTransport; target: RelayT
     async startPairing(): Promise<void> {
       if (modal) return;
       const code = registered ? await o.transport.newCode() : await o.transport.register(o.tvName ?? 'LORI TV');
-      registered = true;
+      registered = true; save();
       await ensureConnected();
       o.ui.showCode(code.code, qrText(code.code), code.codeExpiresAt, () => { o.ui.hideCode(); void o.transport.cancelCode().catch(() => undefined); });
     },
-    async revokeAll(): Promise<void> { await o.transport.revoke(); approved.clear(); },
-    async stop(): Promise<void> { closer?.(); closer = null; approved.clear(); if (registered) await o.transport.logout().catch(() => undefined); registered = false; },
+    async revokeAll(): Promise<void> { await o.transport.revoke(); approved.clear(); save(); },
+    /** Device management: disconnect one phone. */
+    async revoke(sessionId: string): Promise<boolean> {
+      if (!approved.has(sessionId)) return false;
+      await o.transport.revoke(sessionId); approved.delete(sessionId); save(); return true;
+    },
+    /**
+     * Session recovery after an app restart: restores the saved TV token and approved phones and reconnects.
+     * A token the relay refuses (expired, relay restarted) clears the saved state; the user pairs again.
+     */
+    async resume(): Promise<'resumed' | 'none' | 'expired' | 'offline'> {
+      const saved = await o.persist?.load().catch(() => null);
+      if (!saved || typeof saved.token !== 'string' || !Array.isArray(saved.sessions)) return 'none';
+      o.transport.restore(saved.token); registered = true;
+      for (const s of saved.sessions.slice(0, 8)) if (typeof s?.id === 'string' && typeof s.deviceName === 'string') approved.set(s.id, { deviceName: s.deviceName.slice(0, 40) });
+      try { await ensureConnected(); return 'resumed'; }
+      catch (e) {
+        if (/RELAY_40[13]/.test(String((e as Error)?.message))) { approved.clear(); registered = false; await o.persist?.save(null).catch(() => undefined); o.ui.notice('expired'); return 'expired'; }
+        offline = true; scheduleReconnect(); return 'offline';
+      }
+    },
+    async stop(): Promise<void> { closer?.(); closer = null; approved.clear(); if (registered) await o.transport.logout().catch(() => undefined); registered = false; await o.persist?.save(null).catch(() => undefined); },
+    online: () => !offline && !!closer,
     handle,
     sessions: () => [...approved.entries()].map(([id, s]) => ({ id, deviceName: s.deviceName })),
     dropped: () => dropped,
@@ -233,5 +333,7 @@ export function createFetchTransport(origin: string, deps: { fetch: Fetchish; Ev
     async revoke(sessionId) { const j = await call('revoke', sessionId === undefined ? {} : { sessionId }); return typeof j.revoked === 'number' ? j.revoked : 0; },
     async results(sessionId, query, items) { await call('results', { sessionId, query, items }); },
     async logout() { if (token) await call('logout'); token = null; },
+    token: () => token,
+    restore(t) { token = t; },
   };
 }

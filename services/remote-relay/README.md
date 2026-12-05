@@ -3,7 +3,7 @@
 Pairs a phone (the `apps/remote` PWA) with one LORI TV and forwards validated remote commands to that TV over Server-Sent Events. `node:http` only, no dependencies, memory-only state. **Not deployed**: no VPS, no production network activation.
 
 ```
-node services/remote-relay/bin/relay.mjs --port 8787            # http://127.0.0.1:8787/ serves the PWA
+node services/remote-relay/bin/relay.mjs --port 8788            # http://127.0.0.1:8788/ serves the PWA
 node --test services/remote-relay/tests/*.test.mjs
 ```
 
@@ -27,3 +27,11 @@ node --test services/remote-relay/tests/*.test.mjs
 - Single process: a multi-instance deployment needs shared state.
 - Plain HTTP: put TLS in front before anything leaves loopback.
 - Voice search uses the phone browser's Web Speech service, which may send audio to the browser vendor. The PWA says so when listening.
+
+## Local ports
+The local services listen on separate default ports, so they can run side by side:
+- LORI Manager: 8787.
+- Remote relay: 8788.
+- Catalog API: 8789.
+
+Each one accepts `--port`.

@@ -10,7 +10,7 @@ import { createCatalogApi } from './api.mjs';
 import { openBoundedCache } from './bounded-cache.mjs';
 import { loadSigner } from './signer.mjs';
 
-export const DEFAULT_PORT = 8787;
+export const DEFAULT_PORT = 8789;
 export const DEFAULT_CACHE_DIR = path.join(os.homedir(), '.lori', 'cache', 'catalog-api');
 const LOOPBACK = new Set(['127.0.0.1', '::1', 'localhost']);
 const REPO = path.resolve(import.meta.dirname, '../../..');

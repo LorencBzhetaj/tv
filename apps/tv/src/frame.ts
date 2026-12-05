@@ -9,7 +9,10 @@ import { createPlayerView, type PlayerHost } from './app/player-view';
 
 export interface FrameOptions { storage?: PreferenceStorage | undefined; onExit?: ()=>boolean; player?: PlayerHost;
   /** Optional remote keys to register (needs the tv.inputdevice privilege; dev identity only, 2026-12-03). */
-  optionalKeys?: readonly string[] }
+  optionalKeys?: readonly string[];
+  /** Narrow app hooks for dev-only integrations (LORI Remote): open a title's Details through normal navigation. */
+  expose?: (api: FrameApi) => void }
+export interface FrameApi { openDetails(workKey: string): boolean; screen(): string }
 
 export function mountFrame(host: HTMLElement, services: AppServices, options: FrameOptions = {}): ()=>void {
   const storage = options.storage, onExit = options.onExit ?? requestApplicationExit;
@@ -207,5 +210,6 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
   // Chrome-only Home scope until the first screen render resolves its data.
   focus.register({id:'screen-home',initial:'frame-menu',fallback:'frame-menu',scrollers,nodes:chrome('screen-home',undefined,'home')});focus.activate('screen-home');
   void screens.go('home');
+  options.expose?.({ openDetails: key => { if (!services.catalog.get(key as never)) return false; if (menuOpen) setMenu(false); void screens.go('details', key as never); return true; }, screen: () => screens.screen() });
   return ()=>{observer?.disconnect();disposeInput();optionalKeys.dispose();window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',resumeFocus);frame.removeEventListener('focusin',syncFocus);focus.clear();frame.remove();};
 }

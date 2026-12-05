@@ -139,7 +139,7 @@ Fixes after review:
   - the TV confirms on screen before a phone is active; sessions expire after 8 h, and the TV can revoke one or all;
   - per-IP, global-pairing, per-session and per-TV rate limits; hashed secrets with constant-time comparison;
   - strict schemas (nav, playback, search, Send to TV = WorkKey only); SSE plus POST delivery, scoped to one TV.
-  - Run it with `node services/remote-relay/bin/relay.mjs` (127.0.0.1:8787).
+  - Run it with `node services/remote-relay/bin/relay.mjs` (127.0.0.1:8788).
 - **Phone PWA** `apps/remote`:
   - pairing by code, or QR scan where `BarcodeDetector` exists;
   - D-pad, playback keys, typed search plus Web Speech voice (feature-detected), results with Send, and paste-a-WorkKey Send;

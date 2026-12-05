@@ -10,6 +10,20 @@ export const MAX_NAME = 40;
 export const MAX_TITLE = 120;
 export const MAX_RESULTS = 20;
 export const MAX_SEEK_SECONDS = 3600;
+export const SOURCE_KINDS = Object.freeze(['m3u', 'xtream']);
+export const MAX_URL = 2048;
+export const MAX_SECRET = 128;
+// Passwords may hold any printable character; only controls and bidi/line separators are refused.
+const UNSAFE_SECRET = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
+const secret = v => typeof v === 'string' && v.length >= 1 && v.length <= MAX_SECRET && !UNSAFE_SECRET.test(v) ? v : null;
+/** http(s) URL without userinfo or fragment, at most MAX_URL characters. The TV applies its own, stricter rules. */
+function sourceUrl(v, originOnly) {
+  if (typeof v !== 'string' || v.length > MAX_URL || UNSAFE_TEXT.test(v)) return null;
+  let u; try { u = new URL(v); } catch { return null; }
+  if ((u.protocol !== 'https:' && u.protocol !== 'http:') || u.username || u.password || u.hash) return null;
+  if (originOnly) return u.pathname === '/' && !u.search ? u.origin : null;
+  return u.href;
+}
 
 const isPlain = x => x !== null && typeof x === 'object' && !Array.isArray(x) && (Object.getPrototypeOf(x) === Object.prototype || Object.getPrototypeOf(x) === null);
 const keysAre = (x, allowed) => { const k = Object.keys(x); return k.length === allowed.length && allowed.every(a => Object.hasOwn(x, a)); };
@@ -71,6 +85,24 @@ export function validateCommand(x) {
     case 'send':
       if (!keysAre(x, ['type', 'workKey']) || !isWorkKey(x.workKey)) return fail('SCHEMA');
       return { ok: true, msg: Object.freeze({ type: 'send', workKey: x.workKey }) };
+    case 'open':
+      // Direct navigation to a title's Details on the TV (no playback change). A WorkKey only.
+      if (!keysAre(x, ['type', 'workKey']) || !isWorkKey(x.workKey)) return fail('SCHEMA');
+      return { ok: true, msg: Object.freeze({ type: 'open', workKey: x.workKey }) };
+    case 'add-source': {
+      // Add a source from the phone (roadmap item 10). The TV asks before saving; secrets are forwarded
+      // once, never stored or logged here, and never sent back to any phone.
+      if (!SOURCE_KINDS.includes(x.kind)) return fail('SCHEMA');
+      const name = cleanText(x.name, MAX_NAME);
+      if (!name) return fail('SCHEMA');
+      if (x.kind === 'm3u') {
+        const url = keysAre(x, ['type', 'kind', 'name', 'url']) ? sourceUrl(x.url, false) : null;
+        return url ? { ok: true, msg: Object.freeze({ type: 'add-source', kind: 'm3u', name, url }) } : fail('SCHEMA');
+      }
+      if (!keysAre(x, ['type', 'kind', 'name', 'server', 'username', 'password'])) return fail('SCHEMA');
+      const server = sourceUrl(x.server, true), username = secret(x.username), password = secret(x.password);
+      return server && username && password ? { ok: true, msg: Object.freeze({ type: 'add-source', kind: 'xtream', name, server, username, password }) } : fail('SCHEMA');
+    }
     default: return fail('SCHEMA');
   }
 }

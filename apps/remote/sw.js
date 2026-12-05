@@ -1,6 +1,6 @@
 // LORI Remote service worker: caches the app SHELL only. API calls (/api/...) always go to the
 // network and are never cached, so no token, code or command is ever stored by the worker.
-const CACHE = 'lori-remote-shell-v1';
+const CACHE = 'lori-remote-shell-v2';
 const SHELL = ['/', '/index.html', '/app.js', '/app.css', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', event => {

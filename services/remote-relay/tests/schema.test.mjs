@@ -51,3 +51,24 @@ test('rate limiter refills over time and bounds its key table', () => {
   for (const k of ['b', 'c', 'd', 'e']) l.take(k);
   assert.equal(l.size, 3);
 });
+
+test('open (direct WorkKey navigation) and add-source (TV-confirmed) commands: exact shapes, no userinfo, origin-only Xtream server', () => {
+  assert.deepEqual(validateCommand({ type: 'open', workKey: 'm:tmdb:603' }).msg, { type: 'open', workKey: 'm:tmdb:603' });
+  assert.equal(validateCommand({ type: 'open', workKey: 'https://x.example/' }).ok, false);
+  assert.equal(validateCommand({ type: 'open', workKey: 'm:tmdb:603', extra: 1 }).ok, false);
+  assert.deepEqual(validateCommand({ type: 'add-source', kind: 'm3u', name: ' My list ', url: 'https://lists.example/a.m3u?k=1' }).msg, { type: 'add-source', kind: 'm3u', name: 'My list', url: 'https://lists.example/a.m3u?k=1' });
+  assert.deepEqual(validateCommand({ type: 'add-source', kind: 'xtream', name: 'IPTV', server: 'https://iptv.example', username: 'u', password: 'p w!' }).msg,
+    { type: 'add-source', kind: 'xtream', name: 'IPTV', server: 'https://iptv.example', username: 'u', password: 'p w!' });
+  for (const bad of [
+    { type: 'add-source', kind: 'm3u', name: 'X', url: 'https://u:p@lists.example/a.m3u' },
+    { type: 'add-source', kind: 'm3u', name: 'X', url: 'javascript:alert(1)' },
+    { type: 'add-source', kind: 'm3u', name: 'X', url: 'https://lists.example/a.m3u#frag' },
+    { type: 'add-source', kind: 'm3u', name: 'X', url: 'https://lists.example/' + 'a'.repeat(2100) },
+    { type: 'add-source', kind: 'm3u', name: '', url: 'https://lists.example/a.m3u' },
+    { type: 'add-source', kind: 'xtream', name: 'X', server: 'https://iptv.example/player_api.php', username: 'u', password: 'p' },
+    { type: 'add-source', kind: 'xtream', name: 'X', server: 'https://iptv.example', username: 'u', password: 'a‮b' },
+    { type: 'add-source', kind: 'xtream', name: 'X', server: 'https://iptv.example', username: 'u', password: 'x'.repeat(129) },
+    { type: 'add-source', kind: 'xtream', name: 'X', server: 'https://iptv.example', username: 'u' },
+    { type: 'add-source', kind: 'jellyfin', name: 'X', url: 'https://a.example' },
+  ]) assert.equal(validateCommand(bad).ok, false, JSON.stringify(bad).slice(0, 80));
+});

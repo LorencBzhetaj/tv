@@ -66,27 +66,31 @@ test('command schema matches the relay: same WorkKey rules, no URLs, exact shape
   assert.throws(() => remoteRelayOrigin('http://192.168.1.10:8787'), /LORI_REMOTE_RELAY/);
 });
 
-function fakes({ allowPair = true, allowSend = true, kids = false, player = false } = {}) {
+function fakes({ allowPair = true, allowSend = true, allowSource = true, kids = false, player = false, persist, connectFails = null } = {}) {
+  const timers = [], added = [];
+  let tvToken = null;
   const calls = [], notices = [], decisions = [], results = [], revoked = [];
   let emit = null;
   const transport = {
     async register() { return { code: 'ABCD2345', codeExpiresAt: 1 }; }, async newCode() { return { code: 'EFGH2345', codeExpiresAt: 2 }; }, async cancelCode() {},
-    async connect(on) { emit = on; return () => { emit = null; }; },
+    async connect(on) { if (connectFails) throw new Error(connectFails); emit = on; return () => { emit = null; }; },
     async decide(id, allow) { decisions.push([id, allow]); return true; }, async revoke(id) { revoked.push(id); return 1; },
     async results(id, q, items) { results.push([id, q, items]); }, async logout() {},
+    token: () => tvToken ?? 'tv.t1.secret', restore(t) { tvToken = t; },
   };
   let pairAnswer = null;
   const ui = {
     shown: null, showCode(code, qrText) { this.shown = { code, qrText }; }, hideCode() { this.shown = null; },
-    confirmPair: () => new Promise(r => { pairAnswer = r; }), confirmSend: async () => allowSend, notice: (k, d) => notices.push([k, d]),
+    confirmPair: () => new Promise(r => { pairAnswer = r; }), confirmSend: async () => allowSend, confirmSource: async (...a) => { calls.push(['confirmSource', ...a]); return allowSource; }, notice: (k, d) => notices.push([k, d]),
   };
   const target = {
     key: a => calls.push(['key', a]), home: () => calls.push(['home']), playerActive: () => player, seek: s => calls.push(['seek', s]),
     search: q => { calls.push(['search', q]); return [{ workKey: 'm:tmdb:1', title: 'Big Buck Bunny', year: 2008, kind: 'movie' }]; },
     lookup: k => (k === 'm:tmdb:1' ? { title: 'Big Buck Bunny' } : null), openWork: k => calls.push(['open', k]), restricted: async () => kids,
+    openDetails: k => { calls.push(['details', k]); return k === 'm:tmdb:1'; }, addSource: async req => { added.push(req); return { ok: true }; },
   };
-  const client = rc.createRelayClient({ transport, target, ui, relayOrigin: 'https://relay.example' });
-  return { client, ui, calls, notices, decisions, results, revoked, fire: (event, data) => emit({ event, data }), answerPair: v => pairAnswer(v), allowPair };
+  const client = rc.createRelayClient({ transport, target, ui, relayOrigin: 'https://relay.example', ...(persist ? { persist } : {}), setTimer: (fn, ms) => timers.push([fn, ms]) });
+  return { client, ui, calls, notices, decisions, results, revoked, timers, added, transport, fire: (event, data) => emit({ event, data }), answerPair: v => pairAnswer(v), allowPair };
 }
 
 test('pairing: code and QR are shown on request, and a phone is accepted only by the on-screen Allow', async () => {
@@ -163,6 +167,84 @@ test('revocation and reconnects: ended sessions stop at once; unknown live sessi
   f.answerPair(true); await settle();
   assert.deepEqual(f.decisions.at(-1), ['p', true]);
   assert.equal(f.decisions.filter(d => d[0] === 'p').length, 1);
+});
+
+test('direct WorkKey navigation: Details open at once; while playing the TV asks first; kids and unknown titles refused', async () => {
+  const f = await paired();
+  cmd(f, { type: 'open', workKey: 'm:tmdb:1' }); await settle();
+  assert.deepEqual(f.calls.at(-1), ['details', 'm:tmdb:1']);
+  cmd(f, { type: 'open', workKey: 'm:tmdb:999' }); await settle();
+  assert.equal(f.notices.at(-1)[0], 'unknownItem');
+  cmd(f, { type: 'open', workKey: 'https://evil.example/x' }); await settle();
+  assert.equal(f.calls.filter(c => c[0] === 'details').length, 1, 'URLs never navigate');
+  const p = await paired({ player: true, allowSend: false });
+  cmd(p, { type: 'open', workKey: 'm:tmdb:1' }); await settle();
+  assert.ok(!p.calls.some(c => c[0] === 'details' || (c[0] === 'key' && c[1] === 'back')), 'declined: the player keeps playing');
+  const p2 = await paired({ player: true });
+  cmd(p2, { type: 'open', workKey: 'm:tmdb:1' }); await settle();
+  assert.deepEqual(p2.calls.slice(-2), [['key', 'back'], ['details', 'm:tmdb:1']], 'confirmed: player closes, then Details');
+  const k = await paired({ kids: true });
+  cmd(k, { type: 'open', workKey: 'm:tmdb:1' }); await settle();
+  assert.equal(k.notices.at(-1)[0], 'restricted');
+});
+
+test('add source from phone: the TV shows name, kind and host only; saves after its own confirmation; secrets never echoed', async () => {
+  const SECRET = 'Pa55-w0rd-Zq9!', LIST = 'https://lists.example/my.m3u?key=plist_ab12cd34ef56';
+  const f = await paired();
+  cmd(f, { type: 'add-source', kind: 'xtream', name: 'My IPTV', server: 'https://iptv.example', username: 'lori-user', password: SECRET }); await settle();
+  assert.deepEqual(f.calls.at(-1), ['confirmSource', 'My IPTV', 'xtream', 'iptv.example', 'Pixel']);
+  assert.deepEqual(f.added, [{ type: 'add-source', kind: 'xtream', name: 'My IPTV', server: 'https://iptv.example', username: 'lori-user', password: SECRET }]);
+  cmd(f, { type: 'add-source', kind: 'm3u', name: 'Playlist', url: LIST }); await settle();
+  assert.deepEqual(f.calls.at(-1), ['confirmSource', 'Playlist', 'm3u', 'lists.example', 'Pixel'], 'no path or query on screen');
+  const seen = JSON.stringify([f.notices, f.results, f.calls]);
+  assert.ok(!seen.includes(SECRET) && !seen.includes('plist_ab12cd34ef56'), 'secrets appear nowhere but the saved source');
+  for (const bad of [{ type: 'add-source', kind: 'm3u', name: 'X', url: 'https://u:p@lists.example/x.m3u' }, { type: 'add-source', kind: 'm3u', name: 'X', url: 'ftp://lists.example/x' },
+    { type: 'add-source', kind: 'xtream', name: 'X', server: 'https://iptv.example/path', username: 'u', password: 'p' }, { type: 'add-source', kind: 'jellyfin', name: 'X', url: 'https://a.example' }])
+    assert.equal(rc.parseRelayCommand(bad), null, JSON.stringify(bad));
+  const no = await paired({ allowSource: false });
+  cmd(no, { type: 'add-source', kind: 'm3u', name: 'Playlist', url: LIST }); await settle();
+  assert.deepEqual(no.added, [], 'declined on the TV: nothing saved');
+  const kids = await paired({ kids: true });
+  cmd(kids, { type: 'add-source', kind: 'm3u', name: 'Playlist', url: LIST }); await settle();
+  assert.deepEqual(kids.added, []); assert.equal(kids.notices.at(-1)[0], 'restricted');
+});
+
+test('reconnect: a dropped stream keeps approved phones, retries with backoff, and the next ready reconciles them', async () => {
+  const f = await paired();
+  f.fire('closed', { reason: 'offline' }); await settle();
+  assert.equal(f.notices.at(-1)[0], 'offline'); assert.equal(f.client.sessions().length, 1, 'phone kept');
+  assert.equal(f.timers.length, 1); assert.equal(f.timers[0][1], 2000);
+  f.fire('closed', { reason: 'offline' }); await settle();
+  assert.equal(f.timers.length, 1, 'one pending retry at a time');
+  f.timers.shift()[0](); await settle();
+  f.fire('ready', { tvId: 't', sessions: [{ sessionId: 's1', deviceName: 'Pixel', status: 'active' }] }); await settle();
+  assert.equal(f.notices.at(-1)[0], 'online'); assert.deepEqual(f.revoked, [], 'own phone not revoked after reconnect');
+  cmd(f, { type: 'nav', key: 'ok' }); await settle();
+  assert.deepEqual(f.calls.at(-1), ['key', 'ok']);
+  f.fire('ready', { tvId: 't', sessions: [] }); await settle();
+  assert.equal(f.client.sessions().length, 0, 'a session the relay forgot is dropped');
+});
+
+test('session recovery and device management: restart resumes saved phones; a refused token clears them; one phone can be disconnected', async () => {
+  let saved = null;
+  const persist = { load: async () => saved, save: async v => { saved = v; } };
+  const f = await paired({ persist });
+  assert.deepEqual(saved, { token: 'tv.t1.secret', sessions: [{ id: 's1', deviceName: 'Pixel' }] });
+  // App restart: a new client with the same persisted state.
+  const g = fakes({ persist });
+  assert.equal(await g.client.resume(), 'resumed');
+  assert.deepEqual(g.client.sessions(), [{ id: 's1', deviceName: 'Pixel' }]);
+  g.fire('ready', { tvId: 't', sessions: [{ sessionId: 's1', deviceName: 'Pixel', status: 'active' }] }); await settle();
+  assert.deepEqual(g.revoked, [], 'recovered phone is not treated as unknown');
+  g.fire('command', { sessionId: 's1', id: 1, msg: { type: 'nav', key: 'down' } }); await settle();
+  assert.deepEqual(g.calls.at(-1), ['key', 'down']);
+  assert.equal(await g.client.revoke('s1'), true); assert.deepEqual(g.revoked, ['s1']);
+  assert.deepEqual(saved.sessions, [], 'disconnect is remembered');
+  const h = fakes({ persist, connectFails: 'RELAY_401' });
+  assert.equal(await h.client.resume(), 'expired'); assert.equal(saved, null); assert.equal(h.notices.at(-1)[0], 'expired');
+  const none = fakes({ persist });
+  assert.equal(await none.client.resume(), 'none');
+  void f;
 });
 
 /** Minimal EventSource over node:http for the end-to-end test (the TV uses the browser's). */
