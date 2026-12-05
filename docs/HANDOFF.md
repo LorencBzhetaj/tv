@@ -1,5 +1,27 @@
 # LORI TV — Agent handoff
 
+## Fix verification — LORI TV Dev @ 701e092 installed (owner-approved), 2026-12-05
+
+**Installed on the TV:** 701e092, after the full suite and tsc passed at that commit. WGT sha256 e7c641f6…c38392. Same id, the same five privileges, no internet, no <access>, CSP unchanged; 0 secret hits. Evidence: `experiments/p2/evidence/2026-12-05/integrated-701e092/`.
+
+**On-TV results:**
+- Playback cancellation: 30/30 clean in every phase (NONE/IDLE/READY/PLAYING); never restarted; always NONE.
+- Sports: blocked-channel wording PASS.
+- Fixture order: partial; fixed in ac82cb9.
+- Integrated regression: all PASS (details in the evidence README).
+
+**Committed after the install (host-tested, NOT on the TV yet):**
+- ac82cb9: a finished or cancelled sports event says so; `[Test]` fixtures sort after every real title.
+- d6b23d1: Multi-Watch Quick Switch (owner decision): up to four pinned channel tiles, one stream at a time, CH± within the pins (the phone's ch+/ch− follows the same ring).
+
+**Waiting on:**
+- Owner: approval to sign and install the next Dev build.
+- Owner's eyes: Search visual acceptance, exact trailer A/B/C, mini-player appearance, Screen Mirroring receiver UI.
+- Separate approvals: DEC-24 HTTPS experiment and gallery F1–F6.
+- Decisions: TMDB terms, rights per item, DEC-10/DEC-19.
+
+**Research rows 1–13** are wired in code. Remote and Manager cover their scope locally; their remaining work is networking-gated (DEC-24/relay hosting).
+
 ## Hardware regression — LORI TV Dev @ 0399cb4 installed (owner-approved), 2026-12-05
 - Package verified before install: identity, five privileges (no internet), no `<access>`, CSP unchanged, signatures complete, no secrets. Installed with the official CLI.
 - Results: `experiments/p2/evidence/2026-12-05/integrated-0399cb4/README.md`. All areas PASS except two findings, both fixed in code: hidden playback after an instant Back (3e1b60c, pre-existing since 586fc95a) and the Sports blocked-channel wording (837e572). **The fixes are not on the TV yet**; one more approved install is needed.
