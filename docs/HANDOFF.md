@@ -67,6 +67,36 @@
 - **Limits:** Send to TV lands on the title through the search screen (playback still needs OK). A direct "open details" hook belongs in `app/screens.ts`, which another session owns. Relay state is memory-only and single-process.
 - **Next:** approve DEC-24 §6 and a relay host (TLS), then a dev-identity TV run with the acceptance list in §6.
 
+## Handoff — dynamic catalog API and TV client (local only), 2026-12-05
+
+**Branch:** `claude/lori-catalog-api-b93569`, local commits only, **not pushed, not deployed, not installed**. Network stays closed.
+
+- **`services/catalog-api/`** (node:http, no dependencies). It binds 127.0.0.1 and refuses a public bind without `--allow-public-bind`.
+  - It imports the publisher's TMDB client and mappers. The only publisher change exports `str`, `year`, `rating` and `img`.
+  - Routes:
+    - `/v1/rows` and `/v1/rows/<id>`: trending, popular and top-rated rows plus TMDB genre rows, with cursor pagination up to 20 pages.
+    - `/v1/search`, `/v1/title/<key>` and `/v1/title/<key>/season/<n>`.
+    - `/v1/image/<w185|w300|w342|w780>/<file>`: image proxy with a fixed upstream, no redirects, a size limit of 1 MiB or less, and a magic-byte check.
+    - `/v1/manifest`: signed control plus `catalog.json`. It carries `contentVersion`, sequence, `validUntil` and revocations.
+  - Upstream results go into a bounded on-disk LRU (`%USERPROFILE%\.lori\cache\catalog-api`). It is stale-while-error, coalesces identical requests, and refreshes in the background.
+  - Input is strictly validated. Responses are size-capped, and each client is rate-limited.
+  - The signing key path comes from `--signing-key`/`--key-id` or `LORI_CATALOG_SIGNING_KEY` and must be outside the repo. There is no default; without it, `/v1/manifest` answers 503. Tests use ephemeral keys only.
+- **`apps/tv/src/content/catalog-client.ts`:** transport interface with the methods `rows`, `row`, `search`, `title`, `season`, `imageUrl`, `prefetchList`, `checkForUpdate` and `startPolling`.
+  - Network metadata is used only under a verified, unexpired control (`catalog-trust.ts`). After expiry, cached copies are used without network requests. Before any verified control, only the bundled TMDB part is used.
+  - Bounded LRU in the KeyValueStore. A new `contentVersion` purges cached rows and search results.
+  - Sticky revocations hide titles everywhere. Every entry stays `unavailable`.
+  - `tmdb-part.ts` now exports `parseWork` and `parseEpisodes`; its behaviour is unchanged.
+  - **Not wired** into `main*.ts`, and it contains no fetch. The manifest delta (one origin for `connect-src` and `img-src`) is in [DEC-24 §1a](DEC-24-NETWORK-GATE-PROPOSAL.md).
+- **Tests:**
+  - `services/catalog-api/tests` (12), with fake TMDB through the real publisher client. They include a cross-check with the TV's `verifyPublication`.
+  - `apps/tv/tests/catalog-client.test.mjs` (10), end-to-end against the real API handler.
+  - Full results are in the commit message.
+- **Fetch transport (`apps/tv/src/content/catalog-transport.ts`), not wired:**
+  - Requests: pinned origin, GET only, fixed path shapes, no credentials, no redirects, no referrer, a timeout, JSON only and a bounded body.
+  - While `gateOpen()` is false, no request is made.
+  - Tests: `apps/tv/tests/catalog-transport.test.mjs` (6), including client → transport → `node:http` catalog API over loopback.
+- **Next (needs approval):** DEC-19 host, DEC-24 acceptance, the DEC-10 anchor in the dev build, and wiring plus UI (owner of `main-dev.ts`/`screens.ts`).
+
 ## Previous handoff — TMDB publisher, DEC-10 key, live watchdog, Cast scope, standalone LORI Home, 2026-12-04
 
 **Branch:** `checkpoint/b0-2026-11-21`, local commits only, **not pushed**. Commits: 97d1127, e86e8c6, a04ed5e, 91cbb8b, 321c1ee.

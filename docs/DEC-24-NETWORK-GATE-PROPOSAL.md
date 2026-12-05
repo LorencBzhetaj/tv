@@ -7,11 +7,34 @@ Production (`O12p0Tvvrb.LORITVProduction`) stays fully closed: no privileges, `c
 |---|---|---|---|
 | Privilege | — | `http://tizen.org/privilege/internet` | Required for any network access |
 | `connect-src` | `'none'` | `https://<catalog-host>` `wss://<catalog-host>` | Signed catalog, freshness and Remote relay (DEC-19 host; one origin) |
-| `img-src` | `'self'` | `'self' https://image.tmdb.org` | TMDB posters, backdrops and stills (metadata only) |
+| `img-src` | `'self'` | `'self' https://<catalog-host>` | TMDB posters, backdrops and stills through the catalog API image proxy (metadata only); `image.tmdb.org` is **not** listed (see §1a) |
 | `media-src` | `'self'` | `'self'` plus each rights-approved media origin | HTML5 fallback only; AVPlay ignores CSP (S1 H1/H3) |
 | `<access origin>` | none | the same origins, `subdomains="false"` | Tizen WARP list; not a player boundary either |
 
 `<catalog-host>` is the DEC-19 choice. No wildcard origins are proposed. Internet Archive needs one decision (§4).
+
+### 1a. Dynamic catalog (services/catalog-api + `content/catalog-client.ts`, 2026-12-05; nothing active)
+The dynamic catalog needs **one origin**, the catalog host, for both JSON and images. The exact delta for the dev identity `config.xml` is:
+
+```xml
+<tizen:privilege name="http://tizen.org/privilege/internet"/>
+<access origin="https://<catalog-host>" subdomains="false"/>
+<tizen:content-security-policy>default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://<catalog-host> wss://<catalog-host>; img-src 'self' https://<catalog-host>; media-src 'self'; font-src 'self'</tizen:content-security-policy>
+```
+
+- Only `connect-src` and `img-src` change for the catalog. The remaining CSP directives stay exactly as they are in the dev `config.xml` today; the line above shows only where the catalog origin goes.
+- `connect-src` covers `GET /v1/rows`, `/v1/rows/<id>`, `/v1/search`, `/v1/title/<key>`, `/v1/title/<key>/season/<n>` and `/v1/manifest` (the signed update feed).
+- `img-src` covers `GET /v1/image/<w185|w300|w342|w780>/<file>`. The API fetches from the fixed TMDB image CDN, with no redirects, and checks size and magic bytes.
+- `wss://` is listed only for the Remote relay (DEC-19). The catalog itself does not use it.
+- The transport exists but is **not wired**: `apps/tv/src/content/catalog-transport.ts`.
+  - Requests: pinned origin, GET only, the client's own path shapes, `credentials: 'omit'`, `redirect: 'error'`, `no-referrer`, a timeout, JSON content type and a bounded body.
+  - Like media-preflight, it takes the build's `gateOpen()`: while the gate is closed, no request is made.
+- Still needed at activation:
+  - the catalog host (DEC-19);
+  - an approved DEC-10 anchor in the dev trust anchors;
+  - an entry-point wiring change, made by the owner of `main-dev.ts` and `screens.ts`.
+- Until then, the client's signed-feed check fails closed and the bundled 103-title TMDB part is shown.
+- Production (`O12p0Tvvrb.LORITVProduction`) is unchanged: `connect-src 'none'`.
 
 ## 2. What is enforced, and by what
 | Path | Who fetches | Enforced by | Strength |

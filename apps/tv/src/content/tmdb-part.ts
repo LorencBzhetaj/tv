@@ -28,34 +28,52 @@ const int = (v: unknown, min = 0, max = 100000) => (Number.isInteger(v) && (v as
 const date = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) ? v : null);
 const img = (v: unknown) => (typeof v === 'string' && LOCAL_IMAGE.test(v) ? v : null);
 
+export type ImageRule = (v: unknown) => string | null;
+/** Package-local images (the bundled publisher file). */
+export const packagedImage: ImageRule = img;
+/** Untrusted episode list: bounded count and lengths. */
+export function parseEpisodes(v: unknown): EpisodeInfo[] {
+  return arr(v).filter(obj).filter(e => int(e.number, 1, 5000) !== null).slice(0, TMDB_LIMITS.episodes).map(e => ({ number: e.number as number, title: str(e.title, TMDB_LIMITS.title), overview: str(e.overview), airDate: date(e.airDate), runtimeMin: int(e.runtimeMin, 1, 1000) }));
+}
+/**
+ * One untrusted work (publisher file or catalog API). Images pass through `image` (anything it refuses
+ * becomes null). METADATA ONLY: availability 'unavailable', no sources, whatever the input says.
+ */
+export function parseWork(w: unknown, image: ImageRule): { ok: true; entry: CatalogEntry; extras: WorkExtras } | { ok: false; reason: string } {
+  if (!obj(w) || typeof w.workKey !== 'string' || !KEY.test(w.workKey)) return { ok: false, reason: 'tmdb: invalid work' };
+  const kind = w.workKey.startsWith('m:') ? 'movie' : 'series';
+  if (w.kind !== kind || w.playable !== false) return { ok: false, reason: `${w.workKey}: invalid kind/playable` };
+  const title = str(w.title, TMDB_LIMITS.title); if (!title) return { ok: false, reason: `${w.workKey}: no title` };
+  const r = obj(w.rating) && typeof w.rating.value === 'number' && w.rating.value >= 0 && w.rating.value <= 10 && int(w.rating.votes, 1, 1e9) ? { value: w.rating.value, votes: w.rating.votes as number } : null;
+  const cast = arr(w.cast).filter(obj).map(c => ({ name: str(c.name, 120), character: str(c.character, 120) || null })).filter(c => c.name).slice(0, TMDB_LIMITS.cast);
+  const entry: CatalogEntry = { workKey: w.workKey, kind, title, titles: { en: title }, aliases: [], description: str(w.overview),
+    year: int(w.year, 1800, 3000), genres: arr(w.genres).map(g => str(g, 60)).filter(Boolean).slice(0, TMDB_LIMITS.genres), people: cast.map(c => c.name),
+    posterUrl: image(w.posterUrl), rating: r, availability: 'unavailable', sourceCount: 0, lanes: [], offers: [], series: null };
+  const cert = obj(w.certification) && /^[A-Z]{2}$/.test(String(w.certification.country)) && str(w.certification.rating, 12) ? { country: String(w.certification.country), rating: str(w.certification.rating, 12) } : null;
+  const details = new Map(arr(w.seasonDetails).filter(obj).map(s => [s.number, s]));
+  const extras: WorkExtras = {
+    backdropUrl: image(w.backdropUrl), runtimeMin: int(w.runtimeMin, 1, 1000), certification: cert, originalTitle: str(w.originalTitle, TMDB_LIMITS.title) || null,
+    directors: arr(w.directors).filter(obj).map(d => str(d.name, 120)).filter(Boolean).slice(0, 3), cast,
+    trailers: arr(w.trailers).filter(obj).filter(t => t.site === 'youtube' && typeof t.key === 'string' && /^[A-Za-z0-9_-]{6,20}$/.test(t.key))
+      .map(t => ({ site: 'youtube' as const, key: t.key as string, name: str(t.name, 120), type: t.type === 'teaser' ? 'teaser' as const : 'trailer' as const, official: t.official === true })).slice(0, TMDB_LIMITS.trailers),
+    seasons: arr(w.seasons).filter(obj).filter(s => int(s.number, 1, 500) !== null).slice(0, TMDB_LIMITS.seasons).map(s => {
+      const d = details.get(s.number);
+      return { number: s.number as number, name: str(s.name, 120), episodeCount: int(s.episodeCount) ?? 0, airDate: date(s.airDate),
+        episodes: parseEpisodes(d?.episodes) };
+    }),
+  };
+  return { ok: true, entry, extras };
+}
+
 export function parseTmdbPart(doc: unknown): { ok: true; part: TmdbPart } | { ok: false; reason: string } {
   if (!obj(doc) || doc.schema !== 1 || doc.source !== 'tmdb' || !Array.isArray(doc.works)) return { ok: false, reason: 'TMDB_DOC_INVALID' };
   if (doc.works.length > TMDB_LIMITS.works) return { ok: false, reason: 'TMDB_DOC_TOO_LARGE' };
   const entries: CatalogEntry[] = [], extras = new Map<WorkKey, WorkExtras>(), report: string[] = [];
   for (const w of doc.works) {
-    if (!obj(w) || typeof w.workKey !== 'string' || !KEY.test(w.workKey) || extras.has(w.workKey)) { report.push('tmdb: invalid work'); continue; }
-    const kind = w.workKey.startsWith('m:') ? 'movie' : 'series';
-    if (w.kind !== kind || w.playable !== false) { report.push(`${w.workKey}: invalid kind/playable`); continue; }
-    const title = str(w.title, TMDB_LIMITS.title); if (!title) { report.push(`${w.workKey}: no title`); continue; }
-    const r = obj(w.rating) && typeof w.rating.value === 'number' && w.rating.value >= 0 && w.rating.value <= 10 && int(w.rating.votes, 1, 1e9) ? { value: w.rating.value, votes: w.rating.votes as number } : null;
-    const cast = arr(w.cast).filter(obj).map(c => ({ name: str(c.name, 120), character: str(c.character, 120) || null })).filter(c => c.name).slice(0, TMDB_LIMITS.cast);
-    entries.push({ workKey: w.workKey, kind, title, titles: { en: title }, aliases: [], description: str(w.overview),
-      year: int(w.year, 1800, 3000), genres: arr(w.genres).map(g => str(g, 60)).filter(Boolean).slice(0, TMDB_LIMITS.genres), people: cast.map(c => c.name),
-      posterUrl: img(w.posterUrl), rating: r, availability: 'unavailable', sourceCount: 0, lanes: [], offers: [], series: null });
-    const cert = obj(w.certification) && /^[A-Z]{2}$/.test(String(w.certification.country)) && str(w.certification.rating, 12) ? { country: String(w.certification.country), rating: str(w.certification.rating, 12) } : null;
-    const details = new Map(arr(w.seasonDetails).filter(obj).map(s => [s.number, s]));
-    extras.set(w.workKey, {
-      backdropUrl: img(w.backdropUrl), runtimeMin: int(w.runtimeMin, 1, 1000), certification: cert, originalTitle: str(w.originalTitle, TMDB_LIMITS.title) || null,
-      directors: arr(w.directors).filter(obj).map(d => str(d.name, 120)).filter(Boolean).slice(0, 3), cast,
-      trailers: arr(w.trailers).filter(obj).filter(t => t.site === 'youtube' && typeof t.key === 'string' && /^[A-Za-z0-9_-]{6,20}$/.test(t.key))
-        .map(t => ({ site: 'youtube' as const, key: t.key as string, name: str(t.name, 120), type: t.type === 'teaser' ? 'teaser' as const : 'trailer' as const, official: t.official === true })).slice(0, TMDB_LIMITS.trailers),
-      seasons: arr(w.seasons).filter(obj).filter(s => int(s.number, 1, 500) !== null).slice(0, TMDB_LIMITS.seasons).map(s => {
-        const d = details.get(s.number);
-        return { number: s.number as number, name: str(s.name, 120), episodeCount: int(s.episodeCount) ?? 0, airDate: date(s.airDate),
-          episodes: arr(d?.episodes).filter(obj).filter(e => int(e.number, 1, 5000) !== null).slice(0, TMDB_LIMITS.episodes)
-            .map(e => ({ number: e.number as number, title: str(e.title, TMDB_LIMITS.title), overview: str(e.overview), airDate: date(e.airDate), runtimeMin: int(e.runtimeMin, 1, 1000) })) };
-      }),
-    });
+    if (obj(w) && typeof w.workKey === 'string' && extras.has(w.workKey)) { report.push('tmdb: invalid work'); continue; }
+    const r = parseWork(w, img);
+    if (!r.ok) { report.push(r.reason); continue; }
+    entries.push(r.entry); extras.set(r.entry.workKey, r.extras);
   }
   const rows: DiscoveryRow[] = arr(doc.rows).filter(obj).filter(r => ROW_IDS.has(r.id as DiscoveryRow['id']))
     .map(r => ({ id: r.id as DiscoveryRow['id'], keys: arr(r.keys).filter((k): k is string => typeof k === 'string' && extras.has(k)).slice(0, TMDB_LIMITS.rowKeys) }));

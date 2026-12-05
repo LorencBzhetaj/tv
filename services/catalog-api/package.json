@@ -1,0 +1,9 @@
+{
+  "name": "lori-catalog-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Server-side LORI catalog API: TMDB discovery, search, details, image proxy and a signed update feed (ECDSA P-256). Token and signing key stay server-side; no dependencies. Local only until DEC-24.",
+  "engines": { "node": ">=24.11.1 <25" },
+  "scripts": { "test": "node --test tests/*.test.mjs", "start": "node bin/catalog-api.mjs" }
+}
