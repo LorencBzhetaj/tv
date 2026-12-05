@@ -166,3 +166,45 @@ The section above is historical: its 132/132 figure and "next recommended action
   - hardware-independent local work (S3–S5 host-side parts) may proceed under the 2026-11-29 authorization.
 
   The production network gate (DEC-24) stays blocked.
+
+## Post-research functional completion — 2026-12-05 (user-approved direction)
+Source: competitive investigation 02 (`C:\Users\Krris\lori-research\competitive-02\`, 8 reports, read in full). Concepts only: no GPL or proprietary code, strings or assets. Every item below is clean-room TypeScript.
+
+### Open functional acceptance issues (not cosmetic; open until physically verified)
+| Issue | State |
+|---|---|
+| Search keyboard→results black flash | Fixed in code (0ca1fb4): LORI on-screen keyboard with a read-only mounted field, so no IME and no window resize (TV probe: 0 resizes). The Samsung keyboard stays an option. **Needs a TV install and physical check.** |
+| Trailer must play the exact video | Code (4a6c441): watch URL plus Smart Hub `PAYLOAD`. Dev-only variants A/B/C for one physical session. No public document confirms a Tizen YouTube deep link. **Needs a TV install and physical check.** If none works: document it and propose the official in-app YouTube IFrame player under a separately approved network delta. |
+
+### Accepted improvements, placed in existing phases
+| # | Improvement | Class | Phase / module | State |
+|---|---|---|---|---|
+| 1 | Live channel variant merge (canonical key, HD/FHD/4K/RAW rank, manual merge/unmerge, members as fallbacks) | MISS | M4 Live / `live/channel-merge.ts`, Manager | Implemented 2026-12-05 (host tests) |
+| 2 | EPG mapping ladder (manual → tvg-id by priority → exact name → normalised name with +1 awareness → one-edit suggestions only; "guide ran out" fallback) | IMP | M4 / `live/epg-match.ts`, Manager | Implemented 2026-12-05 (host tests) |
+| 3 | Atomic guide store (generation swap, last-known-good, refresh overdue on resume) | MISS | M4 / `live/guide-store.ts` | Implemented 2026-12-05 (host tests) |
+| 4 | Player recovery refinements (started = position advanced ≥ 1 s, live freeze → reload once → next, forward-jump guard, suspend/restore check) | IMP | M2/M4 `player/`, `resolver/` | Planned; needs device verification |
+| 5 | Format learning (profile/codec/container; demote only after 2 independent failures) | IMP | `resolver/ranking.ts` | Planned |
+| 6 | Quality menu from the preflighted HLS master; declared vs measured quality | IMP | `net/media-preflight.ts`, player UI | Planned (needs DEC-24) |
+| 7 | Shared-upstream awareness: sources behind one upstream count as one when choosing the next fallback; different hostnames are not proof of independence | IMP | `resolver/` | Planned |
+| 8 | Shaka Player (Apache-2.0) as the DEC-24 option 1 engine for Lane A HLS (preventive request filtering) | IMP | isolated feasibility package | Planned; device test and approvals required |
+| 9 | "Where to watch" chips from TMDB watch providers (server-side, regional, JustWatch/TMDB attribution) → Lane C handoff | IMP | catalog-api, Details | Planned (terms check) |
+| 10 | Add source from phone via LORI Remote (fills fields, secrets never echoed, TV confirms) | IMP | relay + Settings | Planned (DEC-24 §6 relay approval) |
+| 11 | Sports Center event→channel mapping on a licensed feed (mocked fixtures first) | MISS | Phase 06 | Planned (licensed data decision) |
+| 12 | Manager declarative import rules (strip/rename/category map) feeding the merge key | IMP | Manager | Planned |
+| 13 | EPG programme search; Back restores the exact view and scroll | IMP | `search/`, navigation | Planned |
+
+**Future optional:** Multi-Watch/PiP tiles (second-`<video>` device test first); live pause, recording, NAS, Stalker (user-issued portal only); bundled `<tizen:service>`.
+
+**Rejected:**
+- embed aggregation and named "server" menus, including SigmaPlay's nested third-party players;
+- client-side API keys;
+- torrent/debrid;
+- CORS-bypass proxies and STB/MAC emulation;
+- the undocumented ESPN API and its VPN-block workaround;
+- `access origin="*"`;
+- any GPL code or strings.
+
+### Device feasibility gates (tests, not code)
+1. Shaka MSE on this TV: one Lane A HLS VOD and one live, compared with AVPlay.
+2. A second `<video>` beside AVPlay: decides PiP and Multi-Watch.
+3. YouTube exact-video handoff (above).
