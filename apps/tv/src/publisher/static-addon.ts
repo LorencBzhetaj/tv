@@ -60,7 +60,7 @@ export function buildStaticAddon(seed: Seed, o: PublishOptions): PublishResult {
   for (const item of seed.items) {
     if (item.type === 'series') {
       if (!RECORD_ID.test(item.providerRecordId) || !item.title || !Array.isArray(item.episodes) || item.episodes.length > 2000) { report.rejected.push({ id: String(item.providerRecordId), reason: 'ITEM_SHAPE' }); continue; }
-      if (item.imdb !== null && !/^ttd{5,10}$/.test(item.imdb)) { report.rejected.push({ id: item.providerRecordId, reason: 'IMDB_ID' }); continue; }
+      if (item.imdb !== null && !/^tt\d{5,10}$/.test(item.imdb)) { report.rejected.push({ id: item.providerRecordId, reason: 'IMDB_ID' }); continue; }
       const id = item.imdb ?? `lori:${item.providerRecordId}`;
       if (ids.has(id)) { report.rejected.push({ id, reason: 'DUPLICATE' }); continue; }
       ids.add(id);

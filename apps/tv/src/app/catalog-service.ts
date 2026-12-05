@@ -10,7 +10,7 @@ import type { Candidate, HandoffOffer } from '../providers/contracts';
 import type { EpisodeRef } from '../progress/policy';
 import { createAddonClient, type AddonTransport } from '../addons/stremio-client';
 import { filterStream } from '../addons/stream-filter';
-import { movieKey, providerWorkKey, type WorkKey } from '../identity/work-key';
+import { movieKey, seriesKey, episodeKey, providerWorkKey, type WorkKey } from '../identity/work-key';
 import { createSearchIndex } from '../search/index';
 import { verifyPublication } from '../content/catalog-trust';
 import type { DiscoveryRow, WorkExtras } from '../content/tmdb-part';
@@ -27,7 +27,11 @@ export interface CatalogTrust {
   /** Sticky revocations (stable source ids) from the catalog cache; merged with the control's own list. */
   revoked?: ReadonlySet<string>;
 }
+/** A series episode from a publication or packaged test series: identity, order and whether a verified source exists. */
+export interface EpisodeInfo extends EpisodeRef { title: string }
 export interface CatalogPart { id: string; entries: CatalogEntry[]; candidates: Map<WorkKey, Candidate[]>; report: string[]; attribution?: string[];
+  /** Series episodes (keys of playable ones have candidates). */
+  episodes?: EpisodeInfo[];
   /** Metadata-only discovery rows and extra details (TMDB). Never affect availability. */
   rows?: DiscoveryRow[]; extras?: Map<WorkKey, WorkExtras> }
 export type LoadResult = { ok: true; part: CatalogPart } | { ok: false; reason: string };
@@ -71,23 +75,28 @@ export async function loadBundledCatalog(bundle: BundledCatalog, trust: CatalogT
   const report: string[] = [];
   const entries: CatalogEntry[] = [];
   const candidates = new Map<WorkKey, Candidate[]>();
+  const episodes: EpisodeInfo[] = [];
+  /** Verified, approved-origin, unrevoked streams for one movie or episode. */
+  const streamsOf = async (type: 'movie' | 'series', id: string, workKey: WorkKey): Promise<Candidate[]> => {
+    const list: Candidate[] = [];
+    if (!(await client.supports('stream', type, id))) return list;
+    for (const s of await client.streams(type, id).catch(() => [])) {
+      const r = filterStream(s, { addonId: verified.addonId, lane: 'catalog', workKey, kind: 'vod', approvedMediaOrigins: trust.approvedMediaOrigins, approvedSubtitleOrigins: new Set(), allowPrivateHttp: false });
+      if ('accept' in r && r.accept && revoked.has(r.candidate.stableSourceId)) report.push(`${id}: REVOKED`);
+      else if ('accept' in r && r.accept) list.push({ ...r.candidate, catalogSourceId: r.candidate.stableSourceId });
+      else if ('accept' in r) report.push(`${id}: ${r.reason}`);
+    }
+    return list;
+  };
+  const rawMeta = (type: string, id: string): Record<string, unknown> => { try { const j = JSON.parse(bundle.files[`meta/${type}/${encodeURIComponent(id)}.json`] ?? 'null'); return plain(j) && plain(j.meta) ? j.meta : {}; } catch { return {}; } };
   try {
     const manifest = await client.manifest();
     for (const cat of manifest.catalogs.filter(c => c.type === 'movie')) {
       for (const preview of await client.catalog('movie', cat.id)) {
         const detail = await client.meta('movie', preview.id).catch(() => null);
-        const raw = (() => { try { const j = JSON.parse(bundle.files[`meta/movie/${encodeURIComponent(preview.id)}.json`] ?? 'null'); return plain(j) && plain(j.meta) ? j.meta : {}; } catch { return {}; } })();
-        const tmdb = Number(raw.moviedb_id);
+        const tmdb = Number(rawMeta('movie', preview.id).moviedb_id);
         const workKey = Number.isSafeInteger(tmdb) && tmdb > 0 ? movieKey(tmdb) : providerWorkKey('movie', verified.addonId, preview.id.replace(/:/g, '~'));
-        const list: Candidate[] = [];
-        if (await client.supports('stream', 'movie', preview.id)) {
-          for (const s of await client.streams('movie', preview.id).catch(() => [])) {
-            const r = filterStream(s, { addonId: verified.addonId, lane: 'catalog', workKey, kind: 'vod', approvedMediaOrigins: trust.approvedMediaOrigins, approvedSubtitleOrigins: new Set(), allowPrivateHttp: false });
-            if ('accept' in r && r.accept && revoked.has(r.candidate.stableSourceId)) report.push(`${preview.id}: REVOKED`);
-            else if ('accept' in r && r.accept) list.push({ ...r.candidate, catalogSourceId: r.candidate.stableSourceId });
-            else if ('accept' in r) report.push(`${preview.id}: ${r.reason}`);
-          }
-        }
+        const list = await streamsOf('movie', preview.id, workKey);
         if (list.length) candidates.set(workKey, list);
         const year = Number((preview.releaseInfo ?? '').slice(0, 4));
         entries.push({ workKey, kind: 'movie', title: preview.name, titles: { en: preview.name }, aliases: [], description: detail?.description ?? '',
@@ -96,8 +105,32 @@ export async function loadBundledCatalog(bundle: BundledCatalog, trust: CatalogT
           lanes: list.length ? ['catalog'] : [], offers: [], series: null });
       }
     }
+    // Series (roadmap 12b): episodes from the publication's meta videos; an episode is playable only with a verified stream.
+    for (const cat of manifest.catalogs.filter(c => c.type === 'series')) {
+      for (const preview of await client.catalog('series', cat.id)) {
+        const detail = await client.meta('series', preview.id).catch(() => null);
+        const tmdb = Number(rawMeta('series', preview.id).moviedb_id), byTmdb = Number.isSafeInteger(tmdb) && tmdb > 0, rec = preview.id.replace(/:/g, '~');
+        let sKey: WorkKey;
+        try { sKey = byTmdb ? seriesKey(tmdb) : providerWorkKey('series', verified.addonId, rec); } catch { report.push(`${preview.id}: SERIES_ID`); continue; }
+        let playable = 0;
+        for (const v of detail?.videos ?? []) {
+          if (v.season === null || v.episode === null) continue;
+          let eKey: WorkKey;
+          try { eKey = byTmdb ? episodeKey(tmdb, v.season, v.episode) : providerWorkKey('episode', verified.addonId, `${rec}~${v.season}~${v.episode}`); } catch { report.push(`${v.id}: EPISODE_ID`); continue; }
+          if (episodes.some(e => e.workKey === eKey)) continue;
+          const list = await streamsOf('series', v.id, eKey);
+          if (list.length) { candidates.set(eKey, list); playable++; }
+          episodes.push({ workKey: eKey, seriesKey: sKey, season: v.season, number: v.episode, eligible: list.length > 0, title: v.title });
+        }
+        const year = Number((preview.releaseInfo ?? '').slice(0, 4));
+        entries.push({ workKey: sKey, kind: 'series', title: preview.name, titles: { en: preview.name }, aliases: [], description: detail?.description ?? '',
+          year: Number.isInteger(year) && year > 1800 ? year : null, genres: detail?.genres ?? preview.genres, people: detail?.cast ?? [],
+          posterUrl: null, rating: null, availability: playable ? 'playable' : 'unavailable', sourceCount: playable,
+          lanes: playable ? ['catalog'] : [], offers: [], series: null });
+      }
+    }
   } catch (error) { return { ok: false, reason: `PARSE:${String((error as Error).message ?? error)}` }; }
-  return { ok: true, part: { id: verified.addonId, entries, candidates, report, attribution: verified.attribution } };
+  return { ok: true, part: { id: verified.addonId, entries, candidates, report, attribution: verified.attribution, episodes } };
 }
 
 export interface LocalClip { id: string; title: string; description: string; year: number; genres: string[]; uri: string;
@@ -115,6 +148,25 @@ export function localClips(clips: readonly LocalClip[]): CatalogPart {
       posterUrl: null, rating: null, availability: 'playable', sourceCount: 1, lanes: ['catalog'], offers: [], series: null });
   }
   return { id: 'lori-local', entries, candidates, report: [] };
+}
+
+export interface LocalSeries { id: string; title: string; description: string; year: number; genres: string[];
+  episodes: Array<{ season: number; number: number; title: string; uri: string; subtitles?: Array<{ language: string; uri: string }> }> }
+/** A packaged test series (development identity): every episode plays from inside the package, never from the network. */
+export function localSeries(list: readonly LocalSeries[]): CatalogPart {
+  const entries: CatalogEntry[] = [], candidates = new Map<WorkKey, Candidate[]>(), episodes: EpisodeInfo[] = [];
+  for (const s of list) {
+    const sKey = providerWorkKey('series', 'lori-local', s.id);
+    for (const e of s.episodes) {
+      const workKey = providerWorkKey('episode', 'lori-local', `${s.id}~${e.season}~${e.number}`), stableSourceId = `local:${s.id}:${e.season}:${e.number}`;
+      candidates.set(workKey, [{ stableSourceId, workKey, providerId: 'lori-local', lane: 'catalog', name: 'LORI test clip', url: e.uri, format: 'mp4', kind: 'vod',
+        qualityLabel: null, groupLabel: null, audioLanguages: [], subtitles: (e.subtitles ?? []).slice(0, 4).map(x => ({ language: x.language, format: 'srt' as const, url: x.uri, default: false })), refresh: 'static', credentialRef: null, countryWhitelist: null, catalogSourceId: stableSourceId }]);
+      episodes.push({ workKey, seriesKey: sKey, season: e.season, number: e.number, eligible: true, title: e.title });
+    }
+    entries.push({ workKey: sKey, kind: 'series', title: s.title, titles: { en: s.title }, aliases: [], description: s.description, year: s.year, genres: s.genres, people: [],
+      posterUrl: null, rating: null, availability: s.episodes.length ? 'playable' : 'unavailable', sourceCount: s.episodes.length, lanes: s.episodes.length ? ['catalog'] : [], offers: [], series: null });
+  }
+  return { id: 'lori-local-series', entries, candidates, report: [], episodes };
 }
 
 export function createCatalogService(parts: readonly CatalogPart[], offers: readonly HandoffOffer[] = []) {
@@ -148,10 +200,15 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
   for (const p of parts) { for (const [k, x] of p.extras ?? []) if (!extras.has(k)) extras.set(k, x); rows.push(...(p.rows ?? [])); }
   const sorted = () => [...byKey.values()].sort((a, b) => a.title.localeCompare(b.title, 'en') || a.workKey.localeCompare(b.workKey, 'en'));
   let entries = sorted(), index = createSearchIndex(entries), version = 0;
+  const allEpisodes: EpisodeInfo[] = [];
+  for (const p of parts) for (const e of p.episodes ?? []) if (!allEpisodes.some(x => x.workKey === e.workKey)) allEpisodes.push(e);
   const laneA = new Set([...candidates.values()].flat().map(c => c.catalogSourceId).filter((x): x is string => !!x));
   return {
     get entries() { return entries; },
-    episodes: [] as EpisodeRef[],
+    /** Every known episode (Continue Watching, next episode, series primary action). */
+    episodes: allEpisodes as EpisodeRef[],
+    /** Episodes of one series in season/episode order, with titles (Details list). */
+    episodesOf: (k: WorkKey): EpisodeInfo[] => allEpisodes.filter(e => e.seriesKey === k).sort((a, b) => a.season - b.season || a.number - b.number),
     get index() { return index; },
     get: (k: WorkKey) => byKey.get(k),
     candidates: (k: WorkKey) => [...(candidates.get(k) ?? [])],

@@ -7,8 +7,8 @@ import type { NavigationEntry, NavigationStack } from '../navigation/navigation-
 import { format, translate, type Locale, type MessageKey } from '../locales';
 import type { Stores, ProgressRecord } from '../storage/stores';
 import type { createRecentSearches } from '../search/index';
-import { continueWatching } from '../progress/policy';
-import { homeModel, primaryAction, searchModel, nearestSurvivor, sourcesPanel, type Card, type PrimaryAction } from '../ui/view-models';
+import { continueWatching, resumePosition } from '../progress/policy';
+import { clock, homeModel, primaryAction, searchModel, nearestSurvivor, sourcesPanel, type Card, type PrimaryAction } from '../ui/view-models';
 import type { CatalogEntry } from '../catalog/unified';
 import type { WorkKey } from '../identity/work-key';
 import type { CatalogService } from './catalog-service';
@@ -182,7 +182,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     const entries = kids ? s.catalog.entries.filter(e => kidsVisible(e, k => s.catalog.certification(k))) : s.catalog.entries;
     if (kids && screen !== 'profiles' && screen !== 'settings' && screen !== 'sources') f.container.append(el('p', 'muted kids-note', format(f.locale(), 'kidsActive', active!.name)));
     if (screen === 'home') {
-      const model = homeModel(entries, { continueWatching: continueWatching(progress, s.catalog.episodes, s.now()), progress, watchlist });
+      const model = homeModel(entries, { continueWatching: continueWatching(progress, s.catalog.episodes, s.now()), progress, watchlist, episodes: s.catalog.episodes });
       for (const r of model.rails) rows.push(rail(t(r.id === 'live' ? 'live' : r.id), r.cards, `rail-${r.id}`));
       if (!model.rails.length) f.container.append(el('p', 'empty', t('emptyLibrary')));
     } else if (screen === 'sports' && s.sports) {
@@ -609,6 +609,24 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       const list = el('ol', 'episodes');
       for (const ep of chosen.episodes) { const item = el('li'), li = btn(`episode-${ep.number}`, '', 'episode'); item.append(li); rows.push([li.id]); li.append(el('span', 'episode-title', `${ep.number}. ${ep.title}`), el('span', 'meta', [ep.airDate, ep.runtimeMin ? `${ep.runtimeMin} min` : null].filter(Boolean).join(' · '))); if (ep.overview) li.append(el('span', 'desc', ep.overview)); list.append(item); }
       if (!chosen.episodes.length) list.append(el('li', 'muted', format(f.locale(), 'episodesCount', String(chosen.episodeCount))));
+      body.append(list);
+    }
+    // Episodes from a verified publication or the packaged test series (roadmap 12b): OK plays an episode with a verified source.
+    const pubEps = !x?.seasons.length && s.catalog.episodesOf ? s.catalog.episodesOf(e.workKey) : [];
+    if (pubEps.length) {
+      body.append(el('h2', 'rail-title', t('episodesTitle')));
+      const list = el('ol', 'episodes'), rec = new Map(progress.map(r => [r.workKey, r]));
+      for (const ep of pubEps) {
+        const id = `pubep-${ep.season}-${ep.number}`, tag = `S${ep.season} E${ep.number}`, r = rec.get(ep.workKey), start = resumePosition(r);
+        const state = !ep.eligible ? t('unavailable') : r?.state === 'completed' ? t('watched') : start > 0 ? format(f.locale(), 'resumeAt', clock(start)) : '';
+        const item = el('li'), b = btn(id, '', `episode${ep.eligible ? '' : ' unavailable'}`);
+        b.append(el('span', 'episode-title', `${tag} · ${ep.title}`)); if (state) b.append(el('span', 'meta', state));
+        b.addEventListener('click', () => {
+          if (!ep.eligible) { f.status(t('noSourceEpisode')); return; }
+          f.play({ ...e, title: `${e.title} · ${tag}` }, { kind: 'play', workKey: ep.workKey, startMs: start, label: tag });
+        });
+        item.append(b); list.append(item); rows.push([id]);
+      }
       body.append(list);
     }
     return { rows, initial: row[0] ?? null };

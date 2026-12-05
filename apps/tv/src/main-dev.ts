@@ -7,7 +7,7 @@
 import { mountFrame, type FrameApi } from './frame';
 import type { PreferenceStorage } from './preferences';
 import { parseTmdbPart } from './content/tmdb-part';
-import { createCatalogService, loadBundledCatalog, localClips, type CatalogPart } from './app/catalog-service';
+import { createCatalogService, loadBundledCatalog, localClips, localSeries, type CatalogPart } from './app/catalog-service';
 import { html5AvPlay } from './app/html5-port';
 import { mediaOriginApproved } from './app/playback';
 import type { PlayerHost } from './app/player-view';
@@ -64,7 +64,8 @@ async function start(): Promise<void> {
   const parts: CatalogPart[] = [localClips([
     { id: 'lori-test-clip', title: 'LORI Test Clip', description: 'Generated test pattern (CC0) with a public-domain tone. 12 seconds, H.264/AAC, packaged with the app.', year: 2026, genres: ['Test'], uri: clipUri },
     { id: 'lori-tracks-test', title: 'LORI Track Test', description: 'Synthetic 60-second clip (CC0): English and Albanian audio tones and English subtitles, for audio, subtitle and resume checks.', year: 2026, genres: ['Test'], uri: tracksUri, subtitles: [{ language: 'eng', uri: srtUri }] },
-  ])];
+  ]), localSeries([{ id: 'lori-test-series', title: 'LORI Test Series [Test]', description: 'Test series: three episodes made from the packaged CC0 clips, for episode play, resume, next episode and Continue Watching checks. Not a real series.', year: 2026, genres: ['Test'],
+    episodes: [{ season: 1, number: 1, title: 'Pattern', uri: clipUri }, { season: 1, number: 2, title: 'Tracks', uri: tracksUri, subtitles: [{ language: 'eng', uri: srtUri }] }, { season: 1, number: 3, title: 'Pattern again', uri: clipUri }] }])];
   const bundled = await loadBundledCatalog({ files: JSON.parse(__LORI_BUNDLED_CATALOG__) as Record<string, string> }, { allowTestSignature: true, approvedMediaOrigins: APPROVED_MEDIA_ORIGINS, sha256: sha256Text });
   if (bundled.ok) parts.push(bundled.part); else console.warn('Bundled catalog rejected:', bundled.reason);
   // Metadata only, after the source parts: it fills gaps and adds discovery rails, never sources.
