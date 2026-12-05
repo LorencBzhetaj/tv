@@ -37,3 +37,22 @@
 | Only SH-05 FAILS | Shaka for fMP4 sources only; TS stays on AVPlay. Note the split in ARCHITECTURE_DECISIONS |
 | SH-11 FAILS | Stop: the guard does not bind. Report as a security blocker; nothing widens |
 | SH-09/10 FAIL | Fixable lifecycle issue: at most two fix attempts, then report |
+
+## Host pre-check (2026-12-05, Chromium in the Claude desktop app, loopback server, page CSP active)
+Not hardware evidence: it only proves the lab code is correct before TV time.
+
+| Row | Result |
+|---|---|
+| SH-01 | PASS. Shaka v5.3.6; avc1 High/Main, hvc1 and mp4a supported; `video/mp2t` not supported by MSE, as expected (Shaka transmuxes) |
+| SH-02 | PASS. Load 71 ms, first frame 240 ms, 1080p; variants 1080p@4706k and 540p@1418k; 0 of 108 frames dropped |
+| SH-03 | PASS. Seek to 31.5 s in 52 ms (fMP4) and 77 ms (TS) |
+| SH-05 | PASS. Load 51 ms, first frame 725 ms, 16 of 122 frames dropped. The page CSP blocks workers, so transmux ran on the main thread; watch this on armv7 |
+| SH-07 | PASS. Live, advanced 20 s across the playlist refreshes |
+| SH-09 | PASS. destroy() in 1–6 ms |
+| SH-11 | PASS. Refused with ORIGIN; the network log shows only loopback requests and none to `unapproved.invalid` |
+
+Lab bugs found and fixed by this check:
+- Shaka 5 removed `getAudioLanguages`;
+- the synthetic live response needs `status: 200`;
+- ffmpeg writes `init_<n>.mp4` per variant;
+- the first-frame timer must measure from the start position (live starts at the edge).

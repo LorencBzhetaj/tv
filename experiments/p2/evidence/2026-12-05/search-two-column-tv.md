@@ -38,3 +38,15 @@
 - **Spec:** UI_UX_SPEC Global Search says "Back closes keyboard first, preserves query; next returns origin".
 - **Fix:** Back from a result or suggestion now returns to the last key used and keeps the query. The next Back leaves Search.
 - **Coverage:** host-tested. It needs a new sign and install to reach the TV.
+
+## Back fix on the TV (build 29d0f9e, package sha256 e4fd745f…bdc68, 218 entries; installed 2026-12-05)
+- Package checked before install:
+  - identity `LoriDv0001.LORITVDev`;
+  - CSP unchanged (`connect-src 'none'`, `media-src 'self'`) and the same five privileges, with no `internet` and no `<access>`;
+  - author and distributor signatures present (217 and 218 references);
+  - TMDB token absent from app.js.
+- Results → keyboard: Back from a result card returns focus to the last LORI key used, with the query kept (`dune`) and results unchanged. No long tasks, no frame gaps.
+- Back from the keyboard returns to Home, then to the exit dialog, as specified.
+- A second Back within the navigation stack's guard window is ignored on purpose, to protect against double presses. Scripted presses 400 ms apart showed this.
+- Screenshot: `tv3-search-back-restored.png`.
+- **Status: OPEN until the owner confirms the physical experience.**

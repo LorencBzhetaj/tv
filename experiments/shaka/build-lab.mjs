@@ -23,7 +23,10 @@ export function checkVendor(dir = here) {
   const file = path.join(dir, lock.file);
   if (!fss.existsSync(file)) return { ok: false, reason: 'VENDOR_MISSING' };
   const got = crypto.createHash('sha256').update(fss.readFileSync(file)).digest('hex');
-  return got === lock.sha256 ? { ok: true, file, version: lock.version } : { ok: false, reason: 'VENDOR_HASH_MISMATCH' };
+  if (got !== lock.sha256) return { ok: false, reason: 'VENDOR_HASH_MISMATCH' };
+  const notices = lock.notices ?? [];
+  if (!notices.length || notices.some(n => !fss.existsSync(path.join(dir, n)))) return { ok: false, reason: 'VENDOR_NOTICES_MISSING' };
+  return { ok: true, file, version: lock.version, notices };
 }
 
 function ffmpeg(args, cwd) {
@@ -38,7 +41,8 @@ export async function makeMedia(dir) {
   for (const v of ['v1080', 'v540']) await fs.mkdir(path.join(fm, v), { recursive: true });
   // fMP4 HLS, two variants (1080p 4 Mb/s, 540p 1.2 Mb/s), 2 s segments: SH-02, seek, ABR list, live window.
   ffmpeg([...SRC, '-filter_complex', '[0:v]split=2[a][b];[b]scale=960:540[b2]', '-map', '[a]', '-map', '1:a', '-map', '[b2]', '-map', '1:a', ...H264,
-    '-b:v:0', '4000k', '-b:v:1', '1200k', '-f', 'hls', '-hls_time', '2', '-hls_playlist_type', 'vod', '-hls_segment_type', 'fmp4', '-hls_fmp4_init_filename', 'init.mp4',
+    '-b:v:0', '4000k', '-b:v:1', '1200k', '-f', 'hls', '-hls_time', '2', '-hls_playlist_type', 'vod', '-hls_segment_type', 'fmp4', '-hls_fmp4_init_filename', 'init.mp4', // ffmpeg writes init_<n>.mp4 per variant
+   
     '-hls_segment_filename', 'v%v/seg%03d.m4s', '-master_pl_name', 'master.m3u8', '-var_stream_map', 'v:0,a:0,name:1080 v:1,a:1,name:540', 'v%v/index.m3u8'], fm);
   // MPEG-TS HLS, one 1080p variant: SH-05 (Shaka transmuxes TS to fMP4 for MSE).
   ffmpeg([...SRC, ...H264, '-b:v', '4000k', '-f', 'hls', '-hls_time', '2', '-hls_playlist_type', 'vod', '-hls_segment_type', 'mpegts',
@@ -48,10 +52,14 @@ export async function makeMedia(dir) {
 export async function stageLab({ skipMedia = false } = {}) {
   const v = checkVendor();
   if (!v.ok) return v;
-  await fs.rm(out, { recursive: true, force: true }); await fs.mkdir(out, { recursive: true });
+  // --skip-media keeps already generated fixtures (hls/); everything else is rebuilt.
+  await fs.mkdir(out, { recursive: true });
+  for (const e of await fs.readdir(out)) if (!(skipMedia && e === 'hls')) await fs.rm(path.join(out, e), { recursive: true, force: true });
   const { build } = createRequire(path.join(repo, 'apps/tv/package.json'))('esbuild');
   await build({ entryPoints: [path.join(here, 'src/lab.ts')], outfile: path.join(out, 'lab.js'), bundle: true, platform: 'browser', format: 'iife', target: 'chrome100' });
   await fs.copyFile(v.file, path.join(out, 'shaka-player.compiled.js'));
+  // Apache-2.0: ship the licence and notices with the binary.
+  for (const n of v.notices) { const to = path.join(out, 'licenses', path.relative(path.join(here, 'vendor'), path.join(here, n))); await fs.mkdir(path.dirname(to), { recursive: true }); await fs.copyFile(path.join(here, n), to); }
   await fs.copyFile(path.join(here, 'lab.css'), path.join(out, 'lab.css'));
   await fs.copyFile(path.join(repo, 'apps/tv/assets/icon.png'), path.join(out, 'icon.png'));
   await fs.writeFile(path.join(out, 'index.html'), (await fs.readFile(path.join(here, 'index.html'), 'utf8')).replace('%CSP%', LAB_CSP));

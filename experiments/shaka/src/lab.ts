@@ -20,12 +20,16 @@ const record = (id: string, status: Row['status'], detail: Record<string, unknow
 const say = (t: string) => { statusEl.textContent = t; };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const base = new URL('.', location.href).href;
-const pkg = (p: string) => new URL(p, base).href;
+// Package files are addressed as lori-pkg://pkg/<path>: Shaka resolves relative playlist URIs inside that
+// scheme, the guard allows it, and the plugin maps it to the page's own files (same on file:, app: or a
+// loopback host harness). Path traversal is normalised away by URL parsing before mapping.
+const PKG = 'lori-pkg://pkg/';
+const pkg = (p: string) => PKG + p;
+const toPackage = (u: string) => { const path = new URL(u).pathname.replace(/^\/+/, ''); return new URL(path, base).href; };
 
-// The guard: package files (the page's own scheme) and the synthetic live scheme only. No https origin is
+// The guard: package files (lori-pkg) and the synthetic live scheme only. No https origin is
 // listed, so ANY web request is refused before it is made (row SH-11 checks this).
-const pageScheme = location.protocol.slice(0, -1);
-const guard = createRequestGuard({ origins: [], localSchemes: [pageScheme, 'lori-lab'] });
+const guard = createRequestGuard({ origins: [], localSchemes: ['lori-pkg', 'lori-lab'] });
 const KIND: Record<number, RequestKind> = { 0: 'manifest', 1: 'segment', 2: 'license', 3: 'other', 4: 'timing', 6: 'key' };
 let refused: Array<{ uri: string; reason: string }> = [];
 
@@ -45,12 +49,12 @@ function plugin(uri: string, request: { headers?: Record<string, string> }, type
   const ctrl = new AbortController();
   const run = async () => {
     if (uri.startsWith('lori-lab:')) {
-      const text = liveWindow({ segments: LIVE_SEGMENTS, init: pkg('hls/fmp4/v1080/init.mp4'), durationS: 2, size: 6, startMs: LIVE_START, nowMs: Date.now() });
-      return { uri, originalUri: uri, data: new TextEncoder().encode(text).buffer, headers: { 'content-type': 'application/vnd.apple.mpegurl' }, fromCache: false };
+      const text = liveWindow({ segments: LIVE_SEGMENTS, init: pkg('hls/fmp4/v1080/init_0.mp4'), durationS: 2, size: 6, startMs: LIVE_START, nowMs: Date.now() });
+      return { uri, originalUri: uri, data: new TextEncoder().encode(text).buffer, headers: { 'content-type': 'application/vnd.apple.mpegurl' }, fromCache: false, status: 200 };
     }
-    const r = await guard.fetchChecked((u, init) => fetch(u, init), uri, KIND[type] ?? 'other', { ...(request.headers ? { headers: request.headers } : {}), signal: ctrl.signal });
+    const r = await guard.fetchChecked((u, init) => fetch(u, init), uri, KIND[type] ?? 'other', { ...(request.headers ? { headers: request.headers } : {}), signal: ctrl.signal, resolve: toPackage });
     if (!r.ok) { refused.push({ uri: uri.slice(0, 80), reason: r.reason }); throw new shaka.util.Error(shaka.util.Error.Severity.CRITICAL, shaka.util.Error.Category.NETWORK, shaka.util.Error.Code.BAD_HTTP_STATUS, r.reason); }
-    return { uri, originalUri: uri, data: r.data, headers: r.headers, fromCache: false, status: r.status };
+    return { uri, originalUri: uri, data: r.data, headers: r.headers, fromCache: false, status: r.status || 200 };
   };
   return new shaka.util.AbortableOperation(run(), () => { ctrl.abort(); return Promise.resolve(); });
 }
@@ -64,7 +68,8 @@ async function newPlayer() {
   return player;
 }
 async function timed<T>(fn: () => Promise<T>): Promise<[T, number]> { const t0 = performance.now(); const v = await fn(); return [v, Math.round(performance.now() - t0)]; }
-const firstFrame = () => new Promise<number>(res => { const t0 = performance.now(); const f = () => (video.currentTime > 0.2 ? res(Math.round(performance.now() - t0)) : requestAnimationFrame(f)); f(); });
+// Time until playback has advanced 0.2 s from where it started (live starts near the edge, not at 0); at least 1 ms.
+const firstFrame = () => new Promise<number>(res => { const t0 = performance.now(), c0 = video.currentTime; const f = () => (video.currentTime > c0 + 0.2 ? res(Math.max(1, Math.round(performance.now() - t0))) : requestAnimationFrame(f)); f(); });
 const quality = () => { const q = (video as unknown as { getVideoPlaybackQuality?: () => { droppedVideoFrames: number; totalVideoFrames: number } }).getVideoPlaybackQuality?.(); return q ? { dropped: q.droppedVideoFrames, total: q.totalVideoFrames } : null; };
 const memory = () => { const m = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory; return m ? Math.round(m.usedJSHeapSize / 1048576) : null; };
 
@@ -77,13 +82,14 @@ async function vod(id: string, manifest: string): Promise<void> {
     await wait(4000);
     const stats = player.getStats();
     const tracks = player.getVariantTracks().map((t: { height: number; bandwidth: number }) => `${t.height}p@${Math.round(t.bandwidth / 1000)}k`);
-    const audio = player.getAudioLanguages();
+    // Shaka 5 replaced getAudioLanguages with getAudioTracks.
+    const audio: string[] = [...new Set<string>((player.getAudioTracks ? player.getAudioTracks() : []).map((t: { language: string }) => t.language))];
     record(id, ff > 0 ? 'PASS' : 'FAIL', { loadMs, firstFrameMs: ff, height: stats.height, tracks, audio, q: quality(), mem: memory() });
     // Seek forward and back.
     const [, seekMs] = await timed(async () => { video.currentTime = 30; await new Promise(r => video.addEventListener('seeked', r, { once: true })); });
     await wait(1500);
     record(`${id}-seek`, video.currentTime >= 30 ? 'PASS' : 'FAIL', { seekMs, at: Math.round(video.currentTime * 10) / 10 });
-    if (audio.length > 1) { player.selectAudioLanguage(audio[1]); await wait(1500); record(`${id}-audio`, player.getVariantTracks().some((t: { active: boolean; language: string }) => t.active && t.language === audio[1]) ? 'PASS' : 'FAIL', { to: audio[1] }); }
+    if (audio.length > 1) { const at = player.getAudioTracks().find((t: { language: string }) => t.language === audio[1]); if (at) player.selectAudioTrack(at); await wait(1500); record(`${id}-audio`, player.getVariantTracks().some((t: { active: boolean; language: string }) => t.active && t.language === audio[1]) ? 'PASS' : 'FAIL', { to: audio[1] }); }
     const text = player.getTextTracks();
     if (text.length) { player.selectTextTrack(text[0]); player.setTextTrackVisibility(true); await wait(1000); record(`${id}-subs`, player.isTextTrackVisible() ? 'PASS' : 'FAIL', { lang: text[0].language }); }
   } catch (e) { record(id, 'FAIL', { error: String((e as { code?: number })?.code ?? e) }); }
@@ -124,7 +130,7 @@ async function soak(minutes: number): Promise<void> {
 export async function runAll(o: { soakMinutes?: number } = {}): Promise<Row[]> {
   rows.length = 0; out.replaceChildren();
   shaka.polyfill.installAll();
-  shaka.net.NetworkingEngine.registerScheme(pageScheme, plugin, shaka.net.NetworkingEngine.PluginPriority.APPLICATION);
+  shaka.net.NetworkingEngine.registerScheme('lori-pkg', plugin, shaka.net.NetworkingEngine.PluginPriority.APPLICATION);
   shaka.net.NetworkingEngine.registerScheme('lori-lab', plugin, shaka.net.NetworkingEngine.PluginPriority.APPLICATION);
   const ms = typeof MediaSource !== 'undefined' ? MediaSource : null;
   const types = ['video/mp4; codecs="avc1.640028"', 'video/mp4; codecs="avc1.4d401f"', 'video/mp4; codecs="hvc1.1.6.L120.90"', 'audio/mp4; codecs="mp4a.40.2"', 'video/mp2t; codecs="avc1.640028, mp4a.40.2"'];

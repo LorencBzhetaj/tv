@@ -49,15 +49,17 @@ export function createRequestGuard(p: GuardPolicy) {
    * The only fetch path for guarded requests: checked URL, no credentials, no redirects, no referrer,
    * and a byte cap enforced while reading (a lying Content-Length cannot exceed it).
    */
-  async function fetchChecked(fetchImpl: (url: string, init: RequestInit) => Promise<Response>, raw: string, kind: RequestKind, init: { headers?: Record<string, string>; signal?: AbortSignal } = {}): Promise<{ ok: true; data: ArrayBuffer; status: number; url: string; headers: Record<string, string> } | { ok: false; reason: string }> {
+  async function fetchChecked(fetchImpl: (url: string, init: RequestInit) => Promise<Response>, raw: string, kind: RequestKind, init: { headers?: Record<string, string>; signal?: AbortSignal; resolve?: (checkedUrl: string) => string } = {}): Promise<{ ok: true; data: ArrayBuffer; status: number; url: string; headers: Record<string, string> } | { ok: false; reason: string }> {
     const d = check(raw, kind);
     if (!d.ok) return d;
+    // A local scheme may map to a package path (lab: lori-pkg://pkg/<path> → the page's own files).
+    const target = init.resolve ? init.resolve(d.url) : d.url;
     let res: Response;
     try {
-      res = await fetchImpl(d.url, { method: 'GET', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', cache: 'no-store', mode: 'cors', ...(init.headers ? { headers: init.headers } : {}), ...(init.signal ? { signal: init.signal } : {}) });
+      res = await fetchImpl(target, { method: 'GET', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', cache: 'no-store', mode: 'cors', ...(init.headers ? { headers: init.headers } : {}), ...(init.signal ? { signal: init.signal } : {}) });
     } catch { return { ok: false, reason: 'NETWORK' }; }
     // fetch() with redirect:'error' rejects on redirects; a response URL that differs is refused as well.
-    if (res.url && res.url !== d.url && !local.has(new URL(d.url).protocol.slice(0, -1))) return { ok: false, reason: 'REDIRECT' };
+    if (res.url && res.url !== target && !local.has(new URL(d.url).protocol.slice(0, -1))) return { ok: false, reason: 'REDIRECT' };
     if (!(res.status >= 200 && res.status < 300) && res.status !== 0) return { ok: false, reason: `HTTP_${res.status}` };
     const cap = caps[kind];
     const declared = Number(res.headers.get('content-length') ?? '');

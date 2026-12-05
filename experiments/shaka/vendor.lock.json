@@ -1,8 +1,11 @@
 {
-  "note": "Pinned Shaka Player build for the lab. Empty sha256 means the download has NOT been approved or made yet; build-lab.mjs refuses to stage until the file in vendor/ matches this hash.",
+  "note": "Pinned Shaka Player build for the lab. Downloaded 2026-12-05 with owner approval from the official npm registry (npm pack, scripts ignored). Tarball integrity matched the registry. 5.3.7 (published 2026-12-04) was skipped for supply-chain age; 5.3.6 was published 2026-11-20. vendor/ is not committed: restore with `npm pack shaka-player@5.3.6 --ignore-scripts`, check the tarball integrity, then copy dist/shaka-player.compiled.js, LICENSE, AUTHORS and third_party/{SUMMARY.txt, cml-cmcd/LICENSE, cml-cmcd/NOTICE, language-mapping-list/LICENSE}.",
   "package": "shaka-player",
   "license": "Apache-2.0",
-  "version": "",
+  "version": "5.3.6",
+  "tarball": "https://registry.npmjs.org/shaka-player/-/shaka-player-5.3.6.tgz",
+  "tarballIntegrity": "sha512-FP+pZ1ncSe9UAD6fzqDhEGcf8xENBm2nlS5dgpxjDjnYG/x6jMCg7FEg82NWdDRaSiwW26hF9WPKr0rqX4EIdA==",
   "file": "vendor/shaka-player.compiled.js",
-  "sha256": ""
+  "sha256": "9e8560c7265b520ab9d08e6bc2f946f7c22bebc3c6b77ec860541c670093cc0b",
+  "notices": ["vendor/LICENSE", "vendor/AUTHORS", "vendor/third_party/SUMMARY.txt", "vendor/third_party/cml-cmcd/LICENSE", "vendor/third_party/cml-cmcd/NOTICE", "vendor/third_party/language-mapping-list/LICENSE"]
 }

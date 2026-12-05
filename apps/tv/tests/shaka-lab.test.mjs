@@ -47,6 +47,12 @@ test('fetchChecked: no credentials, redirects refused, byte cap enforced while r
   const before = calls.length;
   assert.equal((await g.fetchChecked(fake(body(1)), 'https://evil.example/m.m3u8', 'manifest')).reason, 'ORIGIN');
   assert.equal(calls.length, before, 'a refused URL is never handed to fetch');
+  // A local scheme mapped to package files: the check runs on the lori-pkg URL, the fetch goes to the mapped path.
+  const lp = G.createRequestGuard({ origins: [], localSchemes: ['lori-pkg'] });
+  const seen = [];
+  const r = await lp.fetchChecked(async (u) => { seen.push(u); return body(1); }, 'lori-pkg://pkg/hls/a.m3u8', 'manifest', { resolve: u => 'file:///app/' + new URL(u).pathname.slice(1) });
+  assert.equal(r.ok, true); assert.deepEqual(seen, ['file:///app/hls/a.m3u8']);
+  assert.equal((await lp.fetchChecked(async () => body(1), 'https://media.example/a', 'manifest', { resolve: () => 'file:///x' })).reason, 'ORIGIN', 'resolve never rescues a refused URL');
 });
 
 test('liveWindow: sliding window, media sequence, discontinuity on loop', () => {
@@ -62,8 +68,20 @@ test('liveWindow: sliding window, media sequence, discontinuity on loop', () => 
 });
 
 test('stage builder: refuses without an approved, hash-matching vendor file; no network privilege or web origin', async () => {
-  assert.deepEqual(lab.checkVendor(), { ok: false, reason: 'VENDOR_NOT_APPROVED' }, 'lock has no pinned hash until the download is approved');
-  assert.equal((await lab.stageLab({ skipMedia: true })).reason, 'VENDOR_NOT_APPROVED');
+  // Refusals, checked against throwaway lock files (the real vendor/ is not committed).
+  const os = await import('node:os'); const crypto = await import('node:crypto');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'shaka-lock-'));
+  const lock = o => fs.writeFileSync(path.join(tmp, 'vendor.lock.json'), JSON.stringify({ version: '5.3.6', file: 'vendor/s.js', notices: ['vendor/LICENSE'], ...o }));
+  try {
+    lock({ sha256: '' }); assert.equal(lab.checkVendor(tmp).reason, 'VENDOR_NOT_APPROVED');
+    const h = 'a'.repeat(64); lock({ sha256: h }); assert.equal(lab.checkVendor(tmp).reason, 'VENDOR_MISSING');
+    fs.mkdirSync(path.join(tmp, 'vendor')); fs.writeFileSync(path.join(tmp, 'vendor/s.js'), 'x');
+    assert.equal(lab.checkVendor(tmp).reason, 'VENDOR_HASH_MISMATCH');
+    lock({ sha256: crypto.createHash('sha256').update('x').digest('hex') }); assert.equal(lab.checkVendor(tmp).reason, 'VENDOR_NOTICES_MISSING', 'Apache-2.0 notices must ship');
+    fs.writeFileSync(path.join(tmp, 'vendor/LICENSE'), 'L'); assert.equal(lab.checkVendor(tmp).ok, true);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  const realLock = JSON.parse(fs.readFileSync(path.join(root, '../../experiments/shaka/vendor.lock.json'), 'utf8'));
+  assert.equal(realLock.version, '5.3.6'); assert.match(realLock.sha256, /^[0-9a-f]{64}$/); assert.match(realLock.tarballIntegrity, /^sha512-/);
   assert.doesNotMatch(lab.LAB_CSP, /https?:|\*/, 'CSP lists no web origin or wildcard');
   assert.match(lab.LAB_CSP, /connect-src 'self'/); assert.match(lab.LAB_CSP, /media-src 'self' blob:/);
   const src = fs.readFileSync(path.join(root, '../../experiments/shaka/build-lab.mjs'), 'utf8').split('\n').filter(l => !l.trimStart().startsWith('//')).join('\n');
