@@ -171,3 +171,8 @@ video.player-surface { background:#000; object-fit:contain; }
 .osk-key.wide { min-width:calc(148 * var(--unit)); font-size:calc(20 * var(--unit)); }
 /* Search results stay compact (typing and browsing alike): no card expansion when focus moves to results. */
 .search-results { --poster-w:calc(132 * var(--unit)); --poster-h:calc(198 * var(--unit)); }
+/* Two columns with the LORI keyboard: compact results stay visible beside the keys while typing. */
+.search-layout { display:flex; align-items:flex-start; gap:var(--space-24); }
+.search-layout .osk { flex:none; margin-top:var(--space-24); }
+.search-layout .search-results { flex:1; min-width:0; }
+.search-layout .search-results h2:first-child { margin-top:var(--space-16); }

@@ -106,11 +106,28 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       const up = (r ? cell(r - 1, c) : undefined) ?? 'frame-menu', down = cell(r + 1, c);
       nodes.push({ id, region: 'content', element: content(id), neighbors: { left: c ? row[c - 1]! : navId, ...(row[c + 1] ? { right: row[c + 1]! } : {}), up, ...(down ? { down } : {}) } });
     }));
+    if (screen === 'search' && !nativeKeyboard && oskRows.length > 1) linkSearchColumns(nodes, rows.slice(1 + oskRows.length));
     const start = initial ?? firstContent ?? 'frame-menu';
     f.focus.register({ id: scope, initial: start, fallback: 'frame-menu', nodes, scrollers: { main: () => f.main } });
     return { scope, start };
   }
 
+  /**
+   * Search with the LORI keyboard is two columns: keyboard left, compact results right (visible while
+   * typing). Right from the end of a key row enters the results; Left from a first card returns to the
+   * keyboard; Up from the first result row goes to the field.
+   */
+  function linkSearchColumns(nodes: FocusNode[], resultRows: string[][]): void {
+    const first = resultRows[0]?.[0];
+    if (!first) return;
+    const byId = new Map(nodes.map(n => [n.id, n]));
+    for (const row of oskRows) { const n = byId.get(row[row.length - 1]!); if (n) n.neighbors = { ...n.neighbors, right: first }; }
+    resultRows.forEach((row, r) => {
+      const back = oskRows[Math.min(r + 1, oskRows.length - 1)]!;
+      const head = byId.get(row[0]!); if (head) head.neighbors = { ...head.neighbors, left: back[back.length - 1]! };
+      if (r === 0) for (const id of row) { const n = byId.get(id); if (n) n.neighbors = { ...n.neighbors, up: 'search-input' }; }
+    });
+  }
   function cardEl(c: Card, id: string) {
     const b = btn(id, '', `card ${c.availability}`);
     const art = el('span', 'art', c.posterUrl ? '' : t('noArtwork')); art.setAttribute('aria-hidden', 'true');
@@ -532,7 +549,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       back.addEventListener('click', () => { nativeKeyboard = false; void render('osk-1-0'); });
       oskRows = [[back.id]];
       f.container.append(input, back, results);
-    } else f.container.append(input, keyboard!, results);
+    } else { const layout = el('div', 'search-layout'); layout.append(keyboard!, results); f.container.append(input, layout); }
     searchSeq++; if (searchTimer !== null) { clearTimeout(searchTimer); searchTimer = null; }
     const rows = await searchResults(results, () => mine === seq);
     remoteSearch();

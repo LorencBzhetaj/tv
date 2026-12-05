@@ -90,6 +90,11 @@ test('LORI keyboard: Search opens on the keyboard; the read-only field is edited
   assert.match(app.document.activeElement?.id ?? '', /^(result-|suggest-)/, `Done focused the results: ${app.document.activeElement?.id}`);
   assert.equal(app.get('search-results'), results, 'results not rebuilt by Done');
   assert.equal(app.get('search-input'), input);
+  // Two columns: Right from the end of a key row enters the results; Left returns to the keyboard.
+  app.get('osk-1-9').focus(); app.get('osk-1-9').fire('keydown', { key: 'ArrowRight' }); await settle();
+  assert.match(app.document.activeElement?.id ?? '', /^(result-|suggest-)/, `Right enters results: ${app.document.activeElement?.id}`);
+  app.document.activeElement.fire('keydown', { key: 'ArrowLeft' }); await settle();
+  assert.match(app.document.activeElement?.id ?? '', /^osk-/);
   app.get('osk-4-2').click(); assert.equal(input.value, '', 'Clear');
   // Phone input (LORI Remote) sets the value programmatically: works on the read-only field.
   input.value = 'track'; input.fire('input'); await wait(250); await settle();
