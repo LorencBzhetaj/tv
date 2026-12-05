@@ -1,5 +1,33 @@
 # LORI TV — Agent handoff
 
+## Current handoff — roadmap integration part 2 (local only), 2026-12-05
+
+**Branch:** `checkpoint/b0-2026-11-21`. Commits are local only: not pushed, not deployed. No new LORI TV package was signed or installed in this part; the Shaka lab (`LoriShk001.LORIShakaLab`) is still installed from the approved lab install.
+
+### Still open until physically confirmed
+- Search (keyboard → results, Back) and exact trailer playback. The Dev-only Trailer A/B/C buttons stay until the owner picks one.
+
+### Done in this part (host or browser tested unless stated)
+- **Where to Watch** (dfd47de): TMDB watch providers (JustWatch attribution), AL→GB→US, on Details; the chip opens the provider's own app by name. Streaming-service rails on Movies/Series (subscription/free only). Information only. Real data needs a TMDB enrich run and the DEC-09 terms check.
+- **LORI Cast stage 2** (56f377f): `cast-url` command, SSRF rules in `cast/cast-url.ts`, TV confirmation showing the host only, kids fail closed, plays only through the existing media-origin gate; PWA "Cast a video link". Off unless the build has a relay (DEC-24). Stage 1 (catalog) = Send to TV.
+- **Phone mirroring** (e50f9c9): Settings guidance (Android Smart View, iPhone AirPlay where supported) and a launch of Samsung's Screen Mirroring receiver. LORI captures nothing.
+- **Mini player** (3584b1e): coordinator and `SessionController.resize()`, one surface, never a second stream. Flag OFF until device proof MP-1..4.
+- **Recovery** (a76c5cc): VOD forward-jump guard. Row 4 status recorded.
+- **Quality menu logic** (c9a7f8e): per-height choices from the checked HLS master. The UI waits for DEC-24.
+- **M8 review aid** (31b8f36): `scripts/manifest-diff.mjs`; a test keeps production with no privileges, no access and connect/media none.
+- **Shaka (TV evidence)** (6449ed2): SH-10 30-minute soak PASS (324 cycles, 0 failures, JS heap +8 MB). SH-06 by clock (drift −1 ms over 25 s, 0 stalls); frame counters and `requestVideoFrameCallback` are unavailable on the hardware plane. Evaluation and AVPlay comparison are in `experiments/p2/evidence/2026-12-05/shaka-lab.md`. DEC-24 is **not** resolved; networking stays off.
+
+### Tests
+tsc exit 0; 437 TV + 12 + 10 + 21 + 16 service tests pass, 0 skipped (includes `uri-security`).
+
+### Approvals needed before the next hardware step
+- Sign and install a LORI TV Dev build with Sports Center, Where to Watch, mirroring guidance and the recovery guard.
+- DEC-24 HTTPS experiment: an origin and lab networking (`experiments/shaka/DEC24-HTTPS-EXPERIMENT.md`).
+- TMDB enrich run, for real Where to Watch data.
+
+### Next (independent work)
+- Gallery/Local Files cast (feasibility and transport decision), Remote improvements, remaining Manager functionality, Dynamic Catalog readiness, M9 soak harness. UI polish and debloat last.
+
 ## Current handoff — post-research functional completion, part 1 (local only), 2026-12-05
 
 **Branch:** `checkpoint/b0-2026-11-21`. Commits are local only: not pushed, not deployed, no new TV install yet.

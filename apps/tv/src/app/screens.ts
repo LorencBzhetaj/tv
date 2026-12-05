@@ -227,7 +227,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
         // Phone mirroring (explicit mode): guidance plus Samsung's own receiver; LORI never captures the phone.
         const m = el('section', 'mirroring'); m.append(el('h3', '', t('mirrorTitle')), el('p', 'muted', t('mirrorAndroid')), el('p', 'muted', t('mirrorIphone')), el('p', 'muted', t('mirrorPrivacy')));
         f.container.append(m);
-        if (s.handoff) { const h = s.handoff, b = btn('settings-mirror', t('mirrorOpen')); b.addEventListener('click', async () => { const r = await h.openMirroring(); f.status(r.ok ? t('mirrorOpened') : t('mirrorUnavailable')); }); m.append(b); rows = [...rows, ['settings-mirror']]; }
+        if (s.handoff) { const h = s.handoff, b = btn('settings-mirror', t('mirrorOpen')); b.addEventListener('click', async () => { const r = await h.openMirroring(); f.status(r.ok ? t('mirrorOpened') : t('mirrorUnavailable')); }); m.append(b); const i = rows[0]?.[0] === 'settings-sources' ? 1 : 0; rows = [...rows.slice(0, i), ['settings-mirror'], ...rows.slice(i)]; }
       }
     } else if (screen === 'sources' && s.sources) rows = await renderSources(s.sources, mine);
     else if (screen === 'details' && detailsKey) {
