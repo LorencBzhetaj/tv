@@ -24,7 +24,11 @@
   - `services/catalog-api/tests` (12), with fake TMDB through the real publisher client. They include a cross-check with the TV's `verifyPublication`.
   - `apps/tv/tests/catalog-client.test.mjs` (10), end-to-end against the real API handler.
   - Full results are in the commit message.
-- **Next (needs approval):** DEC-19 host, DEC-24 acceptance, the DEC-10 anchor in the dev build, a fetch transport, and the UI using the client (screens.ts owner).
+- **Fetch transport (`apps/tv/src/content/catalog-transport.ts`), not wired:**
+  - Requests: pinned origin, GET only, fixed path shapes, no credentials, no redirects, no referrer, a timeout, JSON only and a bounded body.
+  - While `gateOpen()` is false, no request is made.
+  - Tests: `apps/tv/tests/catalog-transport.test.mjs` (6), including client → transport → `node:http` catalog API over loopback.
+- **Next (needs approval):** DEC-19 host, DEC-24 acceptance, the DEC-10 anchor in the dev build, and wiring plus UI (owner of `main-dev.ts`/`screens.ts`).
 
 ## Current handoff — TMDB publisher, DEC-10 key, live watchdog, Cast scope, standalone LORI Home, 2026-12-04
 

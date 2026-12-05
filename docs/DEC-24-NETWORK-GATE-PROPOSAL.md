@@ -26,7 +26,14 @@ The dynamic catalog needs **one origin**, the catalog host, for both JSON and im
 - `connect-src` covers `GET /v1/rows`, `/v1/rows/<id>`, `/v1/search`, `/v1/title/<key>`, `/v1/title/<key>/season/<n>` and `/v1/manifest` (the signed update feed).
 - `img-src` covers `GET /v1/image/<w185|w300|w342|w780>/<file>`. The API fetches from the fixed TMDB image CDN, with no redirects, and checks size and magic bytes.
 - `wss://` is listed only for the Remote relay (DEC-19). The catalog itself does not use it.
-- Wiring needed at activation (not done): a `fetch`-based `CatalogTransport` (`credentials: 'omit'`, `redirect: 'error'`, timeout, origin pinned) and an approved DEC-10 anchor in the dev trust anchors. Until then the client's signed-feed check fails closed, and the bundled 103-title TMDB part is shown.
+- The transport exists but is **not wired**: `apps/tv/src/content/catalog-transport.ts`.
+  - Requests: pinned origin, GET only, the client's own path shapes, `credentials: 'omit'`, `redirect: 'error'`, `no-referrer`, a timeout, JSON content type and a bounded body.
+  - Like media-preflight, it takes the build's `gateOpen()`: while the gate is closed, no request is made.
+- Still needed at activation:
+  - the catalog host (DEC-19);
+  - an approved DEC-10 anchor in the dev trust anchors;
+  - an entry-point wiring change, made by the owner of `main-dev.ts` and `screens.ts`.
+- Until then, the client's signed-feed check fails closed and the bundled 103-title TMDB part is shown.
 - Production (`O12p0Tvvrb.LORITVProduction`) is unchanged: `connect-src 'none'`.
 
 ## 2. What is enforced, and by what
