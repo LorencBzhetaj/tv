@@ -4,6 +4,7 @@ import type { KeyValueStore } from './kv';
 import { isWorkKey, type WorkKey } from '../identity/work-key';
 import type { CodecStats, SourceObservation } from '../resolver/intelligence';
 import { cleanSelection } from '../live/quick-switch';
+import type { EngineStats } from '../player/engine-select';
 
 const PROFILE = /^[A-Za-z0-9_-]{1,40}$/;
 const checkProfile = (profileId: string) => { if (!PROFILE.test(profileId)) throw new Error('INVALID_PROFILE'); };
@@ -70,6 +71,9 @@ export function createStores(kv: KeyValueStore) {
       async observe(o: SourceObservation): Promise<void> { await kv.put(`obs/${o.stableSourceId}`, o); },
       async codecs(): Promise<CodecStats> { return (await kv.get<CodecStats>('codecs/device')) ?? {}; },
       async putCodecs(stats: CodecStats): Promise<void> { await kv.put('codecs/device', stats); },
+      /** Dual-engine learning (player/engine-select.ts): outcomes per engine and format on this TV. */
+      async engines(): Promise<EngineStats> { return (await kv.get<EngineStats>('engines/device')) ?? {}; },
+      async putEngines(stats: EngineStats): Promise<void> { await kv.put('engines/device', stats); },
       async lastGood(profileId: string, workKey: WorkKey): Promise<string | null> { checkProfile(profileId); checkWork(workKey); return (await kv.get<string>(`lastgood/${profileId}/${workKey}`)) ?? null; },
       async setLastGood(profileId: string, workKey: WorkKey, id: string): Promise<void> { checkProfile(profileId); checkWork(workKey); await kv.put(`lastgood/${profileId}/${workKey}`, id); },
     },

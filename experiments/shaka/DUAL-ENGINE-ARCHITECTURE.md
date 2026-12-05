@@ -33,3 +33,18 @@ Resolver ──► EngineRouter.start(request)
 2. `player/engine-router.ts`: wraps both controllers and applies `selectEngine`, the release-then-switch rule and learning.
 3. Ship Shaka in LORI TV Dev only, with a verified vendor hash at build (as `build-lab.mjs` does). Production follows the M8 gate.
 4. Device rows: the Back barrier with Shaka, engine switch mid-title (position preserved), and a soak with both engines.
+
+## Integration point (2026-12-05, Dev app)
+
+**What exists:** `apps/tv/src/player/engine-router.ts` is a `SessionController`, so playback, resolver, progress and the player UI are unchanged.
+- Each `start()` asks `selectEngine()` for an engine.
+- An engine fault (`engineFallbackAllowed`) releases the failed engine before the other one opens: never two decoders.
+- Policy refusals never switch engines.
+- Outcomes go to `stores.learning.engines()`.
+
+**Wired into the Dev app with `shaka: null` and the flag off,** so every start goes to AVPlay (tests: `tests/engine-router.test.mjs`).
+
+**Enabling Shaka needs:**
+1. DEC-24 decided after the HTTPS experiment.
+2. The Shaka controller (an MSE port behind `createSessionController`) with the preventive guard.
+3. The owner flag.

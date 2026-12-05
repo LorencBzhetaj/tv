@@ -21,6 +21,7 @@ import { createRecentSearches } from './search/index';
 import { sha256Text } from './util/sha256';
 import { secureHex } from './util/secure-random';
 import { createLiveService } from './live/live-service';
+import { createEngineRouter } from './player/engine-router';
 import { applyLineup } from './live/lineup';
 import { syntheticLive } from './live/synthetic-fixture';
 import { sportsFixture } from './sports/sports-fixture';
@@ -78,7 +79,11 @@ async function start(): Promise<void> {
   let surface: HTMLElement, port;
   if (native) { const object = document.createElement('object'); object.type = 'application/avplayer'; surface = object; port = native; }
   else { const video = document.createElement('video'); video.playsInline = true; video.preload = 'none'; surface = video; port = html5AvPlay(video); }
-  const player: PlayerHost = { controller: createSessionController(port, { rect: () => [0, 0, 1920, 1080], policy: S1_POLICY, allowUrl: url => mediaOriginApproved(url, mediaApproved) }), surface };
+  // Dual-engine integration point: the router picks the engine per start. Shaka is not bundled and the flag is off (DEC-24), so every start goes to AVPlay.
+  const avplay = createSessionController(port, { rect: () => [0, 0, 1920, 1080], policy: S1_POLICY, allowUrl: url => mediaOriginApproved(url, mediaApproved) });
+  const engineLearning = createStores(kv).learning;
+  const player: PlayerHost = { controller: createEngineRouter({ avplay, shaka: null, capabilities: () => ({ shakaEnabled: false, mse: typeof MediaSource !== 'undefined', codecs: {}, tsTransmuxOk: false }),
+    stats: { get: () => engineLearning.engines(), put: s => engineLearning.putEngines(s) } }), surface };
 
   // M4: synthetic Live TV until a legal live source is chosen (DEC-30); clearly labelled in the UI.
   const fixture = syntheticLive({ clipUrl: clipUri, tracksUrl: tracksUri, nowMs: Date.now() });
