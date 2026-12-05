@@ -1,5 +1,31 @@
 # LORI TV — Agent handoff
 
+## Roadmap continuation (local only), 2026-12-05: after a37b38e was installed
+
+**Committed (host and DOM tested; NOT on the TV yet):**
+- **63724bb Series playback from publications (12b):**
+  - episodes come from verified bundles; one plays only with a verified, approved-origin, unrevoked stream;
+  - Details lists episodes (OK plays); Continue Watching uses the series card;
+  - packaged `LORI Test Series [Test]` (3 episodes);
+  - also fixes the publisher refusing every series with an IMDB id.
+- **b0e85a0 Signed Manager lineup in the Dev app (12b):** verify, anti-rollback against the stored sequence, join with TV-held streams, fallback to current channels; Settings > Sources shows "Channel lineup · signed version 1, 3 channels". Production trust refuses the test signature.
+- **a27a383 Gallery/local-file cast contract (no transport):** TV offer parse, confirm/refuse decision, MP4/MOV signature, bounded receive; relay `cast-file` and signalling shapes. Nothing calls it; the transport waits for F1–F6 and networking approval.
+- **24b3457 Dual-engine integration point:** an engine router as a `SessionController`, in the Dev playback path with Shaka absent and off, so AVPlay only.
+
+**Tests:** tsc clean; 458 TV + 12 + 10 + 21 + 18 service tests, 0 failures, 0 skipped.
+
+**Needs the next approved install:** series episode play and resume, the lineup row, and a playback regression through the engine router (cancel30, cycles, Live, Multi-Watch).
+
+**Blocked on the owner (unchanged):**
+- physical checks (Search visuals, exact trailer, mini player, mirroring receiver);
+- DEC-24 HTTPS experiment;
+- gallery F1–F6;
+- catalog host (DEC-19) and catalog networking;
+- TMDB terms;
+- rights per item;
+- DEC-10 key;
+- UI polish and debloat last.
+
 ## Installed: LORI TV Dev @ a37b38e (owner-approved), 2026-12-05
 
 Verified on the TV (`experiments/p2/evidence/2026-12-05/integrated-a37b38e/`):
