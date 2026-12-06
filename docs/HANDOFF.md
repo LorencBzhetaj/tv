@@ -6,6 +6,7 @@
 - **Automatic package content check:** `package-dev.mjs` refuses a Dev WGT carrying a JWT, private key, Bearer header, the TMDB API host, LAN addresses, relay paths, WebSocket/WebRTC/XHR/fetch/sendBeacon (`tests/package-content.test.mjs`). The installed 88fbf87 package passes it.
 - **Shaka adapter:** `player/shaka-session.ts` (dual-engine work item 1), host tested with the router; not bundled.
 - **Manager roles and revisions:** optional read-only viewer (403 ROLE for every write, audited with the actor; admin sets/clears it; viewer sessions end on change); audit shows who and filters by action; every export keeps `catalog-snapshot.json`; Settings → Catalog revisions restores one (restore point first, so it can be undone; sources/secrets untouched; publishing needs a new export and a higher signed sequence). Tests `roles.test.mjs`, `revisions.test.mjs`; browser-checked on the demo.
+- **Owner decisions:** one ordered page, `docs/APPROVALS-PENDING-2026-12-06.md` (install, DEC-24 experiment, DEC-10, DEC-19, DEC-09, DEC-29, sports feed, casting F1–F6, Shaka in Dev, physical checks, M8/M9).
 - **M9 soak:** a 4 h soak on the installed 88fbf87 runs with `tools/tv-regression/soak.mjs` → `experiments/p2/evidence/2026-12-06/m9-soak-88fbf87/`.
 - **Tests:** 469 TV + 12 + 10 + 25 + 18, 0 failures; tsc clean.
 
