@@ -38,13 +38,24 @@ export async function verifyPassphrase(record, pass) {
 export const authFile = dataDir => path.join(dataDir, 'auth.json');
 export const loadAuth = dataDir => readJson(authFile(dataDir), null);
 export async function setPassphrase(dataDir, pass) { await writeJsonAtomic(authFile(dataDir), await hashPassphrase(pass)); }
+/** Optional read-only role (UI_UX_SPEC "role-authorized", T08-01): a separate viewer passphrase in
+ *  auth-viewer.json. A viewer reads every screen and the audit log but cannot change, import or export. */
+export const viewerFile = dataDir => path.join(dataDir, 'auth-viewer.json');
+export const loadViewer = dataDir => readJson(viewerFile(dataDir), null);
+export async function setViewerPassphrase(dataDir, pass) {
+  if (await verifyPassphrase(await loadAuth(dataDir), pass)) throw err('VIEWER_SAME_AS_ADMIN');
+  await writeJsonAtomic(viewerFile(dataDir), await hashPassphrase(pass));
+}
+export async function clearViewerPassphrase(dataDir) { await writeJsonAtomic(viewerFile(dataDir), null); }
+export const ROLES = Object.freeze(['admin', 'viewer']);
 
 /** Sessions: 30 min idle, 8 h absolute. Ids and CSRF tokens are 256-bit random. */
 export function createSessions({ now = Date.now, idleMs = 30 * 60_000, absoluteMs = 8 * 3600_000 } = {}) {
   const map = new Map();
   const token = () => crypto.randomBytes(32).toString('base64url');
   return {
-    create() { const s = { id: token(), csrf: token(), created: now(), seen: now() }; map.set(s.id, s); return s; },
+    create(role = 'admin') { const s = { id: token(), csrf: token(), role: role === 'viewer' ? 'viewer' : 'admin', created: now(), seen: now() }; map.set(s.id, s); return s; },
+    destroyRole(role) { for (const [id, s] of map) if (s.role === role) map.delete(id); },
     get(id) {
       if (typeof id !== 'string' || !id) return null;
       const s = map.get(id); if (!s) return null;

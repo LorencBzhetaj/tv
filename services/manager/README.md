@@ -22,12 +22,33 @@ Everything lives in `%USERPROFILE%\.lori\manager\`, outside the repository. You 
 
 | File | Contents |
 |---|---|
-| `auth.json` | scrypt hash of the passphrase |
+| `auth.json` | scrypt hash of the admin passphrase |
+| `auth-viewer.json` | scrypt hash of the optional viewer passphrase |
 | `sources.json` | public source descriptors (redacted endpoint only) |
 | `secrets.json` | source URLs, Xtream credentials and per-channel stream references. Never sent to the browser, exported or logged. |
 | `catalog.json` | categories, channels, guide channels, media and publication settings |
 | `audit.log.jsonl` | append-only, hash-chained audit log |
 | `exports/<time>/` | export output |
+
+## Roles
+
+- **Admin:** the passphrase set with `passphrase`. Can change everything.
+- **Viewer (optional):** a second passphrase the admin sets in Settings → Read-only viewer, after re-entering the admin passphrase. It must differ from the admin passphrase.
+  - A viewer can read every screen and the audit log.
+  - Every change, import, export, restore and passphrase action is refused (`403 ROLE`) and audited with the viewer as the actor.
+  - Setting or clearing the viewer passphrase signs out every viewer.
+
+The audit log shows who did each action, and can be filtered by action.
+
+## Catalog revisions (rollback)
+
+- Every export also writes `catalog-snapshot.json`: the Manager catalog only. No source URL or credential is in it, and it is scanned for secrets like the other export files.
+- Settings → Catalog revisions lists them newest first. **Restore** (press twice) does the following:
+  1. keeps the current catalog as a `…-before-restore` revision, so a restore can be undone;
+  2. replaces the catalog;
+  3. audits `CATALOG_RESTORE`.
+- Sources and secrets are never touched by a restore.
+- To publish a restored catalog, export again and sign it with a **higher** sequence. The TV refuses older sequences by design, so a rollback is always a new publication.
 
 ## Rights gate
 

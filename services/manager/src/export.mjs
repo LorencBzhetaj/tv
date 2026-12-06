@@ -14,6 +14,37 @@ import path from 'node:path';
 import { containsSecret } from './audit.mjs';
 import { InputError } from './validate.mjs';
 
+const SNAPSHOT = 'catalog-snapshot.json';
+const REVISION_ID = /^[0-9TZ-]{20,24}(-before-restore)?$/;
+
+/** Catalog revisions: one per export (and one before every restore), newest first. */
+export async function listRevisions(dataDir) {
+  const root = path.join(dataDir, 'exports');
+  let names = []; try { names = await fs.readdir(root); } catch { return []; }
+  const out = [];
+  for (const id of names.filter(n => REVISION_ID.test(n)).sort().reverse().slice(0, 200)) {
+    const dir = path.join(root, id);
+    const snapshot = await fs.access(path.join(dir, SNAPSHOT)).then(() => true, () => false);
+    let report = null; try { const r = JSON.parse(await fs.readFile(path.join(dir, 'report.json'), 'utf8')); report = { media: r.media?.length ?? 0, channels: r.channels ?? 0, excluded: r.excluded?.length ?? 0 }; } catch { /* restore point */ }
+    out.push({ id, kind: id.endsWith('-before-restore') ? 'before-restore' : 'export', snapshot, report });
+  }
+  return out;
+}
+export async function readRevision(dataDir, id) {
+  if (!REVISION_ID.test(id)) throw new InputError('REVISION_NOT_FOUND', 404);
+  try { return JSON.parse(await fs.readFile(path.join(dataDir, 'exports', id, SNAPSHOT), 'utf8')); } catch { throw new InputError('REVISION_NOT_FOUND', 404); }
+}
+/** Keeps the current catalog as a restore point before a restore, so a restore can be undone. */
+export async function writeRestorePoint(store, dataDir, { now = Date.now } = {}) {
+  const body = JSON.stringify(store.catalogSnapshot()) + '\n';
+  if (containsSecret(body, store.secretValues())) throw new InputError('EXPORT_SECRET_MATCH', 500);
+  const id = new Date(now()).toISOString().replace(/[:.]/g, '-') + '-before-restore';
+  const d = path.join(dataDir, 'exports', id);
+  await fs.mkdir(d, { recursive: true, mode: 0o700 });
+  await fs.writeFile(path.join(d, SNAPSHOT), body, { flag: 'wx', mode: 0o600 });
+  return id;
+}
+
 export function buildExport(store, { now = Date.now } = {}) {
   const { catalog } = store.state;
   const settings = store.settings();
@@ -78,6 +109,8 @@ export async function writeExport(store, dataDir, { now = Date.now } = {}) {
   if (seed) files.push(['lori-manager.seed.json', JSON.stringify(seed, null, 2) + '\n']);
   if (lineup) files.push(['live-lineup.json', JSON.stringify(lineup, null, 2) + '\n']);
   files.push(['report.json', JSON.stringify(report, null, 2) + '\n']);
+  // Revision snapshot of the Manager catalog (no secrets live in it; still scanned below) for rollback.
+  files.push([SNAPSHOT, JSON.stringify(store.catalogSnapshot()) + '\n']);
   const secrets = store.secretValues();
   for (const [, body] of files) if (containsSecret(body, secrets)) throw new InputError('EXPORT_SECRET_MATCH', 500);
   const stamp = new Date(now()).toISOString().replace(/[:.]/g, '-');

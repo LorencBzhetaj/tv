@@ -73,7 +73,7 @@ test('rights gate: nothing unflagged is exported; credentials never reach export
 
     // Export 1: the direct source is NOT authorized → no seed; live lineup only, without any URL.
     const e1 = await post('/api/export');
-    assert.deepEqual(e1.files, ['live-lineup.json', 'report.json']); assert.equal(e1.report.media, 0); assert.equal(e1.signCommand, null);
+    assert.deepEqual(e1.files, ['live-lineup.json', 'report.json', 'catalog-snapshot.json']); assert.equal(e1.report.media, 0); assert.equal(e1.signCommand, null);
     const lineup = JSON.parse(fs.readFileSync(path.join(e1.dir, 'live-lineup.json'), 'utf8'));
     assert.equal(lineup.channels.length, 4); assert.deepEqual(lineup.channels.map(x => x.number), [7, null, null, null]);
     assert.ok(lineup.channels.every(x => !('url' in x)));
@@ -90,7 +90,7 @@ test('rights gate: nothing unflagged is exported; credentials never reach export
     // Export 2: authorize the direct source → a seed with the movie only (series are not in the seed format).
     await post(`/api/sources/${direct.id}/authorization`, { authorized: true, note: 'Public-domain titles reviewed by me' });
     const e2 = await post('/api/export');
-    assert.deepEqual(e2.files, ['lori-manager.seed.json', 'report.json']);
+    assert.deepEqual(e2.files, ['lori-manager.seed.json', 'report.json', 'catalog-snapshot.json']);
     const seed = JSON.parse(fs.readFileSync(path.join(e2.dir, 'lori-manager.seed.json'), 'utf8'));
     assert.equal(seed.items.length, 1); assert.deepEqual(seed.mediaOrigins, ['https://archive.example']);
     assert.equal(seed.items[0].rights.status, 'approved'); assert.match(seed.items[0].rights.evidenceRef, new RegExp(`^lori-manager:${direct.id}:`));

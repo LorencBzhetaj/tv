@@ -11,10 +11,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertOutsideRepo } from './fsutil.mjs';
 import { createAudit } from './audit.mjs';
-import { createSessions, createLoginLimiter, csrfOk, loadAuth, verifyPassphrase, setPassphrase, checkPassphraseShape } from './auth.mjs';
+import { createSessions, createLoginLimiter, csrfOk, loadAuth, loadViewer, verifyPassphrase, setPassphrase, setViewerPassphrase, clearViewerPassphrase, checkPassphraseShape } from './auth.mjs';
 import { createStore } from './store.mjs';
 import { createImports } from './imports.mjs';
-import { writeExport } from './export.mjs';
+import { writeExport, listRevisions, readRevision, writeRestorePoint } from './export.mjs';
 import { InputError } from './validate.mjs';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -59,29 +59,40 @@ export async function createManagerServer({ dataDir, port = 8787, now = Date.now
   let boundPort = port;
 
   const routes = [];
-  const route = (method, pattern, handler, { auth = true, upload = false } = {}) => {
+  // Role rule: every mutating route needs the admin role unless it says otherwise; reads are open to viewers.
+  const route = (method, pattern, handler, { auth = true, upload = false, role = method === 'GET' ? 'viewer' : 'admin' } = {}) => {
     const keys = []; const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([A-Za-z0-9_-]{1,40})'; }) + '$');
-    routes.push({ method, re, keys, handler, auth, upload });
+    routes.push({ method, re, keys, handler, auth, upload, role });
   };
   const ok = (data, status = 200) => ({ status, data });
-  const log = (action, target, details, result = 'ok') => audit.append({ action, target, details, result });
+  const log = (action, target, details, result = 'ok', actor = 'admin') => audit.append({ action, target, details, result, actor });
 
   // ---- session ----
-  route('GET', '/api/session', async ({ session }) => ok({ authenticated: !!session, csrf: session?.csrf ?? null, setupRequired: !(await loadAuth(dataDir)) }), { auth: false });
+  route('GET', '/api/session', async ({ session }) => ok({ authenticated: !!session, csrf: session?.csrf ?? null, role: session?.role ?? null, setupRequired: !(await loadAuth(dataDir)) }), { auth: false });
   route('POST', '/api/login', async ({ body, req, res }) => {
     const key = req.socket.remoteAddress ?? 'local';
     const gate = limiter.check(key);
     if (!gate.allowed) { await log('LOGIN', null, { retryAfterS: Math.ceil(gate.retryAfterMs / 1000) }, 'rate-limited'); return { status: 429, data: { error: 'RATE_LIMITED', retryAfterS: Math.ceil(gate.retryAfterMs / 1000) }, headers: { 'retry-after': String(Math.ceil(gate.retryAfterMs / 1000)) } }; }
     const record = await loadAuth(dataDir);
     if (!record) return { status: 503, data: { error: 'SETUP_REQUIRED' } };
-    if (!(await verifyPassphrase(record, body.passphrase))) { limiter.fail(key); await log('LOGIN', null, {}, 'denied'); return { status: 401, data: { error: 'LOGIN_FAILED' } }; }
+    const role = (await verifyPassphrase(record, body.passphrase)) ? 'admin' : (await verifyPassphrase(await loadViewer(dataDir), body.passphrase)) ? 'viewer' : null;
+    if (!role) { limiter.fail(key); await log('LOGIN', null, {}, 'denied', 'unknown'); return { status: 401, data: { error: 'LOGIN_FAILED' } }; }
     limiter.succeed(key);
-    const s = sessions.create();
+    const s = sessions.create(role);
     res.setHeader('set-cookie', `${COOKIE}=${s.id}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800`);
-    await log('LOGIN', null, {});
-    return ok({ authenticated: true, csrf: s.csrf });
+    await log('LOGIN', null, { role }, 'ok', role);
+    return ok({ authenticated: true, csrf: s.csrf, role });
   }, { auth: false });
-  route('POST', '/api/logout', async ({ session, res }) => { sessions.destroy(session.id); res.setHeader('set-cookie', `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`); await log('LOGOUT', null, {}); return ok({}); });
+  route('POST', '/api/logout', async ({ session, res }) => { sessions.destroy(session.id); res.setHeader('set-cookie', `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`); await log('LOGOUT', null, {}, 'ok', session.role); return ok({}); }, { role: 'viewer' });
+  // Admin sets or clears the viewer passphrase (re-entering the admin passphrase); viewer sessions end.
+  route('POST', '/api/viewer', async ({ body }) => {
+    if (!(await verifyPassphrase(await loadAuth(dataDir), body.current))) { await log('VIEWER_PASSPHRASE', null, {}, 'denied'); return { status: 403, data: { error: 'LOGIN_FAILED' } }; }
+    if (body.clear === true) await clearViewerPassphrase(dataDir);
+    else { try { checkPassphraseShape(body.next); await setViewerPassphrase(dataDir, body.next); } catch (e) { throw new InputError(e.code ?? 'BODY_INVALID'); } }
+    sessions.destroyRole('viewer');
+    await log('VIEWER_PASSPHRASE', null, { cleared: body.clear === true });
+    return ok({ viewer: body.clear !== true });
+  });
   route('POST', '/api/passphrase', async ({ body, res }) => {
     const record = await loadAuth(dataDir);
     if (!(await verifyPassphrase(record, body.current))) { await log('PASSPHRASE_CHANGE', null, {}, 'denied'); return { status: 403, data: { error: 'LOGIN_FAILED' } }; }
@@ -148,6 +159,17 @@ export async function createManagerServer({ dataDir, port = 8787, now = Date.now
     catch (e) { await log('EXPORT', null, { code: e.code ?? 'EXPORT_FAILED' }, 'failed'); throw e; }
   });
 
+  // ---- revisions (rollback): restoring changes the Manager catalog only; publishing it again needs a new
+  // export and a new, higher signed sequence (the TV refuses older sequences by design).
+  route('GET', '/api/revisions', async () => ok({ revisions: await listRevisions(dataDir) }));
+  route('POST', '/api/revisions/:id/restore', async ({ params }) => {
+    const snap = store.checkSnapshot(await readRevision(dataDir, params.id)); // validate before writing a restore point
+    const before = await writeRestorePoint(store, dataDir, { now });
+    const r = await store.restoreCatalog(snap);
+    await log('CATALOG_RESTORE', params.id, { ...r, restorePoint: before });
+    return ok({ restored: params.id, restorePoint: before, ...r });
+  });
+
   const allowedHosts = () => new Set([`127.0.0.1:${boundPort}`, `localhost:${boundPort}`]);
 
   async function handle(req, res) {
@@ -168,7 +190,8 @@ export async function createManagerServer({ dataDir, port = 8787, now = Date.now
     }
     if (match.auth) {
       if (!session) return send(res, 401, { error: 'UNAUTHENTICATED' });
-      if (mutating && !csrfOk(session, req.headers['x-csrf-token'])) { await log('CSRF_REJECTED', null, { path: url.pathname.slice(0, 60) }, 'denied'); return send(res, 403, { error: 'CSRF' }); }
+      if (mutating && !csrfOk(session, req.headers['x-csrf-token'])) { await log('CSRF_REJECTED', null, { path: url.pathname.slice(0, 60) }, 'denied', session.role); return send(res, 403, { error: 'CSRF' }); }
+      if (match.role === 'admin' && session.role !== 'admin') { await log('ROLE_DENIED', null, { path: url.pathname.slice(0, 60), method: req.method }, 'denied', session.role); return send(res, 403, { error: 'ROLE' }); }
     }
     try {
       const body = mutating ? await readBody(req, match.upload ? UPLOAD_LIMIT : JSON_LIMIT) : {};

@@ -104,6 +104,23 @@ export async function createStore(dataDir, { now = Date.now } = {}) {
   const api = {
     state, files,
     secretValues: () => secretValues(state.secrets),
+    /** Catalog revision snapshot (categories, channels, guide channels, media, settings, merges): no secrets live here. */
+    catalogSnapshot: () => JSON.parse(JSON.stringify(state.catalog)),
+    /** Restore a catalog snapshot (revisions / rollback). Shape-checked; secrets and sources are untouched, so
+     *  channels or media of a deleted source simply stay out of the next export (SOURCE_MISSING). */
+    checkSnapshot(snap) {
+      const arrays = ['categories', 'channels', 'guideChannels', 'media'];
+      if (!snap || typeof snap !== 'object' || snap.v !== 1 || arrays.some(k => !Array.isArray(snap[k])) || !snap.settings || typeof snap.settings !== 'object') throw new InputError('SNAPSHOT_INVALID');
+      if (snap.channels.length > 50000 || snap.media.length > 20000 || snap.categories.length > 500 || snap.guideChannels.length > 50000) throw new InputError('SNAPSHOT_TOO_LARGE');
+      for (const k of arrays) for (const x of snap[k]) if (!x || typeof x !== 'object' || typeof x.id !== 'string') throw new InputError('SNAPSHOT_INVALID');
+      return snap;
+    },
+    async restoreCatalog(snap) {
+      api.checkSnapshot(snap);
+      state.catalog = JSON.parse(JSON.stringify(snap));
+      await persist('catalog');
+      return { categories: snap.categories.length, channels: snap.channels.length, media: snap.media.length };
+    },
     exportable,
     listSources: () => state.sources.map(publicSource),
     getSource: id => publicSource(mustSource(id)),

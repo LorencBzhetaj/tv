@@ -40,7 +40,7 @@ const I18N = {
     changePass: 'Change passphrase', currentPass: 'Current passphrase', newPass: 'New passphrase (min 12 characters)', passChanged: 'Passphrase changed. Sign in again.',
     auditLead: 'Append-only, hash-chained log. Details hold ids and counts only.', when: 'When', action: 'Action', target: 'Target', result: 'Result', details: 'Details',
     chainOk: 'Chain intact', chainBroken: 'Chain broken at entry', more: 'Load more', all: 'All',
-    'err.LOGIN_FAILED': 'Wrong passphrase.', 'err.RATE_LIMITED': 'Too many attempts. Try again later.', 'err.SETUP_REQUIRED': 'No passphrase is set yet.',
+    'err.LOGIN_FAILED': 'Wrong passphrase.', 'err.ROLE': 'Read-only access: sign in as admin to change this.', 'err.VIEWER_SAME_AS_ADMIN': 'The viewer passphrase must differ from the admin passphrase.', revTitle: 'Catalog revisions', revLead: 'Each export keeps a snapshot of the catalog. Restoring one changes the catalog here only (sources and account details stay as they are); the current catalog is kept first, so a restore can be undone. To publish it, export again and sign with a higher sequence: the TV refuses older ones.', revNone: 'No revisions yet. Export once to create one.', revKind: 'Kind', revExport: 'Export', revBefore: 'Before restore', revRestore: 'Restore', revConfirm: 'Press again to restore', revRestored: 'Catalog restored. Export again to publish it.', 'err.REVISION_NOT_FOUND': 'That revision no longer exists.', 'err.SNAPSHOT_INVALID': 'That revision is damaged and was not restored.', readOnly: 'Read-only: signed in as viewer. Changes, imports and exports need the admin passphrase.', actor: 'Who', filterAction: 'Action', allActions: 'All actions', viewerTitle: 'Read-only viewer', viewerLead: 'Optional second passphrase for someone who may look but not change anything. Setting or clearing it signs out every viewer.', viewerNew: 'Viewer passphrase', setViewer: 'Set viewer passphrase', clearViewer: 'Remove viewer access', viewerSaved: 'Viewer passphrase saved.', viewerCleared: 'Viewer access removed.', 'err.RATE_LIMITED': 'Too many attempts. Try again later.', 'err.SETUP_REQUIRED': 'No passphrase is set yet.',
     'err.CSRF': 'Your session token is out of date. Reload the page.', 'err.UNAUTHENTICATED': 'Your session ended. Sign in again.',
     'err.SOURCE_NOT_AUTHORIZED': 'Mark the source as authorized before fetching it.', 'err.NOTHING_AUTHORIZED': 'Nothing to export: no enabled, authorized source has content.',
     'err.EXPORT_SECRET_MATCH': 'Export stopped: a stored credential appeared in the output.', 'err.NETWORK': 'The Manager is not reachable.',
@@ -81,7 +81,7 @@ const I18N = {
     changePass: 'Ndrysho fjalëkalimin', currentPass: 'Fjalëkalimi aktual', newPass: 'Fjalëkalimi i ri (min. 12 karaktere)', passChanged: 'Fjalëkalimi u ndryshua. Hyr përsëri.',
     auditLead: 'Regjistër vetëm-shtim, me zinxhir hash-esh. Detajet mbajnë vetëm id dhe numra.', when: 'Kur', action: 'Veprimi', target: 'Objekti', result: 'Rezultati', details: 'Detaje',
     chainOk: 'Zinxhiri i paprekur', chainBroken: 'Zinxhiri i prishur te hyrja', more: 'Ngarko më shumë', all: 'Të gjitha',
-    'err.LOGIN_FAILED': 'Fjalëkalim i gabuar.', 'err.RATE_LIMITED': 'Shumë përpjekje. Provo më vonë.', 'err.SETUP_REQUIRED': 'Ende s’ka fjalëkalim.',
+    'err.LOGIN_FAILED': 'Fjalëkalim i gabuar.', 'err.ROLE': 'Vetëm lexim: hyr si administrator për ta ndryshuar.', 'err.VIEWER_SAME_AS_ADMIN': 'Fjalëkalimi i shikuesit duhet të ndryshojë nga ai i administratorit.', revTitle: 'Rishikimet e katalogut', revLead: 'Çdo eksport ruan një kopje të katalogut. Rikthimi i njërës ndryshon vetëm katalogun këtu (burimet dhe të dhënat e llogarive mbeten); katalogu aktual ruhet më parë, që rikthimi të mund të zhbëhet. Për ta publikuar, eksporto sërish dhe nënshkruaj me një sekuencë më të lartë: TV-ja i refuzon më të vjetrat.', revNone: 'Ende s’ka rishikime. Eksporto një herë për të krijuar një.', revKind: 'Lloji', revExport: 'Eksport', revBefore: 'Para rikthimit', revRestore: 'Rikthe', revConfirm: 'Shtyp sërish për ta rikthyer', revRestored: 'Katalogu u rikthye. Eksporto sërish për ta publikuar.', 'err.REVISION_NOT_FOUND': 'Ky rishikim nuk ekziston më.', 'err.SNAPSHOT_INVALID': 'Ky rishikim është i dëmtuar dhe nuk u rikthye.', readOnly: 'Vetëm lexim: ke hyrë si shikues. Ndryshimet, importet dhe eksportet kërkojnë fjalëkalimin e administratorit.', actor: 'Kush', filterAction: 'Veprimi', allActions: 'Të gjitha veprimet', viewerTitle: 'Shikues vetëm për lexim', viewerLead: 'Fjalëkalim i dytë opsional për dikë që mund të shikojë por jo të ndryshojë. Vendosja ose heqja e tij nxjerr çdo shikues.', viewerNew: 'Fjalëkalimi i shikuesit', setViewer: 'Vendos fjalëkalimin e shikuesit', clearViewer: 'Hiq qasjen e shikuesit', viewerSaved: 'Fjalëkalimi i shikuesit u ruajt.', viewerCleared: 'Qasja e shikuesit u hoq.', 'err.RATE_LIMITED': 'Shumë përpjekje. Provo më vonë.', 'err.SETUP_REQUIRED': 'Ende s’ka fjalëkalim.',
     'err.CSRF': 'Tokeni i seancës ka skaduar. Rifresko faqen.', 'err.UNAUTHENTICATED': 'Seanca përfundoi. Hyr përsëri.',
     'err.SOURCE_NOT_AUTHORIZED': 'Shëno burimin si të autorizuar para se ta marrësh.', 'err.NOTHING_AUTHORIZED': 'S’ka çfarë të eksportohet: asnjë burim aktiv dhe i autorizuar nuk ka përmbajtje.',
     'err.EXPORT_SECRET_MATCH': 'Eksporti u ndal: një kredencial i ruajtur u shfaq në rezultat.', 'err.NETWORK': 'Menaxheri nuk arrihet.',
@@ -92,7 +92,7 @@ try { const l = localStorage.getItem('lori-mgr-lang'); if (l === 'sq' || l === '
 const t = k => I18N[lang][k] ?? I18N.en[k] ?? k;
 const errText = code => I18N[lang][`err.${code}`] ?? I18N.en[`err.${code}`] ?? code;
 
-let csrf = null;
+let csrf = null, role = null;
 const app = document.getElementById('app');
 
 function h(tag, attrs, ...kids) {
@@ -165,7 +165,11 @@ async function route() {
   const r = ROUTES.find(([k]) => k === key) ?? ROUTES[0];
   const main = shell(r[0]);
   main.append(h('p', { class: 'muted' }, t('loading')));
-  try { await r[1](main); } catch (e) { if (!(e instanceof ApiError && e.status === 401)) main.replaceChildren(msg(errText(e.code ?? 'ERROR'))); }
+  try {
+    await r[1](main);
+    // Viewer: a visible read-only note; write controls are disabled (the server refuses them anyway: 403 ROLE).
+    if (role === 'viewer') { main.prepend(msg(t('readOnly'), 'warn')); for (const el of main.querySelectorAll('form button, form input, form select, form textarea, button.primary, button.danger, button[data-write]')) el.disabled = true; }
+  } catch (e) { if (!(e instanceof ApiError && e.status === 401)) main.replaceChildren(msg(errText(e.code ?? 'ERROR'))); }
 }
 window.addEventListener('hashchange', () => { if (csrf) route(); });
 
@@ -176,7 +180,7 @@ function renderLogin(note) {
   const form = h('form', { class: 'form panel' }, h('label', { for: 'pass' }, t('passphrase'), input), h('button', { type: 'submit', class: 'primary' }, t('signIn')));
   form.addEventListener('submit', async e => {
     e.preventDefault(); err.replaceChildren();
-    try { const r = await api('POST', '/api/login', { passphrase: input.value }); csrf = r.csrf; input.value = ''; route(); }
+    try { const r = await api('POST', '/api/login', { passphrase: input.value }); csrf = r.csrf; role = r.role ?? 'admin'; input.value = ''; route(); }
     catch (x) { err.replaceChildren(msg(errText(x.code))); input.select(); }
   });
   app.replaceChildren(h('main', { id: 'main', class: 'login', tabindex: '-1' }, h('div', { class: 'brand' }, 'LORI', h('b', {}, 'TV'), h('small', {}, t('manager'))),
@@ -449,27 +453,49 @@ async function viewSettings(main) {
   const pStatus = h('div', { role: 'status' });
   const pForm = h('form', { class: 'form panel' }, h('label', { for: 'p-cur' }, t('currentPass'), cur), h('label', { for: 'p-new' }, t('newPass'), next), h('div', {}, h('button', { type: 'submit' }, t('changePass'))));
   pForm.addEventListener('submit', async e => { e.preventDefault(); try { await api('POST', '/api/passphrase', { current: cur.value, next: next.value }); csrf = null; renderLogin(t('passChanged')); } catch (x) { pStatus.replaceChildren(msg(errText(x.code))); } });
-  page(main, t('settings'), t('setLead'), status, sForm, h('h2', {}, t('exportTitle')), h('p', { class: 'lead' }, t('exportLead')), h('div', { class: 'toolbar' }, exp), out, h('h2', {}, t('changePass')), pStatus, pForm);
+  const vCur = h('input', { id: 'v-cur', type: 'password', autocomplete: 'current-password' }), vNew = h('input', { id: 'v-new', type: 'password', autocomplete: 'new-password', minlength: 12, maxlength: 256 });
+  const vStatus = h('div', { role: 'status' });
+  const vForm = h('form', { class: 'form panel' }, h('label', { for: 'v-cur' }, t('currentPass'), vCur), h('label', { for: 'v-new' }, t('viewerNew'), vNew),
+    h('div', { class: 'toolbar' }, h('button', { type: 'submit' }, t('setViewer')), h('button', { type: 'button', 'data-write': '1', onclick: async () => { try { await api('POST', '/api/viewer', { current: vCur.value, clear: true }); vCur.value = ''; vStatus.replaceChildren(msg(t('viewerCleared'), 'ok')); } catch (x) { vStatus.replaceChildren(msg(errText(x.code))); } } }, t('clearViewer'))));
+  vForm.addEventListener('submit', async e => { e.preventDefault(); try { await api('POST', '/api/viewer', { current: vCur.value, next: vNew.value }); vCur.value = ''; vNew.value = ''; vStatus.replaceChildren(msg(t('viewerSaved'), 'ok')); } catch (x) { vStatus.replaceChildren(msg(errText(x.code))); } });
+  const revStatus = h('div', { role: 'status' }), revBody = h('div');
+  const loadRevs = async () => {
+    const list = (await api('GET', '/api/revisions')).revisions;
+    if (!list.length) { revBody.replaceChildren(h('p', { class: 'muted' }, t('revNone'))); return; }
+    revBody.replaceChildren(table([t('when'), t('revKind'), t('nMedia'), t('nChannels'), ''], list.map(r => {
+      let armed = false;
+      const b = h('button', { type: 'button', class: 'small', 'data-write': '1', disabled: !r.snapshot || role === 'viewer' }, t('revRestore'));
+      b.addEventListener('click', async () => {
+        if (!armed) { armed = true; b.textContent = t('revConfirm'); return; }
+        try { await api('POST', `/api/revisions/${r.id}/restore`); revStatus.replaceChildren(msg(t('revRestored'), 'ok')); await loadRevs(); } catch (x) { revStatus.replaceChildren(msg(errText(x.code))); }
+      });
+      return [h('span', { class: 'mono' }, `${r.id.slice(0, 10)} ${r.id.slice(11, 19).split('-').join(':')}`), r.kind === 'export' ? t('revExport') : t('revBefore'), r.report ? String(r.report.media) : '—', r.report ? String(r.report.channels) : '—', b];
+    })));
+  };
+  page(main, t('settings'), t('setLead'), status, sForm, h('h2', {}, t('exportTitle')), h('p', { class: 'lead' }, t('exportLead')), h('div', { class: 'toolbar' }, exp), out, h('h2', {}, t('changePass')), pStatus, pForm, h('h2', {}, t('revTitle')), h('p', { class: 'lead' }, t('revLead')), revStatus, revBody, h('h2', {}, t('viewerTitle')), h('p', { class: 'lead' }, t('viewerLead')), vStatus, vForm);
+  await loadRevs();
 }
 
 // ---------- audit ----------
 async function viewAudit(main) {
-  let offset = 0; const rows = [];
+  let offset = 0, action = ''; const rows = [];
+  const filter = h('select', { id: 'audit-action', 'aria-label': t('filterAction') }, h('option', { value: '' }, t('allActions')), ...['LOGIN', 'ROLE_DENIED', 'CSRF_REJECTED', 'SOURCE_CREATE', 'SOURCE_AUTHORIZE', 'IMPORT_COMMIT', 'CHANNEL_UPDATE', 'CHANNEL_MERGE', 'EPG_MAP', 'MEDIA_UPDATE', 'SETTINGS_UPDATE', 'EXPORT', 'PASSPHRASE_CHANGE', 'VIEWER_PASSPHRASE'].map(a => h('option', { value: a }, a)));
+  filter.addEventListener('change', () => { action = filter.value; offset = 0; rows.length = 0; void load(); });
   const body = h('div'), chain = h('p');
   const more = h('button', { type: 'button' }, t('more'));
   const load = async () => {
-    const r = await api('GET', `/api/audit?limit=100&offset=${offset}`);
+    const r = await api('GET', `/api/audit?limit=100&offset=${offset}${action ? `&action=${action}` : ''}`);
     chain.replaceChildren(r.chain.ok ? badge(`${t('chainOk')} (${r.chain.count})`, 'ok') : badge(`${t('chainBroken')} ${r.chain.brokenAt}`, 'err'));
-    rows.push(...r.entries.map(e => [fmtTime(e.at), e.action, h('span', { class: 'mono' }, e.target ?? '—'), e.result, h('span', { class: 'mono' }, detailText(e.details))]));
+    rows.push(...r.entries.map(e => [fmtTime(e.at), e.actor ?? '—', e.action, h('span', { class: 'mono' }, e.target ?? '—'), e.result, h('span', { class: 'mono' }, detailText(e.details))]));
     offset += r.entries.length; more.hidden = offset >= r.total;
-    body.replaceChildren(table([t('when'), t('action'), t('target'), t('result'), t('details')], rows));
+    body.replaceChildren(table([t('when'), t('actor'), t('action'), t('target'), t('result'), t('details')], rows));
   };
   more.addEventListener('click', load);
-  page(main, t('audit'), t('auditLead'), chain, body, more);
+  page(main, t('audit'), t('auditLead'), chain, h('label', { for: 'audit-action' }, t('filterAction'), ' ', filter), body, more);
   await load();
 }
 
 // ---------- boot ----------
 document.documentElement.lang = lang;
-api('GET', '/api/session').then(s => { if (s.authenticated) { csrf = s.csrf; route(); } else renderLogin(); }).catch(() => renderLogin(errText('NETWORK')));
+api('GET', '/api/session').then(s => { if (s.authenticated) { csrf = s.csrf; role = s.role ?? 'admin'; route(); } else renderLogin(); }).catch(() => renderLogin(errText('NETWORK')));
 })();
