@@ -16,7 +16,7 @@ Everything here is built and tested up to the point where it needs an approval, 
 | 8 | **Gallery/Local File casting F1–F6** and relay hosting (G9) | Casting files from the phone | TV contract (offer, confirm, MP4 check, bounded receive), relay shapes | After #2; run F1–F6 on the phone and TV first |
 | 9 | **Shaka in the Dev build** (vendor hash verified at build) | Dual-engine playback on the TV | Adapter, router, guard, lab evidence | After #2 decides DEC-24 |
 | 10 | **Physical checks (your eyes)** | Acceptance of Search visuals, the exact trailer (A/B/C), mini player look, Screen Mirroring screen | Dev build has the variants and flags | One short session at the TV |
-| 11 | **M8 gate sign-off, then M9** | Production release | Manifest diff tool, harness, M9 soak driver; a 4 h soak of the installed Dev build is running (evidence folder `m9-soak-88fbf87`) | After #2–#6 |
+| 11 | **M8 gate sign-off, then M9** | Production release | Manifest diff tool, harness, M9 soak driver; a 4 h soak of the installed Dev build passed 3300/3300 cycles with flat memory (evidence `m9-soak-88fbf87`; second-hour slowdown is the watch item) | After #2–#6 |
 
 ## What I keep doing without approval
 - Fixes and features that need no network: host and DOM tests, local commits.

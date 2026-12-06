@@ -15,6 +15,6 @@ M8 opens the production identity `O12p0Tvvrb.LORITVProduction` to the reviewed n
 | G9 | Remote relay hosting (Remote, Cast) | Prototype, loopback only | `services/remote-relay` | Host approval (same DEC-24/DEC-19 decisions) |
 | G10 | Rollback | Defined per package | Reinstall the previous signed WGT; production stays network-locked until G1–G9 pass | — |
 
-**Order:** G2 (experiment, then decision) → G3/G4 → G5/G6 → G7 → gate build → G8 → owner sign-off → M9 (4 h soak with `tools/tv-regression/soak.mjs`, signed package, rollback evidence).
+**Order:** G2 (experiment, then decision) → G3/G4 → G5/G6 → G7 → gate build → G8 → owner sign-off → M9 (4 h soak with `tools/tv-regression/soak.mjs`, signed package, rollback evidence). A dry run on the Dev build 88fbf87 passed 3300/3300 cycles (`experiments/p2/evidence/2026-12-06/m9-soak-88fbf87/`); it does not replace the gate-build soak.
 
 **Rules kept:** test keys never become production anchors. No network widening if Samsung CSP or `<access>` behaves unexpectedly (stop and report). Production keeps no privileges until this table is signed off.

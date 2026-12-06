@@ -7,7 +7,7 @@
 - **Shaka adapter:** `player/shaka-session.ts` (dual-engine work item 1), host tested with the router; not bundled.
 - **Manager roles and revisions:** optional read-only viewer (403 ROLE for every write, audited with the actor; admin sets/clears it; viewer sessions end on change); audit shows who and filters by action; every export keeps `catalog-snapshot.json`; Settings → Catalog revisions restores one (restore point first, so it can be undone; sources/secrets untouched; publishing needs a new export and a higher signed sequence). Tests `roles.test.mjs`, `revisions.test.mjs`; browser-checked on the demo.
 - **Owner decisions:** one ordered page, `docs/APPROVALS-PENDING-2026-12-06.md` (install, DEC-24 experiment, DEC-10, DEC-19, DEC-09, DEC-29, sports feed, casting F1–F6, Shaka in Dev, physical checks, M8/M9).
-- **M9 soak:** a 4 h soak on the installed 88fbf87 runs with `tools/tv-regression/soak.mjs` → `experiments/p2/evidence/2026-12-06/m9-soak-88fbf87/`.
+- **4 h soak on the installed 88fbf87 (not the M9 gate build):** 3300/3300 play/close cycles OK, 0 failures, JS heap flat at 10–14 MB. Start p50 ~915 ms in the first hour after a launch, ~1070 ms in the second (recovers after relaunch; slowest batch maximum 3.8 s); five batches lost inspector output (harness transport, each followed by a good batch). Watch item for the real M9: the second-hour slowdown, outside the JS heap. Evidence: `experiments/p2/evidence/2026-12-06/m9-soak-88fbf87/`.
 - **Tests:** 469 TV + 12 + 10 + 25 + 18, 0 failures; tsc clean.
 
 ## Installed: LORI TV Dev @ 88fbf87 (owner-approved), 2026-12-06
