@@ -1,0 +1,25 @@
+--- engine
+{
+ "shakaGlobal": "undefined",
+ "mediaSource": "function",
+ "videosIdle": [],
+ "avplayIdle": "NONE",
+ "start": {
+  "ok": true,
+  "ms": 738
+ },
+ "duringPlay": {
+  "avplay": {
+   "state": "PLAYING",
+   "t": 13598
+  },
+  "videos": [],
+  "surface": "OBJECT",
+  "shaka": "undefined"
+ },
+ "closed": {
+  "ok": true,
+  "ms": 210
+ },
+ "afterClose": "NONE"
+}

@@ -1,0 +1,13 @@
+--- boot
+{
+ "ready": "ready",
+ "avplay": true,
+ "surface": "OBJECT",
+ "footer": "LORI TV Dev · Test content only",
+ "focus": "details-primary",
+ "rails": [
+  "LORI Test Series [Test]",
+  "Episodes"
+ ],
+ "mem": 10
+}

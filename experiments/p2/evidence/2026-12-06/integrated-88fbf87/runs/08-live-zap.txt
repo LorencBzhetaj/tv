@@ -1,0 +1,25 @@
+--- live
+{
+ "channels": 3,
+ "rows": [
+  "1LORI Test 1Now: Test Clip Loop (01:00–01:30) · Next: Night Test Pattern",
+  "2LORI Test 2 (tracks)Now: Audio Track Check (01:00–01:30) · Next: Subtitle Check",
+  "3LORI Test 3 (blocked origin)Not available · Now: Gate Check (01:00–01:30) · Next: Still Blocked"
+ ],
+ "start": {
+  "ok": true,
+  "ms": 449
+ },
+ "statusAfterOpen": "Connecting…",
+ "zap": {
+  "ok": true,
+  "ms": 12
+ },
+ "statusAfterZap": "Channel 2 LORI Test 2 (tracks)…",
+ "closed": {
+  "ok": true,
+  "ms": 0
+ },
+ "native": "NONE",
+ "focus": "live-ch-0"
+}

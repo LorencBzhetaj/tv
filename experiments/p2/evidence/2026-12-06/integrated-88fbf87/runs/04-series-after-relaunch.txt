@@ -1,0 +1,15 @@
+--- seriesAfterRelaunch
+{
+ "continueRail": [
+  "rail-continue-0:LORI Test Series [Test]",
+  "rail-continue-1:LORI Track Test",
+  "rail-continue-2:LORI Test Clip"
+ ],
+ "rows": [
+  "S1 E1 · PatternWatched",
+  "S1 E2 · TracksContinue 00:22",
+  "S1 E3 · Pattern again"
+ ],
+ "primary": "Continue S1 E2 · 00:22",
+ "footer": "LORI TV Dev · Test content only"
+}

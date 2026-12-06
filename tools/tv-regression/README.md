@@ -6,7 +6,7 @@ Drives the installed **LORI TV Dev** package from a PC through the Tizen web ins
 |---|---|
 | `launch.sh` | Debug-launch the app and forward the inspector port |
 | `p2.mjs` | P2 suite: `boot remote screens detailsWatchlist search settings play sleep backRelease continueRail resumePlay backDuringPrepare cancel30 roundTrips cycles=N` |
-| `reg2.mjs` | Integrated suite: `live guide sports sportsAll catalogOrder epgSearch wtw rails searchBack settingsNav profiles perf miniProbe trailer=A/B/C mirrorLaunch visLog` |
+| `reg2.mjs` | Integrated suite: `live guide sports sportsAll catalogOrder multiWatch multiWatchCleanup series seriesProgress seriesAfterRelaunch lineup engine epgSearch wtw rails searchBack settingsNav profiles perf miniProbe trailer=A/B/C mirrorLaunch visLog` |
 | `soak.mjs` | M9 long run: `node soak.mjs 9301 4 soak.jsonl` (20-cycle batches, relaunch every 2 h) |
 | `cdp.mjs`, `cap.mjs` | Evaluate an expression / capture the page (video is on the hardware plane and shows black) |
 
@@ -14,4 +14,6 @@ Notes:
 - `trailer=*` and `mirrorLaunch` hand off to another app. The inspector connection drops while LORI is in the background; relaunch with `launch.sh` afterwards.
 - `profiles` creates a temporary kids profile and a test PIN, then removes both.
 - `miniProbe` resizes the AVPlay surface from the inspector only. The mini player stays disabled in the app.
+- `seriesProgress` lets the stream verify (about 3 s) before seeking: the controller refuses seeks while it still verifies. It completes E1 (the player closes itself at the end) and leaves E2 part-watched.
+- `engine` checks that AVPlay owns playback (no `<video>` source, no Shaka global) through the engine router.
 - Evidence of past runs: `experiments/p2/evidence/<date>/`.

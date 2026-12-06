@@ -1,0 +1,42 @@
+--- multiWatch
+{
+ "hintBefore": true,
+ "status": "Added to Multi-Watch.",
+ "tiles": [
+  "LT1LORI Test 1WatchingNow: Test Clip LoopNext: Night Test Pattern · 01:30",
+  "LT2LORI Test 2 (tracks)Now: Audio Track CheckNext: Subtitle Check · 01:30",
+  "LT3LORI Test 3 (blocked origin)Not availableNext: Still Blocked · 01:30"
+ ],
+ "focusAfterPin": "live-pin-2",
+ "blocked": {
+  "status": "This channel is not available.",
+  "open": false
+ },
+ "start": {
+  "ok": true,
+  "ms": 357
+ },
+ "startMs": 469,
+ "title1": "2 LORI Test 2 (tracks) · Audio Track Check",
+ "zap": {
+  "ok": true,
+  "ms": 2490
+ },
+ "title2": "1 LORI Test 1 · Test Clip Loop",
+ "native2": "PLAYING",
+ "title3": "2 LORI Test 2 (tracks) · Audio Track Check",
+ "closed": {
+  "ok": true,
+  "ms": 1
+ },
+ "native": "NONE",
+ "active": [
+  "LT2LORI Test 2 (tracks)WatchingNow: Audio Track CheckNext: Subtitle Check · 01:30"
+ ],
+ "mem": 10
+}
+--- multiWatchCleanup
+{
+ "tiles": 0,
+ "hint": true
+}

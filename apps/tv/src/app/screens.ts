@@ -552,7 +552,10 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     if (action.kind === 'unavailable') body.append(el('p', 'availability', action.label));
     else {
       const p = btn('details-primary', action.label, 'primary');
-      p.addEventListener('click', () => { if (action.kind === 'play') f.play(e, action); else void handoff(e, action.appName); });
+      // A series primary action plays an episode: the player title carries its tag, as the episode rows do.
+      const ep = action.kind === 'play' && action.workKey !== e.workKey ? s.catalog.episodes?.find(x => x.workKey === action.workKey) : undefined;
+      const playing = ep ? { ...e, title: `${e.title} · S${ep.season} E${ep.number}` } : e;
+      p.addEventListener('click', () => { if (action.kind === 'play') f.play(playing, action); else void handoff(e, action.appName); });
       actions.append(p); row.push(p.id);
     }
     const w = btn('details-watchlist', inList ? t('removeWatchlist') : t('addWatchlist'));

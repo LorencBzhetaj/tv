@@ -1,0 +1,85 @@
+--- series
+{
+ "opened": true,
+ "primary": "Continue S1 E2 · 00:22",
+ "rowsBefore": [
+  "S1 E1 · PatternWatched",
+  "S1 E2 · TracksContinue 00:22",
+  "S1 E3 · Pattern again"
+ ],
+ "eps": [
+  {
+   "id": "pubep-1-1",
+   "start": {
+    "ok": true,
+    "ms": 840
+   },
+   "startMs": 911,
+   "title": "LORI Test Series [Test] · S1 E1",
+   "native": {
+    "state": "PLAYING",
+    "t": 3009
+   },
+   "durationMs": 12000,
+   "videos": [],
+   "shaka": "undefined",
+   "closed": {
+    "ok": true,
+    "ms": 219
+   },
+   "nativeAfter": "NONE",
+   "screenAfter": "details"
+  },
+  {
+   "id": "pubep-1-2",
+   "start": {
+    "ok": true,
+    "ms": 334
+   },
+   "startMs": 486,
+   "title": "LORI Test Series [Test] · S1 E2",
+   "native": {
+    "state": "PLAYING",
+    "t": 26551
+   },
+   "durationMs": 60000,
+   "videos": [],
+   "shaka": "undefined",
+   "closed": {
+    "ok": true,
+    "ms": 192
+   },
+   "nativeAfter": "NONE",
+   "screenAfter": "details"
+  },
+  {
+   "id": "pubep-1-3",
+   "start": {
+    "ok": true,
+    "ms": 849
+   },
+   "startMs": 919,
+   "title": "LORI Test Series [Test] · S1 E3",
+   "native": {
+    "state": "PLAYING",
+    "t": 3077
+   },
+   "durationMs": 12000,
+   "videos": [],
+   "shaka": "undefined",
+   "closed": {
+    "ok": true,
+    "ms": 165
+   },
+   "nativeAfter": "NONE",
+   "screenAfter": "details"
+  }
+ ],
+ "rowsAfter": [
+  "S1 E1 · Pattern",
+  "S1 E2 · TracksContinue 00:16",
+  "S1 E3 · Pattern again"
+ ],
+ "primaryAfter": "Continue S1 E3 · 00:00",
+ "mem": 10
+}

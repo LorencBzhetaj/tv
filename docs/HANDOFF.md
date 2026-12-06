@@ -1,5 +1,13 @@
 # LORI TV — Agent handoff
 
+## Installed: LORI TV Dev @ 88fbf87 (owner-approved), 2026-12-06
+
+- Pre-install: 519/519 tests, tsc 0; identity, five privileges, no internet/`<access>`, CSP unchanged; both signatures cover all 218 files with matching SHA-512 digests; no secrets, relay or network code; production untouched. Package sha256 `7166842f…a9b3f4`.
+- The TV's Developer Mode host IP had to be corrected by the owner (PC address changed); the same package was installed without rebuilding.
+- TV: series (3 episodes play, Watched, Continue, Continue Watching card, resume, persistence after relaunch), signed lineup v1 / 3 channels in Settings → Sources, movie tracks/seek/Back, Live and CH±, Multi-Watch, cancel30 30/30, cycles 30/30 (start p95 880 ms, close p95 177 ms), AVPlay the only engine (no `<video>`, no Shaka). Evidence: `experiments/p2/evidence/2026-12-06/integrated-88fbf87/`.
+- Fixed locally after the run (not on the TV): the series primary action now tags the player title with the episode ("· S1 E2"). Needs the next approved install.
+- Polish candidates: disable ±10 s while the stream verifies (~3 s); "Continue … · 00:00" wording.
+
 ## Roadmap continuation (local only), 2026-12-05: after a37b38e was installed
 
 **Committed (host and DOM tested; NOT on the TV yet):**

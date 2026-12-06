@@ -97,3 +97,16 @@ test('dev app: packaged test series lists episodes; OK on an episode plays that 
   assert.equal(app.get('player').hidden, false, 'episode opens the player');
   assert.match(text(app.get('player')), /LORI Test Series \[Test\] · S1 E2/);
 });
+
+test('dev app: the series primary action plays its episode with the episode tag in the player title (TV run 2026-12-06)', async () => {
+  const app = await boot(undefined, path.join(devStage, 'app.js'));
+  await settle();
+  app.get('frame-nav-series').fire('click'); await settle();
+  let idx = 0; while (app.get(`grid-series-${idx}`) && !(app.get(`grid-series-${idx}`).children[1]?.textContent ?? '').includes('LORI Test Series [Test]')) idx++;
+  app.get(`grid-series-${idx}`).fire('click'); await settle();
+  assert.equal(app.get('details-primary').textContent, 'Play S1 E1');
+  app.get('details-primary').fire('click'); await settle();
+  const text = n => [n.textContent, ...n.children.map(text)].join(' ');
+  assert.equal(app.get('player').hidden, false);
+  assert.ok(text(app.get('player')).includes('LORI Test Series [Test] · S1 E1'), 'episode tag in the player title');
+});

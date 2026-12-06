@@ -128,6 +128,47 @@ const T = {
   multiWatchCleanup: `
     await H.go('live'); for (const i of [0, 1, 2]) { if (/selected/.test(H.$('live-pin-' + i).className)) await X.click('live-pin-' + i, 900); }
     return { tiles: X.ids('mw-tile-').length, hint: !!document.querySelector('.mw-hint') };`,
+  // 2026-12-06: series from publications, signed lineup, engine router (AVPlay only, Shaka absent).
+  series: `
+    const openSeries = async () => { await H.go('series'); const c = H.cardFor('grid-series-', 'LORI Test Series'); if (!c) return false; c.focus(); await H.press('ok', 1, 900); return !!H.$('pubep-1-1'); };
+    const ptitle = () => (H.$('player').querySelector('h1,h2,.player-title') || {}).textContent;
+    const r = { opened: await openSeries() }; r.primary = X.txt('details-primary'); r.rowsBefore = X.ids('pubep-').map(X.txt); r.eps = [];
+    for (const id of ['pubep-1-1', 'pubep-1-2', 'pubep-1-3']) { if (!H.$(id)) await openSeries(); const t0 = performance.now(); await X.click(id, 50);
+      const st = await H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 500, 20000); const e = { id, start: st, startMs: Math.round(performance.now() - t0) }; await H.sleep(2500);
+      e.title = ptitle(); e.native = H.nat(); try { e.durationMs = webapis.avplay.getDuration(); } catch (x) { e.durationMs = null; }
+      e.videos = [...document.querySelectorAll('video')].map(v => ({ src: !!(v.currentSrc || v.src), paused: v.paused })); e.shaka = typeof window.shaka;
+      await H.press('back', 1, 0); e.closed = await H.waitFor(() => !H.playerOpen(), 10000, 20); await H.sleep(600); e.nativeAfter = H.nat().state; e.screenAfter = H.$('pubep-1-1') ? 'details' : H.heading(); r.eps.push(e); }
+    if (!H.$('pubep-1-1')) await openSeries(); r.rowsAfter = X.ids('pubep-').map(X.txt); r.primaryAfter = X.txt('details-primary'); r.mem = H.mem(); return r;`,
+  seriesProgress: `
+    const openSeries = async () => { await H.go('series'); const c = H.cardFor('grid-series-', 'LORI Test Series'); if (!c) return false; c.focus(); await H.press('ok', 1, 900); return !!H.$('pubep-1-1'); };
+    const playEp = async id => { if (!H.$(id)) await openSeries(); await X.click(id, 50); return H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 500, 20000); };
+    const close = async () => { await H.press('back', 1, 0); const c = await H.waitFor(() => !H.playerOpen(), 10000, 20); await H.sleep(800); return c; };
+    const r = {}; await openSeries();
+    r.ep1 = { start: await playEp('pubep-1-1') }; await H.sleep(5000); const dur = webapis.avplay.getDuration(); r.ep1.durationMs = dur; r.ep1.stateBeforeSeek = H.nat();
+    H.$('player-forward10').focus(); await H.press('ok', 1, 300); r.ep1.afterSeek = H.nat();
+    r.ep1.endedAndClosed = await H.waitFor(() => !H.playerOpen(), 15000, 50); r.ep1.endStatus = X.status(); await H.sleep(800); r.ep1.native = H.nat().state;
+    if (H.playerOpen()) r.ep1.closed = await close();
+    r.ep2 = { start: await playEp('pubep-1-2') }; await H.sleep(5000); for (let i = 0; i < 2; i++) { H.$('player-forward10').focus(); await H.press('ok', 1, 1200); }
+    r.ep2.at = H.nat().t; r.ep2.durationMs = webapis.avplay.getDuration(); r.ep2.closed = await close();
+    if (!H.$('pubep-1-1')) await openSeries(); r.rows = X.ids('pubep-').map(X.txt); r.primary = X.txt('details-primary');
+    await H.go('home'); r.continueRail = H.cards('rail-continue-'); r.rails = [...document.querySelectorAll('#frame-screen h2')].map(h => h.textContent);
+    const cw = [...document.querySelectorAll('[id^="rail-continue-"]')].find(n => n.textContent.includes('LORI Test Series'));
+    if (cw) { cw.focus(); await H.press('ok', 1, 1000); r.fromRail = { primary: X.txt('details-primary') }; H.$('details-primary').focus(); await H.press('ok', 1, 50);
+      r.fromRail.start = await H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 0, 20000); await H.sleep(800);
+      r.fromRail.resumedAt = H.nat().t; r.fromRail.open = H.playerOpen(); r.fromRail.status = H.pstatus(); r.fromRail.frameStatus = X.status(); try { r.fromRail.durationMs = webapis.avplay.getDuration(); } catch (x) {} r.fromRail.title = (H.$('player').querySelector('h1,h2,.player-title') || {}).textContent; r.fromRail.closed = await close(); }
+    return r;`,
+  seriesAfterRelaunch: `
+    await H.go('home'); const r = { continueRail: H.cards('rail-continue-') }; await H.go('series'); const c = H.cardFor('grid-series-', 'LORI Test Series'); c.focus(); await H.press('ok', 1, 900);
+    r.rows = X.ids('pubep-').map(X.txt); r.primary = X.txt('details-primary'); r.footer = document.querySelector('footer').innerText; return r;`,
+  lineup: `
+    await H.go('settings'); await X.click('settings-sources', 800); const r = { row: X.txt('source-lineup'), sources: X.ids('source-').map(X.txt) };
+    await H.go('live'); r.channels = X.ids('live-ch-').map(X.txt); return r;`,
+  engine: `
+    const r = { shakaGlobal: typeof window.shaka, mediaSource: typeof MediaSource, videosIdle: [...document.querySelectorAll('video')].map(v => ({ src: !!(v.currentSrc || v.src), paused: v.paused })), avplayIdle: H.nat().state };
+    await H.openDetails('LORI Track Test'); H.$('details-primary').focus(); await H.press('ok', 1, 50);
+    r.start = await H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 500, 20000); await H.sleep(1500);
+    r.duringPlay = { avplay: H.nat(), videos: [...document.querySelectorAll('video')].map(v => ({ src: !!(v.currentSrc || v.src), paused: v.paused, readyState: v.readyState })), surface: H.$('player').querySelector('.player-surface').tagName, shaka: typeof window.shaka };
+    await H.press('back', 1, 0); r.closed = await H.waitFor(() => !H.playerOpen(), 10000, 20); await H.sleep(500); r.afterClose = H.nat().state; return r;`,
   miniProbe: `
     await H.openDetails('LORI Test Clip'); H.$('details-primary').focus(); await H.press('ok', 1, 50);
     await H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 0, 20000); await H.sleep(1500);

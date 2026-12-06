@@ -1,0 +1,70 @@
+--- seriesProgress
+{
+ "ep1": {
+  "start": {
+   "ok": true,
+   "ms": 749
+  },
+  "durationMs": 12000,
+  "stateBeforeSeek": {
+   "state": "PLAYING",
+   "t": 5571
+  },
+  "afterSeek": {
+   "state": "PLAYING",
+   "t": 9311
+  },
+  "endedAndClosed": {
+   "ok": true,
+   "ms": 2910
+  },
+  "endStatus": "",
+  "native": "NONE"
+ },
+ "ep2": {
+  "start": {
+   "ok": true,
+   "ms": 369
+  },
+  "at": 47193,
+  "durationMs": 60000,
+  "closed": {
+   "ok": true,
+   "ms": 184
+  }
+ },
+ "rows": [
+  "S1 E1 · PatternWatched",
+  "S1 E2 · TracksContinue 00:37",
+  "S1 E3 · Pattern again"
+ ],
+ "primary": "Continue S1 E2 · 00:37",
+ "continueRail": [
+  "rail-continue-0:LORI Test Series [Test]",
+  "rail-continue-1:LORI Track Test",
+  "rail-continue-2:LORI Test Clip"
+ ],
+ "rails": [
+  "Continue Watching",
+  "Movies",
+  "Series",
+  "Watchlist"
+ ],
+ "fromRail": {
+  "primary": "Continue S1 E2 · 00:37",
+  "start": {
+   "ok": true,
+   "ms": 362
+  },
+  "resumedAt": 38900,
+  "open": true,
+  "status": "Preparing…",
+  "frameStatus": "",
+  "durationMs": 60000,
+  "title": "LORI Test Series [Test]",
+  "closed": {
+   "ok": true,
+   "ms": 179
+  }
+ }
+}
