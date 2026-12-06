@@ -106,9 +106,9 @@ const T = {
         if (open) { await H.press('back', 1, 0); await H.waitFor(() => !H.playerOpen(), 10000, 20); await H.sleep(500); await H.go('sports'); await X.click(tab, 600); } } }
     out.native = H.nat().state; return out;`,
   catalogOrder: `
-    const out = {}; for (const s of ['movies', 'series']) { await H.go(s); const titles = X.ids('grid-' + s + '-').map(X.txt);
+    const out = {}; for (const s of ['movies', 'series']) { await H.go(s); const all = X.ids('grid-' + s + '-').map(X.txt); const titles = all.filter(t => t.includes('Not available')); /* playable entries come first by design; the order rule is for information-only fixtures */
       const firstTest = titles.findIndex(t => t.includes('[Test]')); const lastReal = titles.map(t => t.includes('[Test]')).lastIndexOf(false);
-      out[s] = { count: titles.length, first5: titles.slice(0, 5), firstTest, lastReal, testAfterReal: firstTest === -1 || firstTest > lastReal }; }
+      out[s] = { count: all.length, infoOnly: titles.length, first5: all.slice(0, 5), firstTest, lastReal, testAfterReal: firstTest === -1 || firstTest > lastReal }; }
     return out;`,
   multiWatch: `
     await H.go('live'); const r = { hintBefore: !!document.querySelector('.mw-hint') };
@@ -169,6 +169,12 @@ const T = {
     r.start = await H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 500, 20000); await H.sleep(1500);
     r.duringPlay = { avplay: H.nat(), videos: [...document.querySelectorAll('video')].map(v => ({ src: !!(v.currentSrc || v.src), paused: v.paused, readyState: v.readyState })), surface: H.$('player').querySelector('.player-surface').tagName, shaka: typeof window.shaka };
     await H.press('back', 1, 0); r.closed = await H.waitFor(() => !H.playerOpen(), 10000, 20); await H.sleep(500); r.afterClose = H.nat().state; return r;`,
+  seekReady: `
+    await H.openDetails('LORI Track Test'); H.$('details-primary').focus(); await H.press('ok', 1, 0); await H.sleep(150);
+    const r = { disabledAtStart: H.$('player-forward10').disabled, stateAtStart: H.nat().state };
+    r.enabled = await H.waitFor(() => !H.$('player-forward10').disabled, 15000, 50); r.nativeWhenEnabled = H.nat();
+    const before = H.nat().t; H.$('player-forward10').focus(); await H.press('ok', 1, 1500); r.seek = { before, after: H.nat().t };
+    await H.press('back', 1, 0); r.closed = await H.waitFor(() => !H.playerOpen(), 10000, 20); return r;`,
   miniProbe: `
     await H.openDetails('LORI Test Clip'); H.$('details-primary').focus(); await H.press('ok', 1, 50);
     await H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 0, 20000); await H.sleep(1500);

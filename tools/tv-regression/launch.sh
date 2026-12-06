@@ -5,6 +5,7 @@ set -e
 : "${LORI_TV:?set LORI_TV=<tv-ip>:<sdb-port>}"
 SDB="${LORI_SDB:-$HOME/.tizen-extension-platform/server/sdktools/data/tools/sdb.exe}"; PORT="${LORI_INSPECT_PORT:-9301}"; APP="${LORI_APP:-LoriDv0001.LORITVDev}"
 cd "$(dirname "$0")"
+"$SDB" connect "$LORI_TV" < /dev/null >/dev/null 2>&1 || true
 "$SDB" -s "$LORI_TV" shell 0 kill "${APP%%.*}" < /dev/null >/dev/null 2>&1 || true; sleep 2
 P=$(timeout 60 "$SDB" -s "$LORI_TV" shell 0 debug "$APP" < /dev/null 2>&1 | grep -o "port: [0-9]*" | grep -o "[0-9]*")
 "$SDB" -s "$LORI_TV" forward --remove "tcp:$PORT" < /dev/null >/dev/null 2>&1 || true; "$SDB" -s "$LORI_TV" forward "tcp:$PORT" "tcp:$P" < /dev/null >/dev/null

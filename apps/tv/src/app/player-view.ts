@@ -84,7 +84,9 @@ export function createPlayerView(o: {
     const ch = live?.channelId ? live.service.get(live.channelId) : undefined;
     const prog = ch ? live!.service.nowNext(ch.id, Date.parse(o.services.now())).now : null;
     title.textContent = ch ? `${ch.number} ${ch.name}${prog ? ` · ${prog.title}` : ''}` : current?.title ?? t('player');
-    for (const id of ['player-back10', 'player-forward10'] as const) b[id].hidden = !!live;
+    // ±10 s works only once playback is verified (the controller refuses seeks while it checks the stream, ~3 s on the TV).
+    const seekable = engine.state() === 'playing' || engine.state() === 'paused';
+    for (const id of ['player-back10', 'player-forward10'] as const) { b[id].hidden = !!live; b[id].disabled = !seekable; }
     for (const id of ['player-chdown', 'player-chup'] as const) b[id].hidden = !live;
     b['player-chdown'].textContent = t('chDown'); b['player-chup'].textContent = t('chUp');
     if (live) { time.textContent = ''; fill.style.width = '0%'; }

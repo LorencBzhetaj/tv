@@ -29,7 +29,7 @@ Resolver ──► EngineRouter.start(request)
 `recordEngineOutcome()` keeps per-device `engine:format` counts, bounded and cleared by a success. They are stored next to the codec learning (`storage/stores.ts` `learning`).
 
 ## Work items after DEC-24 approval
-1. `player/shaka-session.ts`: the adapter over the lab's proven calls (attach, request filter, scheme plugins, load, destroy, getStats, variant and text tracks).
+1. `player/shaka-session.ts`: the adapter over the lab's proven calls (attach, request filter, scheme plugins, load, destroy, getStats, variant and text tracks). **Done 2026-12-06 (host tested, not bundled):** same contract as AVPlay (compile-time check), guard before every request, guard refusals coded `guard-<reason>` so they never fall back, verified start, bounded destroy (`stuck` otherwise), tracks/seek/ended; in the router a Shaka fault releases Shaka before AVPlay opens (`tests/shaka-session.test.mjs`). Scheme plugins for packaged files stay in the lab until Shaka ships.
 2. `player/engine-router.ts`: wraps both controllers and applies `selectEngine`, the release-then-switch rule and learning.
 3. Ship Shaka in LORI TV Dev only, with a verified vendor hash at build (as `build-lab.mjs` does). Production follows the M8 gate.
 4. Device rows: the Back barrier with Shaka, engine switch mid-title (position preserved), and a soak with both engines.

@@ -48,7 +48,7 @@ export function wgtHashes(wgt) {
 }
 export function readEntry(wgt, name) {
   const ps = `Add-Type -AssemblyName System.IO.Compression.FileSystem; $z=[IO.Compression.ZipFile]::OpenRead('${wgt.replace(/'/g, "''")}'); try { $r=New-Object IO.StreamReader($z.GetEntry('${name}').Open()); $r.ReadToEnd() } finally { $z.Dispose() }`;
-  return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { encoding: 'utf8' });
+  return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
 
 const certB64 = pem => pem.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
@@ -80,6 +80,21 @@ export function signatureProblems(wgt, sha512, certDir = path.join(os.homedir(),
   return problems;
 }
 
+const TEXT_ENTRY = /[.](js|html|css|xml|json|txt|srt|vtt)$/;
+/** Forbidden content in a Dev package (the pre-install security checklist, made automatic 2026-12-06):
+ *  credentials and keys, the TMDB API host, LAN addresses, relay paths, sockets, WebRTC and network calls.
+ *  The Dev app has no network: any of these means something was bundled that must not be. */
+export const FORBIDDEN_CONTENT = Object.freeze([
+  ['jwt-token', 'eyJhbGci'], ['private-key', 'PRIVATE KEY-----'], ['bearer-header', 'Bearer '], ['tmdb-api-host', ['api', 'themoviedb', 'org'].join('.')] /* assembled: TV scripts never spell the host (publisher isolation test) */,
+  ['lan-address-192', '192.168.'], ['lan-address-10', '//10.'], ['relay-path', '/remote-relay'], ['websocket-url', 'ws://'], ['websocket-tls-url', 'wss://'],
+  ['websocket', 'new WebSocket'], ['webrtc', 'RTCPeerConnection'], ['xhr', 'XMLHttpRequest'], ['fetch', 'fetch('], ['send-beacon', 'sendBeacon'],
+]);
+export function contentProblems(entries) {
+  const out = [];
+  for (const { name, text } of entries) for (const [id, needle] of FORBIDDEN_CONTENT) if (text.includes(needle)) out.push(`forbidden ${id} in ${name}`);
+  return out;
+}
+
 export async function checkDevWgt(wgt) {
   const { hashes, sha512 } = wgtHashes(wgt), problems = [];
   const { files } = await stageFiles();
@@ -97,6 +112,8 @@ export async function checkDevWgt(wgt) {
   const privileges = [...xml.matchAll(/<tizen:privilege name="([^"]+)"/g)].map(m => m[1]);
   if (JSON.stringify(privileges) !== JSON.stringify(DEV_PRIVILEGES)) problems.push(`privileges ${privileges}`);
   if (!xml.includes(DEV_CSP)) problems.push('CSP');
+  const text = Object.keys(hashes).filter(n => TEXT_ENTRY.test(n) && !n.endsWith('signature1.xml') && !n.endsWith('author-signature.xml')).map(name => ({ name, text: readEntry(wgt, name) }));
+  problems.push(...contentProblems(text));
   return { problems, sha256: sha(await fs.readFile(wgt)), entries: Object.keys(hashes).length };
 }
 

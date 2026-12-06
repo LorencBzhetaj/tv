@@ -50,7 +50,7 @@ export function primaryAction(entry: CatalogEntry, ctx: DetailsContext): Primary
   const last = ctx.progress.filter(r => eps.some(e => e.workKey === r.workKey)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
   if (last) {
     const ep = eps.find(e => e.workKey === last.workKey)!;
-    if (last.state === 'started' && ep.eligible) { const start = resumePosition(last); return { kind: 'play', workKey: ep.workKey, startMs: start, label: `${w.cont} ${tag(ep)} · ${clock(start)}` }; }
+    if (last.state === 'started' && ep.eligible) { const start = resumePosition(last); return { kind: 'play', workKey: ep.workKey, startMs: start, label: start > 0 ? `${w.cont} ${tag(ep)} · ${clock(start)}` : `${w.cont} ${tag(ep)}` }; }
     const next = nextEpisode(ep, eps, [...ctx.progress]);
     if (next) return { kind: 'play', workKey: next.workKey, startMs: 0, label: `${w.play} ${tag(next)}` };
   }

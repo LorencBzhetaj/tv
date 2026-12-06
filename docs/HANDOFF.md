@@ -1,5 +1,13 @@
 # LORI TV — Agent handoff
 
+## Continuation after 902f8d0 (local only), 2026-12-06
+
+- **Fixes from the 88fbf87 TV run (host/DOM tested, not on the TV):** ±10 s disabled until playback is verified; "Continue S1 E3" without "· 00:00" when the resume point is the start; series primary title tag (902f8d0). Harness: `seekReady` scenario; `catalogOrder` now judges information-only fixtures only (playable entries come first by design); `launch.sh` reconnects SDB.
+- **Automatic package content check:** `package-dev.mjs` refuses a Dev WGT carrying a JWT, private key, Bearer header, the TMDB API host, LAN addresses, relay paths, WebSocket/WebRTC/XHR/fetch/sendBeacon (`tests/package-content.test.mjs`). The installed 88fbf87 package passes it.
+- **Shaka adapter:** `player/shaka-session.ts` (dual-engine work item 1), host tested with the router; not bundled.
+- **M9 soak:** a 4 h soak on the installed 88fbf87 runs with `tools/tv-regression/soak.mjs` → `experiments/p2/evidence/2026-12-06/m9-soak-88fbf87/`.
+- **Tests:** 469 TV + 12 + 10 + 21 + 18, 0 failures; tsc clean.
+
 ## Installed: LORI TV Dev @ 88fbf87 (owner-approved), 2026-12-06
 
 - Pre-install: 519/519 tests, tsc 0; identity, five privileges, no internet/`<access>`, CSP unchanged; both signatures cover all 218 files with matching SHA-512 digests; no secrets, relay or network code; production untouched. Package sha256 `7166842f…a9b3f4`.
