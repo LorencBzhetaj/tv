@@ -1,0 +1,40 @@
+# Progressive slowdown investigation — LORI TV Dev c76c550 — 2026-12-07
+
+**Symptom:** start and close times rise about 9 % per 30 minutes of play/close cycles and reset on relaunch. Seen in `../2026-12-06/m9-soak-88fbf87/`, `soak-c76c550/` and `soak-diag-c76c550/`.
+- 0 failed cycles in every run.
+- JS heap flat (10–14 MB).
+
+**Status: located to one engine phase inside the app's own playback path; the exact code is not yet identified. No fix is applied.** Every claim below comes from a measurement on the UE50M70HAUXXH. The tools are in `tools/tv-regression/`.
+
+## Measurements
+| # | Test (tool) | Result | Conclusion |
+|---|---|---|---|
+| 1 | Page counters per batch over 75 min (`soak.mjs` `pm`, Performance.getMetrics) | Start p50 vs batch index r = 0.99. Vs DOM nodes r = −0.38, listeners −0.33, documents −0.21, layout objects −0.38. Counters swing with GC (13k–54k nodes) and do not trend | Not a DOM, listener or document leak |
+| 2 | Fixed in-page workload, slowed (75 min) vs fresh (`bench.mjs`) | JS 93 vs 95 ms; DOM 44 vs 44 ms; timers 429 vs 416 ms | The engine is not slower in general |
+| 3 | Heap snapshots, fresh vs after 200 cycles (`heapsnap.mjs`, `heapdiff.mjs`; `heap-c76c550/`) | Per playback: 13 AVPlay listener closures retained by Samsung's `avplay_api.js` (a new listener ID per `setListener`, never removed, counter wraps at 512); +~3,300 code objects. No IDB, promise or observer growth. Performance-entry buffers capped by the browser (200/150) | A bounded listener retention exists in Samsung's wrapper |
+| 4 | 1,500 extra `setListener` calls, then a batch | Start p50 842 → 841 ms | Listener count alone does not slow playback |
+| 5 | 300 extra debugger evaluations, then a batch | 842 → 848 ms | Not debugger-compiled scripts |
+| 6 | UI only: Movies → Details → Back × 300, no playback | 987 / 992 / 975 ms per loop | UI navigation does not slow |
+| 7 | IndexedDB: 3,000 overwrites of one key in the app's store | `getAllKeys` 3.4 → 12.4 ms; cycles 840 → 846 ms | Store growth is real but not on the critical path |
+| 8 | Direct AVPlay, no app code: open / prepare / play to 0.5 s / close × 600 | Prepare 232 / 235 / 232 ms; play-to-500 532 / 534 / 535 ms; close 134 / 133 / 133 ms | The native player does not slow |
+| 9 | CPU profile of one batch, fresh vs after 1 h (`profile.mjs`; `profile-c76c550/prof-*`) | `(program)` 18.7 → 54.7 s; idle 27.2 → 18.8 s; no JS function grows; `sendSyncMessageWithStringReply` 6.2 → 5.9 s | The growth is engine-native time, not JS |
+| 10 | Renderer trace, fresh vs after 1 h (`trace.mjs`; `profile-c76c550/trace-*`) | `BlinkScheduler_PerformMicrotaskCheckpoint` **448 ms → 40,052 ms** per batch (+18 % in count). Layout, style, paint, timers and `v8.callFunction` all lower | **The growth is inside microtask checkpoints** |
+| 11 | Same cycles run inside the page, **no inspector session attached** for 45 min (`p2.mjs detachedCycles`) | Start 846 / 895 / 952 ms, close 167 / 183 / 199 ms (first 5 min / middle / last 5 min), 725/725 OK | **Not caused by the attached harness session**; real in-app behaviour (the app is still launched in debug mode) |
+| 12 | As 11, with `setListener` patched at runtime to register once | 843 / 894 / 955 ms | **Not the AVPlay listener registration** |
+
+V8 runtime call statistics (`disabled-by-default-v8.runtime_stats`) return no data on this TV, so test 10 cannot break the checkpoint down further.
+
+## What is known
+- **Conditions:** the extra cost appears only when the app's own playback path runs (controller, playback engine, player screen). Neither the native player alone (8) nor the UI alone (6) shows it.
+- **Where the time goes:** engine time spent in microtask checkpoints that run app work. A plain checkpoint does not get slower (2).
+- **Effect on use:** +12 % start time after 45 minutes of continuous cycling (about 725 playbacks), about +30 % after 2 hours. It stays far inside the player's limits; no failures.
+
+## Next
+- **Running, approval-free:** fresh launch → batch → 45 minutes idle → batch. This shows whether the cost grows with the number of playbacks or with time running.
+- **Proposed (needs an install approval):** a diagnostic Dev build, never production. It would expose the playback engine to the harness and add runtime switches that turn off one subsystem at a time:
+  - player-screen updates on position events;
+  - store writes (health, learning);
+  - stream health;
+  - the frame's focus reconcile.
+
+  Each 15-minute detached run then removes one candidate. The cause will be fixed with a regression test and shown flat by a controlled soak.

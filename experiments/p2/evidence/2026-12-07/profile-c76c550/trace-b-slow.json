@@ -1,0 +1,728 @@
+{
+ "at": "2026-12-07T10:47:17.248Z",
+ "test": "cycles=20",
+ "wallMs": 86310,
+ "run": "{ \"n\": 20, \"ok\": 20, \"fail\": [], \"mem0\": 14, \"start\": { \"p50\": 1047, \"p95\": 1076, \"max\": 1076 }, \"close\": { \"p50\": 224, \"p95\": 239, \"max\": 239 }, \"mem1\": 14 } ",
+ "top": [
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "RunTask",
+   "ms": 141202,
+   "n": 21367
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "ThreadControllerImpl::RunTask",
+   "ms": 97450,
+   "n": 21368
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "BlinkScheduler_PerformMicrotaskCheckpoint",
+   "ms": 40052,
+   "n": 16812
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "ThreadPool_RunTask",
+   "ms": 25806,
+   "n": 1176
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "TaskGraphRunner::RunTask",
+   "ms": 25806,
+   "n": 4073
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "ThreadPool_RunTask",
+   "ms": 25300,
+   "n": 6574
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "RasterizerTaskImpl::RunOnWorkerThread",
+   "ms": 24677,
+   "n": 3023
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "RasterTask",
+   "ms": 24547,
+   "n": 3023
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "OneCopyRasterBuffer::Playback",
+   "ms": 24466,
+   "n": 3023
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "TaskGraphRunner::RunTask",
+   "ms": 23721,
+   "n": 5376
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "DisplayItemList::Raster",
+   "ms": 22923,
+   "n": 3023
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "RasterizerTaskImpl::RunOnWorkerThread",
+   "ms": 22463,
+   "n": 2785
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "RasterTask",
+   "ms": 22343,
+   "n": 2785
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "OneCopyRasterBuffer::Playback",
+   "ms": 22264,
+   "n": 2785
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "DisplayItemList::Raster",
+   "ms": 20796,
+   "n": 2785
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "AsyncTask Run",
+   "ms": 17286,
+   "n": 3705
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "v8.callFunction",
+   "ms": 16699,
+   "n": 2409
+  },
+  {
+   "thread": "Chrome_InProcGpuThread",
+   "name": "RunTask",
+   "ms": 15618,
+   "n": 16234
+  },
+  {
+   "thread": "Chrome_InProcGpuThread",
+   "name": "ThreadControllerImpl::RunTask",
+   "ms": 15275,
+   "n": 16234
+  },
+  {
+   "thread": "Chrome_InProcGpuThread",
+   "name": "Scheduler::RunNextTask",
+   "ms": 14131,
+   "n": 14950
+  },
+  {
+   "thread": "Chrome_InProcGpuThread",
+   "name": "GpuChannel::ExecuteDeferredRequest",
+   "ms": 11314,
+   "n": 13938
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "Receive mojo message",
+   "ms": 11182,
+   "n": 1488
+  },
+  {
+   "thread": "Chrome_InProcGpuThread",
+   "name": "GPUTask",
+   "ms": 10323,
+   "n": 6408
+  },
+  {
+   "thread": "Chrome_InProcGpuThread",
+   "name": "CommandBufferStub::OnAsyncFlush",
+   "ms": 9814,
+   "n": 6405
+  },
+  {
+   "thread": "Chrome_InProcGpuThread",
+   "name": "CommandBufferService:PutChanged",
+   "ms": 9610,
+   "n": 6405
+  },
+  {
+   "thread": "Compositor",
+   "name": "RunTask",
+   "ms": 9130,
+   "n": 16240
+  },
+  {
+   "thread": "Compositor",
+   "name": "ThreadControllerImpl::RunTask",
+   "ms": 8652,
+   "n": 16240
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "SimpleWatcher::OnHandleReady",
+   "ms": 8505,
+   "n": 2498
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "ProxyMain::BeginMainFrame",
+   "ms": 7948,
+   "n": 513
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "ThreadPool_RunTask",
+   "ms": 5725,
+   "n": 2725
+  },
+  {
+   "thread": "CrBrowserMain",
+   "name": "RunTask",
+   "ms": 5705,
+   "n": 3116
+  },
+  {
+   "thread": "CrBrowserMain",
+   "name": "ThreadControllerImpl::RunTask",
+   "ms": 5509,
+   "n": 3116
+  },
+  {
+   "thread": "CrBrowserMain",
+   "name": "SimpleWatcher::OnHandleReady",
+   "ms": 5163,
+   "n": 1839
+  },
+  {
+   "thread": "CrBrowserMain",
+   "name": "Receive mojo message",
+   "ms": 5105,
+   "n": 2508
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "TimerBase::run",
+   "ms": 4309,
+   "n": 5553
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "TimerFire",
+   "ms": 4013,
+   "n": 622
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "WebFrameWidgetImpl::UpdateLifecycle",
+   "ms": 3844,
+   "n": 882
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "LayerTreeHost::WaitForCommitCompletion",
+   "ms": 3592,
+   "n": 513
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "TaskGraphRunner::RunTask",
+   "ms": 3585,
+   "n": 426
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "RasterizerTaskImpl::RunOnWorkerThread",
+   "ms": 3537,
+   "n": 367
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "RasterTask",
+   "ms": 3515,
+   "n": 367
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "OneCopyRasterBuffer::Playback",
+   "ms": 3504,
+   "n": 367
+  },
+  {
+   "thread": "VizCompositorThread",
+   "name": "RunTask",
+   "ms": 3426,
+   "n": 10214
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "DisplayItemList::Raster",
+   "ms": 3295,
+   "n": 367
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "LocalFrameView::UpdateStyleAndLayout",
+   "ms": 3235,
+   "n": 2846
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "Document::UpdateStyleAndLayout",
+   "ms": 3189,
+   "n": 1964
+  },
+  {
+   "thread": "VizCompositorThread",
+   "name": "ThreadControllerImpl::RunTask",
+   "ms": 3156,
+   "n": 10214
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "Blink.ForcedStyleAndLayout.UpdateTime",
+   "ms": 3148,
+   "n": 1964
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "Blink.Layout.UpdateTime",
+   "ms": 2629,
+   "n": 402
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "LocalFrameView::layout",
+   "ms": 2603,
+   "n": 402
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "Layout",
+   "ms": 2591,
+   "n": 402
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "LocalFrameView::RunPaintLifecyclePhase",
+   "ms": 2567,
+   "n": 862
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "LocalFrameView::performLayout",
+   "ms": 2555,
+   "n": 402
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "FunctionCall",
+   "ms": 2538,
+   "n": 2306
+  },
+  {
+   "thread": "Compositor",
+   "name": "ProxyImpl::ScheduledActionDraw",
+   "ms": 2398,
+   "n": 871
+  },
+  {
+   "thread": "Compositor",
+   "name": "MainFrame.Draw",
+   "ms": 2385,
+   "n": 871
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "Blink.Style.UpdateTime",
+   "ms": 1963,
+   "n": 657
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "UpdateLayoutTree",
+   "ms": 1930,
+   "n": 657
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "Document::updateStyle",
+   "ms": 1871,
+   "n": 657
+  },
+  {
+   "thread": "Compositor",
+   "name": "SimpleWatcher::OnHandleReady",
+   "ms": 1774,
+   "n": 4265
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "Blink.Paint.UpdateTime",
+   "ms": 1747,
+   "n": 862
+  },
+  {
+   "thread": "Compositor",
+   "name": "Receive mojo message",
+   "ms": 1635,
+   "n": 4762
+  },
+  {
+   "thread": "Compositor",
+   "name": "ProxyImpl::ReadyToCommit",
+   "ms": 1571,
+   "n": 400
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "Paint",
+   "ms": 1525,
+   "n": 395
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "Document::recalcStyle",
+   "ms": 1439,
+   "n": 655
+  },
+  {
+   "thread": "Chrome_ChildIOThread",
+   "name": "RunTask",
+   "ms": 1428,
+   "n": 1732
+  },
+  {
+   "thread": "Compositor",
+   "name": "LayerTreeHostImpl::CommitComplete",
+   "ms": 1392,
+   "n": 400
+  },
+  {
+   "thread": "Compositor",
+   "name": "TileManager::PrepareTiles",
+   "ms": 1386,
+   "n": 920
+  },
+  {
+   "thread": "Chrome_ChildIOThread",
+   "name": "ThreadControllerImpl::RunTask",
+   "ms": 1363,
+   "n": 1732
+  },
+  {
+   "thread": "Chrome_ChildIOThread",
+   "name": "SimpleWatcher::OnHandleReady",
+   "ms": 1312,
+   "n": 1732
+  },
+  {
+   "thread": "Chrome_ChildIOThread",
+   "name": "Receive mojo message",
+   "ms": 1117,
+   "n": 2222
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "EventDispatch",
+   "ms": 1002,
+   "n": 3648
+  },
+  {
+   "thread": "Chrome_IOThread",
+   "name": "RunTask",
+   "ms": 934,
+   "n": 4442
+  },
+  {
+   "thread": "Compositor",
+   "name": "TileManager::ScheduleTasks",
+   "ms": 919,
+   "n": 1012
+  },
+  {
+   "thread": "VizCompositorThread",
+   "name": "SimpleWatcher::OnHandleReady",
+   "ms": 894,
+   "n": 4151
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "PrePaint",
+   "ms": 880,
+   "n": 862
+  },
+  {
+   "thread": "Compositor",
+   "name": "TileManager::CheckForCompletedTasksAndIssueSignals",
+   "ms": 832,
+   "n": 1591
+  },
+  {
+   "thread": "Chrome_IOThread",
+   "name": "ThreadControllerImpl::RunTask",
+   "ms": 775,
+   "n": 4442
+  },
+  {
+   "thread": "Compositor",
+   "name": "TileTaskManagerImpl::ScheduleTasks",
+   "ms": 760,
+   "n": 1012
+  },
+  {
+   "thread": "Compositor",
+   "name": "Scheduler::BeginFrame",
+   "ms": 752,
+   "n": 3322
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "LocalFrameView::pushPaintArtifactToCompositor",
+   "ms": 727,
+   "n": 862
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "Blink.CompositingCommit.UpdateTime",
+   "ms": 714,
+   "n": 513
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "Layerize",
+   "ms": 705,
+   "n": 513
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "SoftwareImageDecodeTaskImpl::RunOnWorkerThread",
+   "ms": 667,
+   "n": 362
+  },
+  {
+   "thread": "Compositor",
+   "name": "Scheduler::BeginImplFrame",
+   "ms": 665,
+   "n": 3227
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "SoftwareImageDecodeTaskImpl::RunOnWorkerThread",
+   "ms": 661,
+   "n": 380
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "PaintArtifactCompositor::Update",
+   "ms": 658,
+   "n": 358
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "ImageDecodeTask",
+   "ms": 654,
+   "n": 362
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "ImageDecodeTask",
+   "ms": 650,
+   "n": 380
+  },
+  {
+   "thread": "Compositor",
+   "name": "LayerTreeHostImpl::PrepareToDraw",
+   "ms": 618,
+   "n": 871
+  },
+  {
+   "thread": "Chrome_InProcGpuThread",
+   "name": "NativeViewGLSurfaceEGL:RealSwapBuffers",
+   "ms": 614,
+   "n": 635
+  },
+  {
+   "thread": "Compositor",
+   "name": "TileManager::CheckPendingGpuWorkAndIssueSignals",
+   "ms": 612,
+   "n": 2462
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "SoftwareImageDecodeCache::DecodeImageInTask",
+   "ms": 612,
+   "n": 362
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "SoftwareImageDecodeCache::DecodeImageInTask",
+   "ms": 595,
+   "n": 380
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "Commit",
+   "ms": 535,
+   "n": 513
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "LocalFrameView::RunPrePaintLifecyclePhase",
+   "ms": 527,
+   "n": 862
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "Blink.PrePaint.UpdateTime",
+   "ms": 510,
+   "n": 862
+  },
+  {
+   "thread": "VizCompositorThread",
+   "name": "Receive mojo message",
+   "ms": 465,
+   "n": 4243
+  },
+  {
+   "thread": "Chrome_ChildIOThread",
+   "name": "GpuChannelMessageFilter::FlushDeferredRequests",
+   "ms": 464,
+   "n": 1294
+  },
+  {
+   "thread": "Compositor",
+   "name": "TileManager::AssignGpuMemoryToTiles",
+   "ms": 460,
+   "n": 1012
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "DecodingImageGenerator::getPixels",
+   "ms": 428,
+   "n": 43
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "Decode LazyPixelRef",
+   "ms": 426,
+   "n": 43
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "ImageFrameGenerator::decodeAndScale",
+   "ms": 416,
+   "n": 43
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "DecodingImageGenerator::getPixels",
+   "ms": 415,
+   "n": 42
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "Decode LazyPixelRef",
+   "ms": 413,
+   "n": 42
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "ImageFrameGenerator::decode",
+   "ms": 408,
+   "n": 43
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "ImageFrameGenerator::decodeAndScale",
+   "ms": 407,
+   "n": 42
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "ImageFrameGenerator::decode",
+   "ms": 400,
+   "n": 42
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "ImageDecoder::DecodeFrameBufferAtIndex",
+   "ms": 398,
+   "n": 42
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "Decode Image",
+   "ms": 396,
+   "n": 42
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "ImageDecoder::DecodeFrameBufferAtIndex",
+   "ms": 393,
+   "n": 43
+  },
+  {
+   "thread": "ThreadPoolForegroundWorker",
+   "name": "Decode Image",
+   "ms": 392,
+   "n": 43
+  },
+  {
+   "thread": "Chrome_IOThread",
+   "name": "SimpleWatcher::OnHandleReady",
+   "ms": 376,
+   "n": 2058
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "ResourceFetcher::requestResource",
+   "ms": 376,
+   "n": 2226
+  },
+  {
+   "thread": "Compositor",
+   "name": "LayerTreeImpl::UpdateDrawProperties",
+   "ms": 357,
+   "n": 772
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "Receive mojo reply",
+   "ms": 356,
+   "n": 2476
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "Document::rebuildLayoutTree",
+   "ms": 351,
+   "n": 253
+  },
+  {
+   "thread": "Compositor",
+   "name": "ProxyImpl::Commit",
+   "ms": 337,
+   "n": 400
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "LocalFrameView::RunCompositingInputsLifecyclePhase",
+   "ms": 325,
+   "n": 862
+  },
+  {
+   "thread": "Chrome_InProcRendererThread",
+   "name": "Blink.CompositingInputs.UpdateTime",
+   "ms": 307,
+   "n": 862
+  }
+ ]
+}

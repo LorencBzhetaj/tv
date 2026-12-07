@@ -1,0 +1,329 @@
+{
+ "at": "2026-12-07T09:41:11.639Z",
+ "test": "cycles=20",
+ "wallMs": 67440,
+ "sampledMs": 68113,
+ "run": "{ \"n\": 20, \"ok\": 20, \"fail\": [], \"mem0\": 10, \"start\": { \"p50\": 844, \"p95\": 950, \"max\": 950 }, \"close\": { \"p50\": 164, \"p95\": 183, \"max\": 183 }, \"mem1\": 10 } ",
+ "top": [
+  [
+   "(idle) :-1:-1",
+   27194
+  ],
+  [
+   "(program) :-1:-1",
+   18672
+  ],
+  [
+   "sendSyncMessageWithStringReply :-1:-1",
+   6214
+  ],
+  [
+   "getClientRects :-1:-1",
+   5259
+  ],
+  [
+   "focus :-1:-1",
+   3785
+  ],
+  [
+   "rt app.js:0:26231",
+   2270
+  ],
+  [
+   "ne app.js:0:54607",
+   1164
+  ],
+  [
+   "remove :-1:-1",
+   648
+  ],
+  [
+   "append :-1:-1",
+   313
+  ],
+  [
+   "capture app.js:0:28459",
+   240
+  ],
+  [
+   "transaction :-1:-1",
+   192
+  ],
+  [
+   "l.oncomplete app.js:0:170722",
+   152
+  ],
+  [
+   "createElement :-1:-1",
+   141
+  ],
+  [
+   "NativeManager.callSync :0:28103",
+   120
+  ],
+  [
+   "(garbage collector) :-1:-1",
+   116
+  ],
+  [
+   "setAttribute :-1:-1",
+   82
+  ],
+  [
+   "addEventListener :-1:-1",
+   80
+  ],
+  [
+   "f app.js:0:53399",
+   76
+  ],
+  [
+   "me app.js:0:138816",
+   74
+  ],
+  [
+   "get :-1:-1",
+   74
+  ],
+  [
+   "focus app.js:0:27610",
+   69
+  ],
+  [
+   "F app.js:0:55735",
+   65
+  ],
+  [
+   "scrollIntoView :-1:-1",
+   64
+  ],
+  [
+   "(anon) app.js:0:170642",
+   55
+  ],
+  [
+   "setTimeout :-1:-1",
+   52
+  ],
+  [
+   "getAllKeys :-1:-1",
+   52
+  ],
+  [
+   "J app.js:0:120483",
+   34
+  ],
+  [
+   "onEvent app.js:0:120024",
+   30
+  ],
+  [
+   "get current app.js:0:29730",
+   29
+  ],
+  [
+   "waitFor :12:18",
+   29
+  ],
+  [
+   "an app.js:0:169935",
+   27
+  ],
+  [
+   "key :5:14",
+   27
+  ],
+  [
+   "nat :4:14",
+   26
+  ],
+  [
+   "start app.js:0:113745",
+   24
+  ],
+  [
+   "dispatchEvent :-1:-1",
+   23
+  ],
+  [
+   "structuredClone :-1:-1",
+   23
+  ],
+  [
+   "AVPlayManager.getCurrentTime :0:42428",
+   21
+  ],
+  [
+   "(anon) app.js:0:53835",
+   20
+  ],
+  [
+   "click :-1:-1",
+   19
+  ],
+  [
+   "showing app.js:0:140344",
+   17
+  ],
+  [
+   "AVPlayManager.prepareAsync :0:8488",
+   14
+  ],
+  [
+   "$e app.js:0:22332",
+   14
+  ],
+  [
+   "AVPlayManager.getState :0:23767",
+   13
+  ],
+  [
+   "#t app.js:0:170597",
+   13
+  ],
+  [
+   "le app.js:0:55386",
+   12
+  ],
+  [
+   "all app.js:0:99999",
+   12
+  ],
+  [
+   "(anon) app.js:0:55440",
+   12
+  ],
+  [
+   "getComputedStyle :-1:-1",
+   11
+  ],
+  [
+   "closest :-1:-1",
+   11
+  ],
+  [
+   "getElementById :-1:-1",
+   11
+  ],
+  [
+   "get app.js:0:170818",
+   10
+  ],
+  [
+   "AVPlayManager.setListener :0:15616",
+   10
+  ],
+  [
+   "w app.js:0:53572",
+   10
+  ],
+  [
+   "reconcile app.js:0:29273",
+   9
+  ],
+  [
+   "objectStore :-1:-1",
+   9
+  ],
+  [
+   "se app.js:0:72378",
+   9
+  ],
+  [
+   "sync app.js:0:27490",
+   9
+  ],
+  [
+   "ie app.js:0:110414",
+   9
+  ],
+  [
+   "(anon) app.js:0:55299",
+   8
+  ],
+  [
+   "F app.js:0:119700",
+   7
+  ],
+  [
+   "play app.js:0:124298",
+   7
+  ],
+  [
+   "play app.js:0:105094",
+   6
+  ],
+  [
+   "ge app.js:0:108313",
+   6
+  ],
+  [
+   "(anon) :0:26825",
+   6
+  ],
+  [
+   "all app.js:0:99652",
+   6
+  ],
+  [
+   "matches :-1:-1",
+   6
+  ],
+  [
+   "put :-1:-1",
+   6
+  ],
+  [
+   "ct app.js:0:32332",
+   6
+  ],
+  [
+   "URL :-1:-1",
+   6
+  ],
+  [
+   "G app.js:0:55192",
+   6
+  ],
+  [
+   "u app.js:0:53291",
+   6
+  ],
+  [
+   "NativeManager.addListener :0:29856",
+   5
+  ],
+  [
+   "(anon) :0:1",
+   5
+  ],
+  [
+   "(anon) app.js:0:104539",
+   5
+  ],
+  [
+   "c app.js:0:23814",
+   5
+  ],
+  [
+   "ue app.js:0:108263",
+   5
+  ],
+  [
+   "(anon) app.js:0:170854",
+   5
+  ],
+  [
+   "scope app.js:0:27038",
+   5
+  ],
+  [
+   "NativeManager.isFailure :0:30355",
+   5
+  ],
+  [
+   "_nullableGeneric :0:12342",
+   4
+  ]
+ ]
+}

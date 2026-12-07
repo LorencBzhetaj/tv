@@ -181,12 +181,33 @@ const T = {
     const b = H.$('player-sleep'); if (!b) return 'no sleep button'; b.focus(); const seen = [b.textContent];
     for (let i = 0; i < 4; i++) { await H.press('ok', 1, 200); seen.push(b.textContent); }
     return { seen, playerOpen: H.playerOpen(), native: H.nat().state };`,
+  // Same steps as cycles, run inside the page with NO inspector session attached (start it, disconnect, read
+  // later with detachedStatus): separates in-app slowdown from anything the attached harness session causes.
+  detachedCycles: `
+    if (window.__dsoak && window.__dsoak.running) return 'already running';
+    const S = window.__dsoak = { running: true, started: Date.now(), rows: [], fails: 0 };
+    (async () => {
+      const until = Date.now() + Number(window.__soakMs || 2400000);
+      while (Date.now() < until && S.running) {
+        await H.openDetails('LORI Test Clip'); H.$('details-primary').focus(); await H.press('ok', 1, 0);
+        const s = await H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 500, 15000, 50);
+        await H.sleep(500); await H.press('back', 1, 0); const c = await H.waitFor(() => !H.playerOpen(), 10000, 20); await H.sleep(200);
+        if (s.ok && c.ok && H.nat().state === 'NONE') S.rows.push([Math.round((Date.now() - S.started) / 1000), s.ms, c.ms]); else S.fails++;
+        await H.press('back');
+      }
+      S.running = false;
+    })();
+    return 'started';`,
+  detachedStatus: `const S = window.__dsoak; if (!S) return null; const med = a => { const x = [...a].sort((p, q) => p - q); return x[x.length >> 1]; };
+    const win = (a, b) => S.rows.filter(r => r[0] >= a && r[0] < b); const w = (a, b) => { const r = win(a, b); return r.length ? { n: r.length, start: med(r.map(x => x[1])), close: med(r.map(x => x[2])) } : null; };
+    const end = S.rows.length ? S.rows[S.rows.length - 1][0] : 0;
+    return { running: S.running, cycles: S.rows.length, fails: S.fails, first5min: w(0, 300), mid: w(end / 2 - 150, end / 2 + 150), last5min: w(end - 300, end + 1), elapsedS: end };`,
   soakStatus:`const S = window.__soak; return S ? { ...S, failures: S.failures.slice(-5), failureCount: S.failures.length } : null;`,
 };
 for (const name of tests) {
   const [id, arg] = name.split('=');
   const body = T[id]; if (!body) { console.log(`--- ${id}: unknown`); continue; }
-  const set = arg ? (id === 'cycles' ? `window.__cycles=${Number(arg)};` : id === 'soakStart' ? `window.__soakMs=${Number(arg)};` : '') : '';
+  const set = arg ? (id === 'cycles' ? `window.__cycles=${Number(arg)};` : (id === 'soakStart' || id === 'detachedCycles') ? `window.__soakMs=${Number(arg)};` : '') : '';
   const expr = `(async () => { ${prelude} ${set} try { ${body} } catch (e) { return 'THROW ' + (e && (e.stack || e.message || e)); } })()`;
   const out = execFileSync('node', ['cdp.mjs', port, expr], { encoding: 'utf8', maxBuffer: 1 << 24 });
   console.log(`--- ${id}\n${out.trim()}`);
