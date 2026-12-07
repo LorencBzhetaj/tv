@@ -1,5 +1,12 @@
 # LORI TV — Agent handoff
 
+## Health check and Dev package c76c550, 2026-12-07 (local only)
+
+- **Health check:** `docs/HEALTH-CHECK-2026-12-07.md`. Findings by severity: no critical; high H1 (three fixes not yet on the TV) and gated H2–H4; medium soak second-hour slowdown (M1) and harness drops (M2); verified vs simulated table; exact M9 RC requirements.
+- **Dev package at c76c550 built and verified, NOT installed:** sha256 `31756dca…2977bd`; both signatures cover all 218 files, 0 digest mismatches; `config.xml` identical to the installed 88fbf87; content check clean. Install stopped after 2 connection attempts: this PC's address changed again and the TV did not answer at its address. Owner: TV on, Developer Mode host IP set to this PC's current address; then install the same package (no rebuild) and run `seekReady series seriesProgress` plus a regression.
+- **Harness:** `soak.mjs` records `batchMs`; `soak-summary.mjs` summarises a soak (drops are unknown, never passes).
+- **Dual-engine item 2 (router) recorded as done; items 3–4 gated.** Remote device management, add-source-from-phone, Manager roles/revisions and the Live/EPG modules are present locally; their remaining steps are networking or owner gated.
+
 ## Continuation after 902f8d0 (local only), 2026-12-06
 
 - **Fixes from the 88fbf87 TV run (host/DOM tested, not on the TV):** ±10 s disabled until playback is verified; "Continue S1 E3" without "· 00:00" when the resume point is the start; series primary title tag (902f8d0). Harness: `seekReady` scenario; `catalogOrder` now judges information-only fixtures only (playable entries come first by design); `launch.sh` reconnects SDB.
