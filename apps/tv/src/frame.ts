@@ -8,6 +8,7 @@ import { createScreens, NAV_SCREENS, LIVE_SCREENS, type AppServices, type NavScr
 import { createPlayerView, type PlayerHost } from './app/player-view';
 import { createLiveService } from './live/live-service';
 import { mediaOriginApproved } from './app/playback';
+import { diagOff } from './diag/switches';
 
 export interface FrameOptions { storage?: PreferenceStorage | undefined; onExit?: ()=>boolean; player?: PlayerHost;
   /** Optional remote keys to register (needs the tv.inputdevice privilege; dev identity only, 2026-12-03). */
@@ -205,7 +206,7 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
     if(target.matches('input,textarea,[contenteditable="true"]'))return (action==='back'&&event.key!=='Backspace')||action==='up'||action==='down';
     return !(action==='toggleView'&&(dialog||menuOpen||covered||target.matches('select')));
   });
-  const observer=typeof MutationObserver==='undefined'?null:new MutationObserver(()=>focus.reconcile());
+  const observer=typeof MutationObserver==='undefined'?null:new MutationObserver(()=>{if(!diagOff('observer'))focus.reconcile();});
   observer?.observe(frame,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','disabled','inert','aria-disabled','style']});
   function resumeFocus():void {if(!document.hidden)focus.reconcile();}
   document.addEventListener('visibilitychange',resumeFocus);

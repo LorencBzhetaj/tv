@@ -16,6 +16,7 @@ import type { LiveService } from '../live/live-service';
 import { createZapper, type Zapper } from '../live/zapping';
 import type { QualityCap } from '../live/channel-merge';
 import { playWithFallback } from '../live/variant-fallback';
+import { diagOff } from '../diag/switches';
 import { createStreamHealth, type HealthStatus } from '../live/stream-health';
 
 export interface PlayerHost {
@@ -61,10 +62,10 @@ export function createPlayerView(o: {
     controller: o.host.controller, catalog: o.services.catalog, stores: o.services.stores, profileId: o.services.profileId, mediaOrigins: o.services.mediaApproved,
     onStatus: s => { if (!open || closing) return; if (s.type === 'trying') say('trying', s.attempt, s.of); if (s.type === 'playing') say(null); },
     onEvent: e => {
-      if (!open) return;
+      if (!open || diagOff('events')) return;
       if (live) health.observe(e);
-      if (e.type === 'position' && e.durationMs > 0) { time.textContent = `${clock(e.ms)} / ${clock(e.durationMs)}`; fill.style.width = `${Math.min(100, (e.ms / e.durationMs) * 100)}%`; }
-      if (e.type === 'state') labels();
+      if (e.type === 'position' && e.durationMs > 0 && !diagOff('positionUi')) { time.textContent = `${clock(e.ms)} / ${clock(e.durationMs)}`; fill.style.width = `${Math.min(100, (e.ms / e.durationMs) * 100)}%`; }
+      if (e.type === 'state' && !diagOff('labels')) labels();
       if (e.type === 'recovering' && !closing) say('recovering');
       if (e.type === 'recovered' && !closing) say(null);
       if (e.type === 'failed' && !closing) say('playbackFailed', e.failure);
