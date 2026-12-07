@@ -63,7 +63,9 @@ Output: `experiments/shaka/Build/stage-net/`. The offline 0.1.0 stage and its si
 
 **Exact network destinations:**
 - `https://hls-test.onlinemenu.al`, port 443, path `/phase10a/v1/index.m3u8` and the playlists and segments it lists on the same origin. Nothing else.
-- The refusal probes are never contacted, which is what rows SH-11, N4 and N6 check: `unapproved.invalid` and `other.invalid` are reserved names that cannot resolve, and `example.org` is refused by the CSP.
+- Refusal probes:
+  - `unapproved.invalid` and `other.invalid` are refused by the guard before any request; they are reserved names that cannot resolve anyway.
+  - `https://example.org/` (N6) is a direct `fetch` outside the guard, so only the package CSP stands in the way. If the CSP fails to block it, the TV makes one request to example.org — that is the N6 failure, recorded as a security blocker.
 
 **Guard in 0.2.0:**
 - the same single origin;
