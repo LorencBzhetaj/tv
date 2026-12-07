@@ -29,7 +29,7 @@ None open.
 ### Medium (incomplete integration or reliability)
 | # | Finding | State |
 |---|---|---|
-| M1 | Soak: start and close are about 17 % slower in the 2nd hour after a launch, and recover on relaunch. Batches also took about 28 % longer (about 100 s vs 78 s per 20 cycles), more than the player timings explain | Verified on the TV, cause unknown. JS heap is flat, so not a JS leak. The harness now records `batchMs` per batch to separate harness time from player time. Needs a repeat soak on the TV |
+| M1 | Soak: start and close slow down steadily after a launch (start p50 about +9 % per 30 min of continuous cycling, close about +18 % after 45 min) and recover on relaunch. 0 failures | **Located, not yet fixed** (`experiments/p2/evidence/2026-12-07/PERF-INVESTIGATION.md`, 12 TV measurements). It happens inside the page with no inspector attached, so it is not the harness. Not DOM, listeners, documents, JS heap, IndexedDB, UI navigation, AVPlay itself or the AVPlay listener registration. The extra time is engine-native time in microtask checkpoints during the app's playback path (448 ms → 40 s per batch). Next: bisection with a diagnostic Dev build (install approval) |
 | M2 | Harness transport: 5 of 170 soak batches returned empty inspector output | Counted as unknown, never as passes (`soak-summary.mjs`). No app failure followed |
 | M3 | Shaka: adapter and router done; not bundled; never played real HLS on the TV | Needs DEC-24 experiment, then owner approval for Shaka in Dev (dual-engine items 3–4) |
 | M4 | Gallery/Local File cast: TV contract only, no transport | Needs F1–F6 on phone + TV and networking approval |
