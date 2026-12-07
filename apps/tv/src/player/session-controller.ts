@@ -31,6 +31,7 @@ export function subtitlePath(url: string): string | null {
   return p.includes('..') || !/\.srt$/i.test(p) ? null : p;
 }
 export type StartResult = { ok: true; generation: number } | { ok: false; failure: FailureClass; code: string };
+export const GENERATION_LOG_MAX = 200;
 export type SessionEvent =
   | { type: 'state'; state: ControllerState; generation: number }
   | { type: 'position'; ms: number; durationMs: number; generation: number }
@@ -83,7 +84,9 @@ export function createSessionController(port: AvPlayPort, options: {
   let vodReopensUsed = 0;
   let recoveryAttempt = 0;
   const listeners = new Set<(event: SessionEvent) => void>();
+  // Bounded: the app runs for hours; only the newest entries are kept (diagnostics and tests).
   const generationLog: GenerationLogEntry[] = [];
+  const logGeneration = (entry: GenerationLogEntry) => { generationLog.push(entry); if (generationLog.length > GENERATION_LOG_MAX) generationLog.splice(0, generationLog.length - GENERATION_LOG_MAX); };
 
   const emit = (event: SessionEvent) => { for (const listener of [...listeners]) { try { listener(event); } catch { /* Listener faults never reach the player. */ } } };
   const setState = (next: ControllerState) => { state = next; emit({ type: 'state', state, generation }); };
@@ -168,15 +171,15 @@ export function createSessionController(port: AvPlayPort, options: {
     }
     let native = 'UNKNOWN';
     try { native = port.getState(); } catch { /* Treated as not NONE. */ }
-    if (native === 'NONE') { generationLog.push({ generation, event: 'native-none' }); return 'released'; }
+    if (native === 'NONE') { logGeneration({ generation, event: 'native-none' }); return 'released'; }
     if (native === 'READY' || native === 'PLAYING' || native === 'PAUSED') { try { port.stop(); } catch { /* Close still runs. */ } }
     try { port.close(); } catch { /* Confirmed by state below. */ }
     const deadline = clock.now() + policy.releaseMs;
     for (;;) {
       let after = 'UNKNOWN';
       try { after = port.getState(); } catch { /* Not NONE. */ }
-      if (after === 'NONE') { generationLog.push({ generation, event: 'native-none' }); return 'released'; }
-      if (clock.now() >= deadline) { generationLog.push({ generation, event: 'release-stuck' }); return 'stuck'; }
+      if (after === 'NONE') { logGeneration({ generation, event: 'native-none' }); return 'released'; }
+      if (clock.now() >= deadline) { logGeneration({ generation, event: 'release-stuck' }); return 'stuck'; }
       await sleep(50);
     }
   }
@@ -197,7 +200,7 @@ export function createSessionController(port: AvPlayPort, options: {
     try { native = port.getState(); } catch { /* Handled below. */ }
     if (native !== 'NONE' && await releaseNative() === 'stuck') { setState('stuck'); return { ok: false, failure: 'PLAYER_STUCK', code: 'not-none-before-open' }; }
     const gen = ++generation;
-    generationLog.push({ generation: gen, event: 'open' });
+    logGeneration({ generation: gen, event: 'open' });
     buffering = false; firstTime = null; lastTime = 0; lastChangeAt = clock.now();
     setState('opening');
     try { port.open(request.url); } catch (error) { return failWith('OPEN_FAILED', avPlayErrorCode(error)); }

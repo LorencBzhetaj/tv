@@ -236,3 +236,12 @@ test('forward-jump guard (row 4): an unexplained VOD leap is undone once, a seco
   l.mock.tickMedia(200000); await run(l.clock, l.mock, 500);
   assert.ok(!l.events.some(e => e.type === 'recovering') && !l.mock.calls.some(c => c.startsWith('seek')), 'live is exempt');
 });
+
+test('the generation log stays bounded over a long session (soak 2026-12-07), keeping the newest entries', async () => {
+  const s = setup();
+  for (let i = 0; i < 150; i++) { assert.equal((await started(s)).ok, true); const p = s.controller.release(); await s.clock.advance(100); await p; }
+  const log = s.controller.generationLog();
+  assert.equal(log.length, player.GENERATION_LOG_MAX);
+  assert.equal(log.at(-1).event, 'native-none', 'the newest entry is the last release');
+  for (let i = 1; i < log.length; i++) if (log[i].event === 'open') assert.equal(log[i - 1].event, 'native-none');
+});
