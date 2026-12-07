@@ -84,11 +84,15 @@ test('stage builder: refuses without an approved, hash-matching vendor file; no 
   assert.equal(realLock.version, '5.3.6'); assert.match(realLock.sha256, /^[0-9a-f]{64}$/); assert.match(realLock.tarballIntegrity, /^sha512-/);
   assert.doesNotMatch(lab.LAB_CSP, /https?:|\*/, 'CSP lists no web origin or wildcard');
   assert.match(lab.LAB_CSP, /connect-src 'self'/); assert.match(lab.LAB_CSP, /media-src 'self' blob:/);
-  const src = fs.readFileSync(path.join(root, '../../experiments/shaka/build-lab.mjs'), 'utf8').split('\n').filter(l => !l.trimStart().startsWith('//')).join('\n');
-  assert.doesNotMatch(src, /privilege\/internet|<access/, 'no internet privilege, no <access>');
+  // The offline lab (0.1.0) manifest: no internet privilege, no <access>. The DEC-24 variant is tested in dec24-lab.test.mjs.
+  const offline = lab.labConfigXml(null);
+  assert.doesNotMatch(offline, /privilege|<access/, 'no privilege, no <access>');
+  assert.match(offline, /version="0\.1\.0"/);
   assert.notEqual(lab.LAB_ID.pkg, 'LoriDv0001'); assert.notEqual(lab.LAB_ID.pkg, 'O12p0Tvvrb');
   // The lab page bundles (types are checked by esbuild's parser only; tsc covers apps/tv).
   const r = await build({ entryPoints: [path.join(root, '../../experiments/shaka/src/lab.ts')], bundle: true, write: false, platform: 'browser', format: 'iife', target: 'chrome100' });
   const js = r.outputFiles[0].text;
-  assert.doesNotMatch(js, /https:\/\/(?!unapproved\.invalid)/, 'no web URL other than the guard probe');
+  // Offline bundle: no origin is configured; the only web URLs are the deliberate refusal targets
+  // (SH-11 unapproved.invalid, N4 other.invalid, N6 example.org), which the guard or CSP must block.
+  assert.doesNotMatch(js, /https:\/\/(?!(unapproved|other)\.invalid|example\.org\/)/, 'no web URL other than the refusal probes');
 });

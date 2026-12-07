@@ -86,7 +86,9 @@ export function createRequestGuard(p: GuardPolicy) {
     res.headers.forEach((v, k) => { headers[k] = v; });
     return { ok: true, data, status: res.status, url: d.url, headers };
   }
-  return { check, fetchChecked, origins: () => [...origins] };
+  /** Removes an origin at runtime (DEC-24 row N9: a revoked origin is refused before any request). */
+  const revoke = (origin: string): boolean => origins.delete(origin);
+  return { check, fetchChecked, revoke, origins: () => [...origins] };
 }
 export type RequestGuard = ReturnType<typeof createRequestGuard>;
 
