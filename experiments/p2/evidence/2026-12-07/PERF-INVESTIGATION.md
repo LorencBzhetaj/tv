@@ -21,6 +21,7 @@
 | 10 | Renderer trace, fresh vs after 1 h (`trace.mjs`; `profile-c76c550/trace-*`) | `BlinkScheduler_PerformMicrotaskCheckpoint` **448 ms → 40,052 ms** per batch (+18 % in count). Layout, style, paint, timers and `v8.callFunction` all lower | **The growth is inside microtask checkpoints** |
 | 11 | Same cycles run inside the page, **no inspector session attached** for 45 min (`p2.mjs detachedCycles`) | Start 846 / 895 / 952 ms, close 167 / 183 / 199 ms (first 5 min / middle / last 5 min), 725/725 OK | **Not caused by the attached harness session**; real in-app behaviour (the app is still launched in debug mode) |
 | 12 | As 11, with `setListener` patched at runtime to register once | 843 / 894 / 955 ms | **Not the AVPlay listener registration** |
+| 13 | Fresh launch → 20 cycles → 45 min idle (app on Home, nothing attached) → 20 cycles | Start p50 845 → 857 ms; close p50 166 → 169 ms (one 1.8 s outlier in the second batch, p95 = max at n = 20) | **It grows with the number of playbacks, not with time running**: +1.4 % after 45 min idle vs +12 % after 45 min of cycling |
 
 V8 runtime call statistics (`disabled-by-default-v8.runtime_stats`) return no data on this TV, so test 10 cannot break the checkpoint down further.
 
@@ -30,7 +31,7 @@ V8 runtime call statistics (`disabled-by-default-v8.runtime_stats`) return no da
 - **Effect on use:** +12 % start time after 45 minutes of continuous cycling (about 725 playbacks), about +30 % after 2 hours. It stays far inside the player's limits; no failures.
 
 ## Next
-- **Running, approval-free:** fresh launch → batch → 45 minutes idle → batch. This shows whether the cost grows with the number of playbacks or with time running.
+- Done: test 13 shows the cost accumulates per playback, so something the playback path creates or keeps on each play makes later checkpoints slower.
 - **Proposed (needs an install approval):** a diagnostic Dev build, never production. It would expose the playback engine to the harness and add runtime switches that turn off one subsystem at a time:
   - player-screen updates on position events;
   - store writes (health, learning);
