@@ -1,0 +1,31 @@
+--- catalogOrder
+{
+ "movies": {
+  "count": 52,
+  "infoOnly": 50,
+  "first5": [
+   "No artworkLORI Test Clip",
+   "No artworkLORI Track Test",
+   "12 Angry MenNot available",
+   "Accidental PartnersNot available",
+   "Avatar Aang: The Last AirbenderNot available"
+  ],
+  "firstTest": 48,
+  "lastReal": 47,
+  "testAfterReal": true
+ },
+ "series": {
+  "count": 60,
+  "infoOnly": 59,
+  "first5": [
+   "No artworkLORI Test Series [Test]",
+   "100 Days of DeceptionNot available",
+   "12 12 12Not available",
+   "American Horror StoryNot available",
+   "Among UsNot available"
+  ],
+  "firstTest": 57,
+  "lastReal": 56,
+  "testAfterReal": true
+ }
+}

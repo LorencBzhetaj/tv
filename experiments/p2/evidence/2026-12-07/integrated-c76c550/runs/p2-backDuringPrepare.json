@@ -1,0 +1,43 @@
+--- backDuringPrepare
+[
+ {
+  "delay": 0,
+  "atBack": "NONE",
+  "closed": true,
+  "ms": 1,
+  "native": "NONE",
+  "focus": "details-primary"
+ },
+ {
+  "delay": 150,
+  "atBack": "IDLE",
+  "closed": true,
+  "ms": 0,
+  "native": "NONE",
+  "focus": "details-primary"
+ },
+ {
+  "delay": 300,
+  "atBack": "IDLE",
+  "closed": true,
+  "ms": 0,
+  "native": "NONE",
+  "focus": "details-primary"
+ },
+ {
+  "delay": 450,
+  "atBack": "PLAYING",
+  "closed": true,
+  "ms": 0,
+  "native": "NONE",
+  "focus": "details-primary"
+ },
+ {
+  "delay": 600,
+  "atBack": "PLAYING",
+  "closed": true,
+  "ms": 0,
+  "native": "NONE",
+  "focus": "details-primary"
+ }
+]

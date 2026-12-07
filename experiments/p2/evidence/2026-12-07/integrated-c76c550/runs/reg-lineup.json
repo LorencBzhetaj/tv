@@ -1,0 +1,12 @@
+--- lineup
+{
+ "row": "Channel lineup · signed version 1, 3 channels · test signature (development build only)",
+ "sources": [
+  "Channel lineup · signed version 1, 3 channels · test signature (development build only)"
+ ],
+ "channels": [
+  "1LORI Test 1Now: Test Clip Loop (03:30–04:00) · Next: Night Test Pattern",
+  "2LORI Test 2 (tracks)Now: Audio Track Check (03:30–04:00) · Next: Subtitle Check",
+  "3LORI Test 3 (blocked origin)Not available · Now: Gate Check (03:30–04:00) · Next: Still Blocked"
+ ]
+}

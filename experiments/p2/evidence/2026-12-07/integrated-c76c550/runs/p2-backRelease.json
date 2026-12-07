@@ -1,0 +1,18 @@
+--- backRelease
+{
+ "openBefore": true,
+ "nativeBefore": {
+  "state": "PLAYING",
+  "t": 20232
+ },
+ "closed": {
+  "ok": true,
+  "ms": 212
+ },
+ "native": {
+  "state": "NONE",
+  "t": 0
+ },
+ "focus": "details-primary",
+ "primary": "Continue 00:04"
+}

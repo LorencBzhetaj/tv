@@ -1,0 +1,60 @@
+--- play
+{
+ "start": {
+  "ok": true,
+  "ms": 502
+ },
+ "native": {
+  "state": "PLAYING",
+  "t": 6113
+ },
+ "focus": "player-toggle",
+ "enabled": {
+  "ok": true,
+  "ms": 3254
+ },
+ "audioLabel": "Audio: eng",
+ "subLabel": "Subtitles: Off",
+ "streamsBefore": [
+  "VIDEO:",
+  "AUDIO:eng",
+  "TEXT:un  "
+ ],
+ "audioAfter": "Audio: sqi",
+ "streamsAfter": [
+  "VIDEO:",
+  "AUDIO:sqi",
+  "TEXT:un  "
+ ],
+ "subAfter": "Subtitles: eng",
+ "caption": {
+  "ok": true,
+  "ms": 3421
+ },
+ "captionText": "LORI subtitle test two",
+ "captionAt": 15092,
+ "pause": {
+  "p1": {
+   "state": "PAUSED",
+   "t": 15099
+  },
+  "p2": {
+   "state": "PAUSED",
+   "t": 15099
+  },
+  "label": "Play"
+ },
+ "resumed": {
+  "state": "PLAYING",
+  "t": 16961
+ },
+ "fwd10": {
+  "before": 16963,
+  "after": 29806
+ },
+ "back10": {
+  "before": 29808,
+  "after": 19795
+ },
+ "mem": 11
+}

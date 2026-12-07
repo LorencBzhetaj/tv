@@ -1,0 +1,21 @@
+--- seekReady
+{
+ "disabledAtStart": true,
+ "stateAtStart": "IDLE",
+ "enabled": {
+  "ok": true,
+  "ms": 4306
+ },
+ "nativeWhenEnabled": {
+  "state": "PLAYING",
+  "t": 3390
+ },
+ "seek": {
+  "before": 3393,
+  "after": 15408
+ },
+ "closed": {
+  "ok": true,
+  "ms": 231
+ }
+}

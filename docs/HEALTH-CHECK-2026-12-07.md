@@ -21,7 +21,7 @@ None open.
 ### High (does not work as intended)
 | # | Finding | State |
 |---|---|---|
-| H1 | Three fixes are **not yet verified on the TV**: series episode title on the primary/Continue action, ±10 s disabled until playback is verified, resume label without "· 00:00" | Host/DOM tested. Package at c76c550 built and verified. Install **blocked 2026-12-07**: this PC's address changed again (DHCP) and the TV did not answer at its address (2 attempts, then stopped). Owner: TV on, Developer Mode host IP = this PC's current address |
+| H1 | **Resolved 2026-12-07 (verified on the TV, `integrated-c76c550`).** Three fixes were not yet verified on the TV: series episode title on the primary/Continue action, ±10 s disabled until playback is verified, resume label without "· 00:00" | Host/DOM tested. Package at c76c550 built and verified. Install **blocked 2026-12-07**: this PC's address changed again (DHCP) and the TV did not answer at its address (2 attempts, then stopped). Owner: TV on, Developer Mode host IP = this PC's current address |
 | H2 | The production app plays nothing and has no Dynamic Catalog | By design until M8. Needs DEC-24, DEC-10, DEC-19 |
 | H3 | Only `[Test]` clips are playable; no real Lane A titles | Needs DEC-29 rights per item (and DEC-09 for metadata/posters) |
 | H4 | LORI Remote, Send to TV, cast-url and add-source-from-phone work only on loopback | Code complete, host tested. Needs relay hosting (G9) and DEC-24 networking |

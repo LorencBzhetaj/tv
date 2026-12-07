@@ -1,0 +1,42 @@
+--- cancel30
+{
+ "cycles": [
+  "0ms:NONE>NONE",
+  "20ms:NONE>NONE",
+  "50ms:IDLE>NONE",
+  "100ms:IDLE>NONE",
+  "150ms:IDLE>NONE",
+  "200ms:IDLE>NONE",
+  "300ms:IDLE>NONE",
+  "400ms:PLAYING>NONE",
+  "500ms:PLAYING>NONE",
+  "600ms:PLAYING>NONE",
+  "700ms:PLAYING>NONE",
+  "800ms:PLAYING>NONE",
+  "1000ms:PLAYING>NONE",
+  "1200ms:PLAYING>NONE",
+  "1500ms:PLAYING>NONE",
+  "0ms:NONE>NONE",
+  "20ms:NONE>NONE",
+  "50ms:IDLE>NONE",
+  "100ms:IDLE>NONE",
+  "150ms:IDLE>NONE",
+  "200ms:IDLE>NONE",
+  "300ms:PLAYING>NONE",
+  "400ms:PLAYING>NONE",
+  "500ms:PLAYING>NONE",
+  "600ms:PLAYING>NONE",
+  "700ms:PLAYING>NONE",
+  "800ms:PLAYING>NONE",
+  "1000ms:PLAYING>NONE",
+  "1200ms:PLAYING>NONE",
+  "1500ms:PLAYING>NONE"
+ ],
+ "leaks": 0,
+ "notNone": 0,
+ "after": {
+  "ok": true,
+  "ms": 861
+ },
+ "afterNative": "NONE"
+}

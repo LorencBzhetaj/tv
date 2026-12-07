@@ -1,0 +1,15 @@
+--- boot
+{
+ "ready": "ready",
+ "avplay": true,
+ "surface": "OBJECT",
+ "footer": "LORI TV Dev · Test content only",
+ "focus": "rail-continue-0",
+ "rails": [
+  "Continue Watching",
+  "Movies",
+  "Series",
+  "Watchlist"
+ ],
+ "mem": 11
+}

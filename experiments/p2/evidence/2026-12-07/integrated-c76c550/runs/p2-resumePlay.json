@@ -1,0 +1,20 @@
+--- resumePlay
+{
+ "primary": "Continue 00:10",
+ "start": {
+  "ok": true,
+  "ms": 460
+ },
+ "native": {
+  "state": "PLAYING",
+  "t": 12922
+ },
+ "closed": {
+  "ok": true,
+  "ms": 177
+ },
+ "after": {
+  "state": "NONE",
+  "t": 0
+ }
+}
