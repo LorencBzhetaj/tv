@@ -7,7 +7,7 @@ import { intelligentRank, measureVideo, codecHints, isDecodeFailure, recordCodec
 import type { SessionController, SessionEvent } from '../player/session-controller';
 import { DEFAULT_RANKING, type Stores, type SourceHealth, type RankingPrefs } from '../storage/stores';
 import type { MediaFormat } from '../providers/contracts';
-import { nextProgress } from '../progress/policy';
+import { mergeProgress, nextProgress } from '../progress/policy';
 import type { WorkKey } from '../identity/work-key';
 import type { CatalogService } from './catalog-service';
 import { withPreflight, createLiveWatchdog, type MediaPreflight, type PreflightReason } from '../net/media-preflight';
@@ -92,8 +92,11 @@ export function createPlaybackEngine(o: {
   async function save(ended = false): Promise<void> {
     const c = current;
     if (!c || !(c.durationMs > 0)) return;
-    const record = nextProgress(c.workKey, c.positionMs, c.durationMs, ended, iso(), c.sourceId);
+    const fresh = nextProgress(c.workKey, c.positionMs, c.durationMs, ended, iso(), c.sourceId);
     c.savedAt = nowMs();
+    if (!fresh) return;
+    const prev = await o.stores.progress.get(o.profileId(), c.workKey).catch(() => undefined);
+    const record = mergeProgress(prev, fresh);
     if (record) await o.stores.progress.put(o.profileId(), record).catch(() => undefined);
   }
   o.controller.onEvent(e => {

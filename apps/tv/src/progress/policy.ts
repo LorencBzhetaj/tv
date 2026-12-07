@@ -21,6 +21,28 @@ export function nextProgress(workKey: WorkKey, positionMs: number, durationMs: n
   return { workKey, positionMs: Math.max(0, Math.round(positionMs)), durationMs: Math.max(0, Math.round(durationMs)), state, updatedAt: at, lastSourceStableId: sourceId };
 }
 
+/** Watched = finished at least once, independent of the current (re)watch position. */
+export function isWatched(record: ProgressRecord | undefined): boolean {
+  return !!record && (record.state === 'completed' || typeof record.completedAt === 'string');
+}
+/**
+ * Merges a new record with the stored one: a rewatch of a finished title keeps its completedAt while the new
+ * position is tracked; finishing again refreshes completedAt. Null (below the started rule) keeps the stored record.
+ */
+export function mergeProgress(prev: ProgressRecord | undefined, next: ProgressRecord | null): ProgressRecord | null {
+  if (!next) return null;
+  if (next.state === 'completed') return { ...next, completedAt: next.updatedAt };
+  const completedAt = prev?.completedAt ?? (prev?.state === 'completed' ? prev.updatedAt : undefined);
+  return completedAt ? { ...next, completedAt } : next;
+}
+
+/** Episode row state: "Watched", "Continue 01:23", both while a watched episode is rewatched, or nothing. */
+export function episodeRowState(record: ProgressRecord | undefined, words: { watched: string; resumeAt: (clock: string) => string }, clock: (ms: number) => string): string {
+  const start = resumePosition(record);
+  const resume = start > 0 ? words.resumeAt(clock(start)) : '';
+  return isWatched(record) ? (resume ? `${words.watched} · ${resume}` : words.watched) : resume;
+}
+
 export interface EpisodeRef { workKey: WorkKey; seriesKey: WorkKey; season: number; number: number; eligible: boolean }
 export interface ContinueEntry { workKey: WorkKey; kind: 'resume' | 'next'; positionMs: number; updatedAt: string }
 
@@ -46,7 +68,7 @@ export function continueWatching(records: ProgressRecord[], episodes: EpisodeRef
   return [...out.values()].slice(0, PROGRESS_RULES.continueMax);
 }
 export function nextEpisode(current: EpisodeRef, seriesEpisodes: EpisodeRef[], records: ProgressRecord[] = []): EpisodeRef | null {
-  const done = new Set(records.filter(r => r.state === 'completed').map(r => r.workKey));
+  const done = new Set(records.filter(isWatched).map(r => r.workKey));
   const ordered = [...seriesEpisodes].sort((a, b) => a.season - b.season || a.number - b.number);
   const index = ordered.findIndex(e => e.workKey === current.workKey);
   return ordered.slice(index + 1).find(e => e.eligible && !done.has(e.workKey)) ?? null;

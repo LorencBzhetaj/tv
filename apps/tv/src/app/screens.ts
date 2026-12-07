@@ -7,7 +7,7 @@ import type { NavigationEntry, NavigationStack } from '../navigation/navigation-
 import { format, translate, type Locale, type MessageKey } from '../locales';
 import type { Stores, ProgressRecord } from '../storage/stores';
 import type { createRecentSearches } from '../search/index';
-import { continueWatching, resumePosition } from '../progress/policy';
+import { continueWatching, episodeRowState, resumePosition } from '../progress/policy';
 import { clock, homeModel, primaryAction, searchModel, nearestSurvivor, sourcesPanel, type Card, type PrimaryAction } from '../ui/view-models';
 import type { CatalogEntry } from '../catalog/unified';
 import type { WorkKey } from '../identity/work-key';
@@ -627,7 +627,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       const list = el('ol', 'episodes'), rec = new Map(progress.map(r => [r.workKey, r]));
       for (const ep of pubEps) {
         const id = `pubep-${ep.season}-${ep.number}`, tag = `S${ep.season} E${ep.number}`, r = rec.get(ep.workKey), start = resumePosition(r);
-        const state = !ep.eligible ? t('unavailable') : r?.state === 'completed' ? t('watched') : start > 0 ? format(f.locale(), 'resumeAt', clock(start)) : '';
+        const state = !ep.eligible ? t('unavailable') : episodeRowState(r, { watched: t('watched'), resumeAt: c => format(f.locale(), 'resumeAt', c) }, clock);
         const item = el('li'), b = btn(id, '', `episode${ep.eligible ? '' : ' unavailable'}`);
         b.append(el('span', 'episode-title', `${tag} · ${ep.title}`)); if (state) b.append(el('span', 'meta', state));
         b.addEventListener('click', () => {

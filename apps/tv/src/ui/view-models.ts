@@ -4,7 +4,7 @@
 import type { CatalogEntry } from '../catalog/unified';
 import type { ProgressRecord, ListEntry } from '../storage/stores';
 import type { ContinueEntry, EpisodeRef } from '../progress/policy';
-import { resumePosition, nextEpisode, PROGRESS_RULES } from '../progress/policy';
+import { resumePosition, nextEpisode, isWatched, PROGRESS_RULES } from '../progress/policy';
 import type { SearchResult } from '../search/index';
 import type { WorkKey } from '../identity/work-key';
 
@@ -54,7 +54,7 @@ export function primaryAction(entry: CatalogEntry, ctx: DetailsContext): Primary
     const next = nextEpisode(ep, eps, [...ctx.progress]);
     if (next) return { kind: 'play', workKey: next.workKey, startMs: 0, label: `${w.play} ${tag(next)}` };
   }
-  const first = eps.find(e => e.eligible && rec.get(e.workKey)?.state !== 'completed');
+  const first = eps.find(e => e.eligible && !isWatched(rec.get(e.workKey)));
   return first ? { kind: 'play', workKey: first.workKey, startMs: 0, label: `${w.play} ${tag(first)}` } : { kind: 'unavailable', reason: 'no-episodes', label: w.unavailable(w.noEpisodes) };
 }
 

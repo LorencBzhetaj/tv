@@ -10,7 +10,9 @@ const PROFILE = /^[A-Za-z0-9_-]{1,40}$/;
 const checkProfile = (profileId: string) => { if (!PROFILE.test(profileId)) throw new Error('INVALID_PROFILE'); };
 const checkWork = (workKey: string) => { if (!isWorkKey(workKey)) throw new Error('INVALID_WORKKEY'); };
 
-export interface ProgressRecord { workKey: WorkKey; positionMs: number; durationMs: number; state: 'started' | 'completed'; updatedAt: string; lastSourceStableId: string | null }
+export interface ProgressRecord { workKey: WorkKey; positionMs: number; durationMs: number; state: 'started' | 'completed'; updatedAt: string; lastSourceStableId: string | null;
+  /** When the title was last finished. Kept while it is rewatched, so "Watched" survives new progress. */
+  completedAt?: string }
 export interface ListEntry { workKey: WorkKey; addedAt: string }
 export interface SourceHealth { stableSourceId: string; lastSuccessAt: string | null; lastFailureAt: string | null; lastFailureClass: string | null; failures: string[] }
 export interface RankingPrefs { sourceOrder: string[]; preferredLabels: string[]; qualityCap: number | null; preferredAudio: string[]; preferUserSources: boolean }
