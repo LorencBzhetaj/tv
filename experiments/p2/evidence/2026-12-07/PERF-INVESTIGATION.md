@@ -39,3 +39,12 @@ V8 runtime call statistics (`disabled-by-default-v8.runtime_stats`) return no da
   - the frame's focus reconcile.
 
   Each 15-minute detached run then removes one candidate. The cause will be fixed with a regression test and shown flat by a controlled soak.
+
+## Bisection with the diagnostic build 2334752 (2026-12-08)
+| # | Test | Result | Conclusion |
+|---|---|---|---|
+| 14 | Detached 30 min with all 7 switches off (focus observer, position UI, labels, learning, progress saves, health writes, player-view events) | Start 845 / 868 / 915 ms, 509/509 OK | None of the switched paths is the cause |
+| 15 | Direct AVPlay with the app's exact native call pattern (`getState`, `getCurrentTime` polling, `getDuration` per time event, `setDisplayRect`, `setDisplayMethod`), run in an app that had already slowed | 760 / 761 / 763 ms, close 136 / 136 / 137 ms, 707/707 OK | The native player is not in a slowed state |
+| 16 | Phase split, 30 min, fresh launch (`phase-run.mjs`; `../2026-12-08/phase-diag-2334752/`, 501/501 OK, saved every 60 s) | **Press → native open 86 → 169 ms (×2)**; open → playing 787 → 791 ms (flat); Back → native close 154 → 176 ms; close → overlay hidden 34 → 49 ms | **The growth is in the app's own JS before `open`** (Details OK → player overlay → `engine.play` store reads → resolver → engine router → controller), with smaller growth around close. Native time is flat |
+
+Next: time the steps between OK and `open` (overlay and `covering`/`render`, `engine.play` IndexedDB reads for health, ranking and learning, `router.start` engine-stats read, resolver collect/gate/rank) to find the one that grows.
