@@ -9,6 +9,9 @@ Drives the installed **LORI TV Dev** package from a PC through the Tizen web ins
 | `reg2.mjs` | Integrated suite: `live guide sports sportsAll catalogOrder multiWatch multiWatchCleanup series seriesProgress seriesAfterRelaunch lineup engine seekReady epgSearch wtw rails searchBack settingsNav profiles perf miniProbe trailer=A/B/C mirrorLaunch visLog` |
 | `soak.mjs` | M9 long run: `node soak.mjs 9301 4 soak.jsonl` (20-cycle batches, relaunch every 2 h) |
 | `soak-summary.mjs` | `node soak-summary.mjs soak.jsonl`: cycles, failures, harness drops (unknown, never passes), per-hour medians, heap; exit 1 on any failed cycle |
+| `phase-run.mjs` | `node phase-run.mjs <min> <outDir> [--no-launch] [--drop-at <s>]`: in-page phase soak (press→open, open→playing, Back→close, close→hidden). Appends new rows to `phase.jsonl` after every batch, re-forwards the saved inspector port after an SDB drop (never relaunches), stops with `app-gone` if the app is closed, keeps the PC awake only while it runs |
+| `phase-summary.mjs` | `node phase-summary.mjs <outDir>`: phase medians per 5-minute window |
+| `reconnect.sh` | Re-forwards the running app's inspector from `.inspector-remote-port` (written by `launch.sh`) |
 | `cdp.mjs`, `cap.mjs` | Evaluate an expression / capture the page (video is on the hardware plane and shows black) |
 
 Notes:

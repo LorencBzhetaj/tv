@@ -44,3 +44,4 @@ Thumbs.db
 # Phase 02 production toolchain and generated staging/packages
 apps/tv/node_modules/
 apps/tv/Build/
+tools/tv-regression/.inspector-remote-port

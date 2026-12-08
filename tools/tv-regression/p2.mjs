@@ -198,6 +198,29 @@ const T = {
       S.running = false;
     })();
     return 'started';`,
+  // Phase split per cycle (M1): press→native open, open→playing>500 ms, back→native close, native close→overlay hidden.
+  phaseCycles: `
+    if (window.__psoak && window.__psoak.running) return 'already running';
+    const A = webapis.avplay, P = window.__psoak = { running: true, started: Date.now(), rows: [], fails: 0, ts: {} };
+    if (!A.__phase) { const o = A.open, c = A.close; A.open = function (...x) { window.__psoak.ts.open = performance.now(); return o.apply(A, x); }; A.close = function (...x) { window.__psoak.ts.close = performance.now(); return c.apply(A, x); }; A.__phase = 1; }
+    (async () => {
+      const until = Date.now() + Number(window.__soakMs || 1200000);
+      while (Date.now() < until && P.running) {
+        await H.openDetails('LORI Test Clip'); H.$('details-primary').focus(); P.ts = {};
+        const t0 = performance.now(); await H.press('ok', 1, 0);
+        const s = await H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 500, 15000, 20); const t1 = performance.now();
+        await H.sleep(500); const t2 = performance.now(); await H.press('back', 1, 0);
+        const c = await H.waitFor(() => !H.playerOpen(), 10000, 10); const t3 = performance.now();
+        if (s.ok && c.ok && P.ts.open && P.ts.close) P.rows.push([Math.round((Date.now() - P.started) / 1000), Math.round(P.ts.open - t0), Math.round(t1 - P.ts.open), Math.round(P.ts.close - t2), Math.round(t3 - P.ts.close)]); else P.fails++;
+        await H.sleep(200); await H.press('back');
+      }
+      P.running = false;
+    })();
+    return 'started';`,
+  phaseStatus: `const P = window.__psoak; if (!P) return null; const med = a => { const x = [...a].sort((p, q) => p - q); return x[x.length >> 1]; };
+    const end = P.rows.length ? P.rows[P.rows.length - 1][0] : 0;
+    const w = (a, b) => { const r = P.rows.filter(x => x[0] >= a && x[0] < b); return r.length ? { n: r.length, pressToOpen: med(r.map(x => x[1])), openToPlay: med(r.map(x => x[2])), backToClose: med(r.map(x => x[3])), closeToHidden: med(r.map(x => x[4])) } : null; };
+    return { running: P.running, cycles: P.rows.length, fails: P.fails, first5min: w(0, 300), mid: w(end / 2 - 150, end / 2 + 150), last5min: w(end - 300, end + 1), elapsedS: end };`,
   detachedStatus: `const S = window.__dsoak; if (!S) return null; const med = a => { const x = [...a].sort((p, q) => p - q); return x[x.length >> 1]; };
     const win = (a, b) => S.rows.filter(r => r[0] >= a && r[0] < b); const w = (a, b) => { const r = win(a, b); return r.length ? { n: r.length, start: med(r.map(x => x[1])), close: med(r.map(x => x[2])) } : null; };
     const end = S.rows.length ? S.rows[S.rows.length - 1][0] : 0;
@@ -207,7 +230,7 @@ const T = {
 for (const name of tests) {
   const [id, arg] = name.split('=');
   const body = T[id]; if (!body) { console.log(`--- ${id}: unknown`); continue; }
-  const set = arg ? (id === 'cycles' ? `window.__cycles=${Number(arg)};` : (id === 'soakStart' || id === 'detachedCycles') ? `window.__soakMs=${Number(arg)};` : '') : '';
+  const set = arg ? (id === 'cycles' ? `window.__cycles=${Number(arg)};` : (id === 'soakStart' || id === 'detachedCycles' || id === 'phaseCycles') ? `window.__soakMs=${Number(arg)};` : '') : '';
   const expr = `(async () => { ${prelude} ${set} try { ${body} } catch (e) { return 'THROW ' + (e && (e.stack || e.message || e)); } })()`;
   const out = execFileSync('node', ['cdp.mjs', port, expr], { encoding: 'utf8', maxBuffer: 1 << 24 });
   console.log(`--- ${id}\n${out.trim()}`);
