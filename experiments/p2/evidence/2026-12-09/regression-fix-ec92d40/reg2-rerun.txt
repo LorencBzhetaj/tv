@@ -1,0 +1,134 @@
+--- seekReady
+{
+ "disabledAtStart": true,
+ "stateAtStart": "IDLE",
+ "enabled": {
+  "ok": true,
+  "ms": 3579
+ },
+ "nativeWhenEnabled": {
+  "state": "PLAYING",
+  "t": 9381
+ },
+ "seek": {
+  "before": 9384,
+  "after": 21505
+ },
+ "closed": {
+  "ok": true,
+  "ms": 219
+ }
+}
+--- series
+{
+ "opened": true,
+ "primary": "Continue S1 E1",
+ "rowsBefore": [
+  "S1 E1 · PatternWatched",
+  "S1 E2 · TracksWatched",
+  "S1 E3 · Pattern again"
+ ],
+ "eps": [
+  {
+   "id": "pubep-1-1",
+   "start": {
+    "ok": true,
+    "ms": 786
+   },
+   "startMs": 875,
+   "title": "LORI Test Series [Test] · S1 E1",
+   "native": {
+    "state": "PLAYING",
+    "t": 3091
+   },
+   "durationMs": 12000,
+   "videos": [],
+   "shaka": "undefined",
+   "closed": {
+    "ok": true,
+    "ms": 166
+   },
+   "nativeAfter": "NONE",
+   "screenAfter": "details"
+  },
+  {
+   "id": "pubep-1-2",
+   "start": {
+    "ok": true,
+    "ms": 780
+   },
+   "startMs": 901,
+   "title": "LORI Test Series [Test] · S1 E2",
+   "native": {
+    "state": "PLAYING",
+    "t": 3062
+   },
+   "durationMs": 60000,
+   "videos": [],
+   "shaka": "undefined",
+   "closed": {
+    "ok": true,
+    "ms": 189
+   },
+   "nativeAfter": "NONE",
+   "screenAfter": "details"
+  },
+  {
+   "id": "pubep-1-3",
+   "start": {
+    "ok": true,
+    "ms": 748
+   },
+   "startMs": 852,
+   "title": "LORI Test Series [Test] · S1 E3",
+   "native": {
+    "state": "PLAYING",
+    "t": 3044
+   },
+   "durationMs": 12000,
+   "videos": [],
+   "shaka": "undefined",
+   "closed": {
+    "ok": true,
+    "ms": 174
+   },
+   "nativeAfter": "NONE",
+   "screenAfter": "details"
+  }
+ ],
+ "rowsAfter": [
+  "S1 E1 · PatternWatched",
+  "S1 E2 · TracksWatched",
+  "S1 E3 · Pattern again"
+ ],
+ "primaryAfter": "Continue S1 E3",
+ "mem": 10
+}
+--- rewatch
+{
+ "before": "S1 E2 · TracksWatched",
+ "finish": {
+  "start": {
+   "ok": true,
+   "ms": 793
+  },
+  "ended": {
+   "ok": true,
+   "ms": 5704
+  }
+ },
+ "afterFinish": "S1 E2 · TracksWatched",
+ "replay": {
+  "start": {
+   "ok": true,
+   "ms": 778
+  },
+  "at": 27997,
+  "closed": {
+   "ok": true,
+   "ms": 200
+  }
+ },
+ "afterReplay": "S1 E2 · TracksWatched · Continue 00:17",
+ "pass": true
+}

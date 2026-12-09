@@ -1,0 +1,226 @@
+--- play
+{
+ "start": {
+  "ok": true,
+  "ms": 1307
+ },
+ "native": {
+  "state": "PLAYING",
+  "t": 1085
+ },
+ "focus": "player-toggle",
+ "enabled": {
+  "ok": true,
+  "ms": 2267
+ },
+ "audioLabel": "Audio: eng",
+ "subLabel": "Subtitles: Off",
+ "streamsBefore": [
+  "VIDEO:",
+  "AUDIO:eng",
+  "TEXT:un  "
+ ],
+ "audioAfter": "Audio: sqi",
+ "streamsAfter": [
+  "VIDEO:",
+  "AUDIO:sqi",
+  "TEXT:un  "
+ ],
+ "subAfter": "Subtitles: eng",
+ "caption": {
+  "ok": true,
+  "ms": 9362
+ },
+ "captionText": "LORI subtitle test two",
+ "captionAt": 15020,
+ "pause": {
+  "p1": {
+   "state": "PAUSED",
+   "t": 15028
+  },
+  "p2": {
+   "state": "PAUSED",
+   "t": 15028
+  },
+  "label": "Play"
+ },
+ "resumed": {
+  "state": "PLAYING",
+  "t": 16886
+ },
+ "fwd10": {
+  "before": 16888,
+  "after": 29779
+ },
+ "back10": {
+  "before": 29781,
+  "after": 19768
+ },
+ "mem": 10
+}
+--- backRelease
+{
+ "openBefore": true,
+ "nativeBefore": {
+  "state": "PLAYING",
+  "t": 19954
+ },
+ "closed": {
+  "ok": true,
+  "ms": 240
+ },
+ "native": {
+  "state": "NONE",
+  "t": 0
+ },
+ "focus": "details-primary",
+ "primary": "Play"
+}
+--- resumePlay
+{
+ "primary": "Continue 00:09",
+ "start": {
+  "ok": true,
+  "ms": 324
+ },
+ "native": {
+  "state": "PLAYING",
+  "t": 10843
+ },
+ "closed": {
+  "ok": true,
+  "ms": 183
+ },
+ "after": {
+  "state": "NONE",
+  "t": 0
+ }
+}
+--- backDuringPrepare
+[
+ {
+  "delay": 0,
+  "atBack": "NONE",
+  "closed": true,
+  "ms": 1,
+  "native": "NONE",
+  "focus": "details-primary"
+ },
+ {
+  "delay": 150,
+  "atBack": "IDLE",
+  "closed": true,
+  "ms": 0,
+  "native": "NONE",
+  "focus": "details-primary"
+ },
+ {
+  "delay": 300,
+  "atBack": "READY",
+  "closed": true,
+  "ms": 0,
+  "native": "NONE",
+  "focus": "details-primary"
+ },
+ {
+  "delay": 450,
+  "atBack": "PLAYING",
+  "closed": true,
+  "ms": 0,
+  "native": "NONE",
+  "focus": "details-primary"
+ },
+ {
+  "delay": 600,
+  "atBack": "PLAYING",
+  "closed": true,
+  "ms": 0,
+  "native": "NONE",
+  "focus": "details-primary"
+ }
+]
+--- cancel30
+{
+ "cycles": [
+  "0ms:NONE>NONE",
+  "20ms:NONE>NONE",
+  "50ms:IDLE>NONE",
+  "100ms:IDLE>NONE",
+  "150ms:IDLE>NONE",
+  "200ms:IDLE>NONE",
+  "300ms:READY>NONE",
+  "400ms:PLAYING>NONE",
+  "500ms:PLAYING>NONE",
+  "600ms:PLAYING>NONE",
+  "700ms:PLAYING>NONE",
+  "800ms:PLAYING>NONE",
+  "1000ms:PLAYING>NONE",
+  "1200ms:PLAYING>NONE",
+  "1500ms:PLAYING>NONE",
+  "0ms:NONE>NONE",
+  "20ms:IDLE>NONE",
+  "50ms:IDLE>NONE",
+  "100ms:IDLE>NONE",
+  "150ms:IDLE>NONE",
+  "200ms:IDLE>NONE",
+  "300ms:PLAYING>NONE",
+  "400ms:PLAYING>NONE",
+  "500ms:PLAYING>NONE",
+  "600ms:PLAYING>NONE",
+  "700ms:PLAYING>NONE",
+  "800ms:PLAYING>NONE",
+  "1000ms:PLAYING>NONE",
+  "1200ms:PLAYING>NONE",
+  "1500ms:PLAYING>NONE"
+ ],
+ "leaks": 0,
+ "notNone": 0,
+ "after": {
+  "ok": true,
+  "ms": 831
+ },
+ "afterNative": "NONE"
+}
+--- extSub
+{
+ "uri": "file:///home/owner/apps_rw/LoriDv0001/res/wgt/media/lori-tracks-test.mp4",
+ "path": "/home/owner/apps_rw/LoriDv0001/res/wgt/media/lori-tracks-test.srt",
+ "ext": "ok",
+ "tracks": [
+  "VIDEO#0",
+  "AUDIO#1",
+  "AUDIO#2",
+  "TEXT#3"
+ ],
+ "log": [
+  "2016 [\"6000\",\"LORI subtitle test one\",\"0\",[{\"attr_type\":\"ATTRI_TIMESTAMP:start-2000 stop-8000\",\"start_pos",
+  "8003 [\"0\",\" \",\"0\",[{\"attr_type\":\"ATTRI_EXSUB_INDEX:0\",\"start_pos\":0,\"stop_pos\":8000}]]"
+ ],
+ "state": "NONE"
+}
+--- trackDebug
+{
+ "log": [
+  "IDLE/ERR InvalidStateError/Audio: none",
+  "PLAYING/4/Audio: none",
+  "PLAYING/4/Audio: none",
+  "PLAYING/4/Audio: none",
+  "PLAYING/4/Audio: none",
+  "PLAYING/4/Audio: none",
+  "PLAYING/4/Audio: none",
+  "PLAYING/4/Audio: none",
+  "PLAYING/4/Audio: none"
+ ],
+ "info": [
+  "VIDEO#0 {\"fourCC\":\"h264\",\"Width\":\"640\",\"Height\":\"360\",\"Bit",
+  "AUDIO#1 {\"language\":\"eng\",\"channels\":\"2\",\"sample_rate\":\"48",
+  "AUDIO#2 {\"language\":\"sqi\",\"channels\":\"2\",\"sample_rate\":\"48",
+  "TEXT#3 {\"track_lang\":\"un  \",\"subtitle_type\":\"0\",\"fourCC\":"
+ ],
+ "audioBtn": "Audio: none",
+ "subBtn": "Subtitles: Off",
+ "disabled": [
+  true,
+  true
+ ]
+}

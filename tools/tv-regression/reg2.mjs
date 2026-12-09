@@ -139,6 +139,36 @@ const T = {
       e.videos = [...document.querySelectorAll('video')].map(v => ({ src: !!(v.currentSrc || v.src), paused: v.paused })); e.shaka = typeof window.shaka;
       await H.press('back', 1, 0); e.closed = await H.waitFor(() => !H.playerOpen(), 10000, 20); await H.sleep(600); e.nativeAfter = H.nat().state; e.screenAfter = H.$('pubep-1-1') ? 'details' : H.heading(); r.eps.push(e); }
     if (!H.$('pubep-1-1')) await openSeries(); r.rowsAfter = X.ids('pubep-').map(X.txt); r.primaryAfter = X.txt('details-primary'); r.mem = H.mem(); return r;`,
+  // Rewatch (owner decision 2026-12-07, fix 0ee18ac): finish an episode, then replay it partway; the row keeps "Watched" beside
+  // the resume point. Uses the 60 s E2: the resume point is position − 10 s, so a 12 s clip never shows one before it completes.
+  rewatch: `
+    const ep = 'pubep-1-2';
+    const openSeries = async () => { await H.go('series'); const c = H.cardFor('grid-series-', 'LORI Test Series'); if (!c) return false; c.focus(); await H.press('ok', 1, 900); return !!H.$(ep); };
+    const playEp = async () => { if (!H.$(ep)) await openSeries(); await X.click(ep, 50); return H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 500, 20000); };
+    const fwd = async () => { await H.waitFor(() => H.$('player-forward10') && !H.$('player-forward10').disabled, 5000, 50); if (!H.playerOpen()) return; H.$('player-forward10').focus(); await H.press('ok', 1, 500); };
+    const r = {}; await openSeries(); r.before = X.txt(ep);
+    r.finish = { start: await playEp() }; for (let i = 0; i < 8 && H.playerOpen(); i++) await fwd();
+    r.finish.ended = await H.waitFor(() => !H.playerOpen(), 15000, 50); await H.sleep(900);
+    if (!H.$(ep)) await openSeries(); r.afterFinish = X.txt(ep);
+    r.replay = { start: await playEp() }; await fwd(); await fwd(); await H.sleep(1500); r.replay.at = H.nat().t;
+    await H.press('back', 1, 0); r.replay.closed = await H.waitFor(() => !H.playerOpen(), 10000, 20); await H.sleep(900);
+    if (!H.$(ep)) await openSeries(); r.afterReplay = X.txt(ep);
+    r.pass = /Watched/.test(r.afterFinish || '') && /Watched/.test(r.afterReplay || '') && /Continue|Vazhdo/.test(r.afterReplay || '');
+    return r;`,
+  // Failure path on the TV: the first native open throws once; the player reports it, closes on Back, and the next play works.
+  failOnce: `
+    const A = webapis.avplay, open = A.open; let thrown = 0;
+    A.open = function (...x) { if (!thrown++) throw Object.assign(new Error('PLAYER_ERROR_INVALID_URI'), { name: 'PLAYER_ERROR_INVALID_URI' }); return open.apply(A, x); };
+    const r = {};
+    try {
+      await H.openDetails('LORI Test Clip'); H.$('details-primary').focus(); await H.press('ok', 1, 0);
+      await H.waitFor(() => /fail|not available|unavailable|dështo/i.test(H.pstatus() || ''), 8000, 50); r.status = H.pstatus(); r.native = H.nat().state; r.open = H.playerOpen();
+      await H.press('back', 1, 0); r.closed = await H.waitFor(() => !H.playerOpen(), 10000, 20); await H.sleep(500);
+      H.$('details-primary').focus(); await H.press('ok', 1, 0); r.retry = await H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 500, 15000, 50);
+      await H.press('back', 1, 0); r.retryClosed = await H.waitFor(() => !H.playerOpen(), 10000, 20);
+    } finally { A.open = open; }
+    r.pass = !!r.status && r.native === 'NONE' && r.closed.ok && r.retry.ok && r.retryClosed.ok;
+    return r;`,
   seriesProgress: `
     const openSeries = async () => { await H.go('series'); const c = H.cardFor('grid-series-', 'LORI Test Series'); if (!c) return false; c.focus(); await H.press('ok', 1, 900); return !!H.$('pubep-1-1'); };
     const playEp = async id => { if (!H.$(id)) await openSeries(); await X.click(id, 50); return H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 500, 20000); };

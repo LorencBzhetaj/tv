@@ -1,0 +1,34 @@
+2026-12-09T10:34:13.156Z launching LORI TV Dev (launch.sh)
+2026-12-09T10:34:18.300Z keep-awake helper pid 44356: awake:2147483648
+2026-12-09T10:34:26.568Z phaseCycles: "started"
+2026-12-09T10:35:26.820Z batch: +18 rows (saved 18/18), fails 0
+2026-12-09T10:36:26.977Z batch: +17 rows (saved 35/35), fails 0
+2026-12-09T10:37:27.251Z batch: +19 rows (saved 54/54), fails 0
+2026-12-09T10:38:27.463Z batch: +18 rows (saved 72/72), fails 0
+2026-12-09T10:39:27.892Z batch: +18 rows (saved 90/90), fails 0
+2026-12-09T10:40:28.134Z batch: +18 rows (saved 108/108), fails 0
+2026-12-09T10:41:28.359Z batch: +18 rows (saved 126/126), fails 0
+2026-12-09T10:42:28.625Z batch: +18 rows (saved 144/144), fails 0
+2026-12-09T10:43:28.801Z batch: +17 rows (saved 161/161), fails 0
+2026-12-09T10:44:29.057Z batch: +18 rows (saved 179/179), fails 0
+2026-12-09T10:45:29.345Z batch: +18 rows (saved 197/197), fails 0
+2026-12-09T10:46:30.061Z batch: +18 rows (saved 215/215), fails 0
+2026-12-09T10:47:30.764Z batch: +18 rows (saved 233/233), fails 0
+2026-12-09T10:48:31.848Z batch: +18 rows (saved 251/251), fails 0
+2026-12-09T10:49:32.042Z batch: +18 rows (saved 269/269), fails 0
+2026-12-09T10:50:32.360Z batch: +18 rows (saved 287/287), fails 0
+2026-12-09T10:51:32.668Z batch: +18 rows (saved 305/305), fails 0
+2026-12-09T10:52:33.044Z batch: +18 rows (saved 323/323), fails 0
+2026-12-09T10:53:33.374Z batch: +18 rows (saved 341/341), fails 0
+2026-12-09T10:54:33.763Z batch: +18 rows (saved 359/359), fails 0
+2026-12-09T10:55:33.974Z batch: +17 rows (saved 376/376), fails 0
+2026-12-09T10:56:34.128Z batch: +18 rows (saved 394/394), fails 0
+2026-12-09T10:57:34.352Z batch: +18 rows (saved 412/412), fails 0
+2026-12-09T10:58:34.563Z batch: +18 rows (saved 430/430), fails 0
+2026-12-09T10:59:34.758Z batch: +18 rows (saved 448/448), fails 0
+2026-12-09T11:00:34.955Z batch: +18 rows (saved 466/466), fails 0
+2026-12-09T11:01:35.117Z batch: +18 rows (saved 484/484), fails 0
+2026-12-09T11:02:35.414Z batch: +18 rows (saved 502/502), fails 0
+2026-12-09T11:03:35.594Z batch: +18 rows (saved 520/520), fails 0
+2026-12-09T11:04:35.761Z batch: +16 rows (saved 536/536), fails 0
+2026-12-09T11:04:35.761Z run complete

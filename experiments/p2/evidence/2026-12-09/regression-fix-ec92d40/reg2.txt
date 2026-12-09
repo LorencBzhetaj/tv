@@ -1,0 +1,332 @@
+--- seekReady
+"THROW TypeError: Cannot read properties of null (reading 'focus')\n    at <anonymous>:33:67"
+--- series
+{
+ "opened": false,
+ "primary": null,
+ "rowsBefore": [],
+ "eps": [
+  {
+   "id": "pubep-1-1",
+   "start": {
+    "ok": false,
+    "ms": 20000
+   },
+   "startMs": 20091,
+   "title": "LORI Track Test",
+   "native": {
+    "state": "PAUSED",
+    "t": 16030
+   },
+   "durationMs": 60000,
+   "videos": [],
+   "shaka": "undefined",
+   "closed": {
+    "ok": true,
+    "ms": 267
+   },
+   "nativeAfter": "NONE",
+   "screenAfter": "Trending this week"
+  },
+  {
+   "id": "pubep-1-2",
+   "start": {
+    "ok": true,
+    "ms": 339
+   },
+   "startMs": 453,
+   "title": "LORI Test Series [Test] · S1 E2",
+   "native": {
+    "state": "PLAYING",
+    "t": 38559
+   },
+   "durationMs": 60000,
+   "videos": [],
+   "shaka": "undefined",
+   "closed": {
+    "ok": true,
+    "ms": 208
+   },
+   "nativeAfter": "NONE",
+   "screenAfter": "details"
+  },
+  {
+   "id": "pubep-1-3",
+   "start": {
+    "ok": true,
+    "ms": 757
+   },
+   "startMs": 858,
+   "title": "LORI Test Series [Test] · S1 E3",
+   "native": {
+    "state": "PLAYING",
+    "t": 3029
+   },
+   "durationMs": 12000,
+   "videos": [],
+   "shaka": "undefined",
+   "closed": {
+    "ok": true,
+    "ms": 173
+   },
+   "nativeAfter": "NONE",
+   "screenAfter": "details"
+  }
+ ],
+ "rowsAfter": [
+  "S1 E1 · PatternWatched",
+  "S1 E2 · TracksContinue 00:28",
+  "S1 E3 · Pattern again"
+ ],
+ "primaryAfter": "Continue S1 E3",
+ "mem": 10
+}
+--- seriesProgress
+{
+ "ep1": {
+  "start": {
+   "ok": true,
+   "ms": 775
+  },
+  "durationMs": 12000,
+  "stateBeforeSeek": {
+   "state": "PLAYING",
+   "t": 5579
+  },
+  "afterSeek": {
+   "state": "PLAYING",
+   "t": 9315
+  },
+  "endedAndClosed": {
+   "ok": true,
+   "ms": 2907
+  },
+  "endStatus": "",
+  "native": "NONE"
+ },
+ "ep2": {
+  "start": {
+   "ok": true,
+   "ms": 374
+  },
+  "at": 57193,
+  "durationMs": 60000,
+  "closed": {
+   "ok": true,
+   "ms": 200
+  }
+ },
+ "rows": [
+  "S1 E1 · PatternWatched",
+  "S1 E2 · TracksWatched",
+  "S1 E3 · Pattern again"
+ ],
+ "primary": "Play S1 E3",
+ "continueRail": [
+  "rail-continue-0:LORI Test Series [Test]",
+  "rail-continue-1:LORI Track Test",
+  "rail-continue-2:LORI Test Clip"
+ ],
+ "rails": [
+  "Continue Watching",
+  "Movies",
+  "Series",
+  "Watchlist"
+ ],
+ "fromRail": {
+  "primary": "Play S1 E3",
+  "start": {
+   "ok": true,
+   "ms": 236
+  },
+  "resumedAt": 849,
+  "open": true,
+  "status": "Preparing…",
+  "frameStatus": "",
+  "durationMs": 12000,
+  "title": "LORI Test Series [Test] · S1 E3",
+  "closed": {
+   "ok": true,
+   "ms": 169
+  }
+ }
+}
+--- rewatch
+{
+ "before": "S1 E1 · PatternWatched",
+ "finish": {
+  "start": {
+   "ok": true,
+   "ms": 752
+  },
+  "ended": {
+   "ok": true,
+   "ms": 2925
+  }
+ },
+ "afterFinish": "S1 E1 · PatternWatched",
+ "replay": {
+  "start": {
+   "ok": true,
+   "ms": 794
+  },
+  "at": 5603,
+  "closed": {
+   "ok": true,
+   "ms": 176
+  }
+ },
+ "afterReplay": "S1 E1 · PatternWatched",
+ "pass": false
+}
+--- failOnce
+{
+ "status": "No source could be played. Try again later.",
+ "native": "NONE",
+ "open": true,
+ "closed": {
+  "ok": true,
+  "ms": 1
+ },
+ "retry": {
+  "ok": true,
+  "ms": 829
+ },
+ "retryClosed": {
+  "ok": true,
+  "ms": 163
+ },
+ "pass": true
+}
+--- live
+{
+ "channels": 3,
+ "rows": [
+  "1LORI Test 1Now: Test Clip Loop (14:00–14:30) · Next: Night Test Pattern",
+  "2LORI Test 2 (tracks)Now: Audio Track Check (14:00–14:30) · Next: Subtitle Check",
+  "3LORI Test 3 (blocked origin)Not available · Now: Gate Check (14:00–14:30) · Next: Still Blocked"
+ ],
+ "start": {
+  "ok": true,
+  "ms": 226
+ },
+ "statusAfterOpen": "Connecting…",
+ "zap": {
+  "ok": true,
+  "ms": 5
+ },
+ "statusAfterZap": "Channel 2 LORI Test 2 (tracks)…",
+ "closed": {
+  "ok": true,
+  "ms": 0
+ },
+ "native": "NONE",
+ "focus": "live-ch-0"
+}
+--- guide
+{
+ "cells": 18,
+ "sample": [
+  "14:00–14:30Test Clip Loop",
+  "14:30–15:00Night Test Pattern",
+  "15:00–15:30Morning Loop",
+  "15:30–16:00Countdown"
+ ],
+ "focus": "guide-0-0",
+ "mem": 10
+}
+--- multiWatch
+{
+ "hintBefore": true,
+ "status": "Added to Multi-Watch.",
+ "tiles": [
+  "LT1LORI Test 1WatchingNow: Test Clip LoopNext: Night Test Pattern · 14:30",
+  "LT2LORI Test 2 (tracks)Now: Audio Track CheckNext: Subtitle Check · 14:30",
+  "LT3LORI Test 3 (blocked origin)Not availableNext: Still Blocked · 14:30"
+ ],
+ "focusAfterPin": "live-pin-2",
+ "blocked": {
+  "status": "This channel is not available.",
+  "open": false
+ },
+ "start": {
+  "ok": true,
+  "ms": 355
+ },
+ "startMs": 477,
+ "title1": "2 LORI Test 2 (tracks) · Audio Track Check",
+ "zap": {
+  "ok": true,
+  "ms": 2484
+ },
+ "title2": "1 LORI Test 1 · Test Clip Loop",
+ "native2": "PLAYING",
+ "title3": "2 LORI Test 2 (tracks) · Audio Track Check",
+ "closed": {
+  "ok": true,
+  "ms": 0
+ },
+ "native": "NONE",
+ "active": [
+  "LT2LORI Test 2 (tracks)WatchingNow: Audio Track CheckNext: Subtitle Check · 14:30"
+ ],
+ "mem": 10
+}
+--- multiWatchCleanup
+{
+ "tiles": 0,
+ "hint": true
+}
+--- settingsNav
+{
+ "order": [
+  "settings-sources",
+  "settings-mirror",
+  "frame-view",
+  "frame-language",
+  "frame-quality"
+ ],
+ "top": "frame-menu",
+ "mirror": "Show your phone on the TV\n\nAndroid: open Smart View or Cast / Screen mirroring on the phone and choose this TV.\n\niPhone: open Control Centre, Screen Mirroring, and choose this TV (AirPlay, where the TV supports it).\n\nMirroring shows everything on your phone, including notifications. To show only one"
+}
+--- searchBack
+{
+ "focus0": "osk-1-0",
+ "results": [
+  "No artworkLORI Track Test"
+ ],
+ "details": true,
+ "afterBack": {
+  "query": "Track",
+  "focus": "result-playable-0",
+  "results": 1
+ },
+ "afterSecondBack": {
+  "heading": "Watch now",
+  "focus": "osk-1-0"
+ }
+}
+--- rails
+{
+ "movieHeadings": [
+  "Trending this week",
+  "Popular",
+  "Top rated",
+  "LORI Test Stream",
+  "YouTube",
+  "All titles"
+ ],
+ "movieServiceCards": [
+  "No artworkWhere to Watch Test 1 [Test]Not available",
+  "No artworkWhere to Watch Test 2 [Test]Not available",
+  "No artworkWhere to Watch Test 1 [Test]Not available",
+  "No artworkWhere to Watch Test 2 [Test]Not available"
+ ],
+ "seriesServiceCards": [
+  "No artworkWhere to Watch Test 3 [Test]Not available",
+  "No artworkWhere to Watch Test 4 [Test]Not available",
+  "No artworkWhere to Watch Test 3 [Test]Not available",
+  "No artworkWhere to Watch Test 4 [Test]Not available"
+ ],
+ "attribution": "Streaming availability: JustWatch via TMDB. Opens the provider’s own app."
+}

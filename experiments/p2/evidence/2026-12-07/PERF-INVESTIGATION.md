@@ -68,4 +68,13 @@ This explains every earlier observation:
 
 **Fix (0112b5f):** `player-view.ts` puts the surface in `.player-plane` (`position: fixed; inset: 0; z-index: -1; pointer-events: none`) before the frame. It is created and rendered once and never hidden. The overlay keeps its own show/hide, and the frame's existing transparency while playing (`data-player='open'`) lets the video show through. Regression test: `tests/player-surface.test.mjs` (fails on the old code). Browser check: the video is visible while playing; Details is unchanged after close.
 
-The diagnostic switches (2334752) were removed again; `playback.ts`, `frame.ts` and `build-dev-stage.mjs` are identical to before them. TV confirmation of the built fix needs one install (approval).
+The diagnostic switches (2334752) were removed again; `playback.ts`, `frame.ts` and `build-dev-stage.mjs` are identical to before them. The built fix was installed on the TV with the owner's approval (ec92d40, sha256 0ce8266a…71de).
+
+## Validation on the TV (2026-12-09, ec92d40)
+| Run | Result |
+|---|---|
+| 30-min phase soak (`../2026-12-09/phase-fix-ec92d40/`) | 536/536. Press → open 42 → 43 ms (baseline 86 → 169); open → play 777 → 775; Back → close 151 → 150; close → hidden 30 → 30 |
+| 2-hour soak (`../2026-12-09/soak2h-fix-ec92d40/`) | 2130/2130, 0 fails, 0 reconnects. Press → open 41 → 42 ms; open → play 775 → 785 ms (native AVPlay); transactions 18 → 20 ms; `await null` ×5000 3 → 3 ms |
+| Functional regression (`../2026-12-09/regression-fix-ec92d40/`) | PASS: play, audio eng → sqi, subtitles, pause, ±10 s, Back release, resume, Back during prepare, 30 cancels (0 leaks), external subtitles, series, series progress, rewatch, first-open failure and retry, Live, zapping, Guide, Multi-Watch, settings, search Back, rails. Two harness fixes, not app changes: `seekReady` reran after the cold-start catalog load; `rewatch` uses the 60 s episode, since the 10 s resume-back rule shows no resume point on a 12 s clip |
+
+**M1 resolved.**

@@ -29,7 +29,7 @@ None open.
 ### Medium (incomplete integration or reliability)
 | # | Finding | State |
 |---|---|---|
-| M1 | Soak: start and close slow down steadily after a launch (start p50 about +9 % per 30 min of continuous cycling, close about +18 % after 45 min) and recover on relaunch. 0 failures | **Located, not yet fixed** (`experiments/p2/evidence/2026-12-07/PERF-INVESTIGATION.md`, 12 TV measurements). It happens inside the page with no inspector attached, so it is not the harness. Not DOM, listeners, documents, JS heap, IndexedDB, UI navigation, AVPlay itself or the AVPlay listener registration. The extra time is engine-native time in microtask checkpoints during the app's playback path (448 ms → 40 s per batch). Next: bisection with a diagnostic Dev build (install approval) |
+| M1 | Soak: start and close slowed down steadily after a launch (press→open 86 → 169 ms in 30 min of cycling) and recovered on relaunch. 0 failures | **Resolved 2026-12-09** (fix 0112b5f, diagnostics removed in ec92d40, installed on the TV). Root cause: every time the `<object type="application/avplayer">` went from display:none to rendered (it sat inside the hidden `#player` overlay), the TV created a new native plugin instance, and main-thread cost grew with each one. The surface now lives once in a persistent `.player-plane` layer behind the app and is never hidden. TV evidence on ec92d40: 30-min phase soak 536/536, press→open 42 → 43 ms; 2-hour soak 2130/2130, 0 fails, 0 reconnects, press→open 41 → 42 ms, open→play 775 → 785 ms (native). Functional regression PASS (`experiments/p2/evidence/2026-12-09/regression-fix-ec92d40/`). Bisection: `experiments/p2/evidence/2026-12-07/PERF-INVESTIGATION.md` |
 | M2 | Harness transport: 5 of 170 soak batches returned empty inspector output | Counted as unknown, never as passes (`soak-summary.mjs`). No app failure followed |
 | M3 | Shaka: adapter and router done; not bundled; never played real HLS on the TV | Needs DEC-24 experiment, then owner approval for Shaka in Dev (dual-engine items 3–4) |
 | M4 | Gallery/Local File cast: TV contract only, no transport | Needs F1–F6 on phone + TV and networking approval |
@@ -72,9 +72,9 @@ The 88fbf87 soak was a dry run on the Dev identity. RC sign-off needs, in order:
    - harness drops ≤ 5 %, counted as unknown;
    - JS heap growth ≤ 4 MB;
    - batch-median start p95 ≤ 2 s in every hour;
-   - the M1 second-hour slowdown explained, or shown to be within these limits;
+   - the M1 slowdown stays fixed (resolved 2026-12-09; press→open flat over 2 h on ec92d40);
    - a catalog refresh during the soak.
 9. **Rollback evidence**: reinstall the previous signed WGT; profiles and progress kept.
 10. **Owner sign-off.**
 
-What I can do before any approval: repeat the soak on the Dev build with `batchMs` (M1), and the H1 TV verification. Both need the TV reachable, and the install needs the owner's approval, which was given for this phase.
+What I can do before any approval: the H1 TV verification (M1 is resolved). Both need the TV reachable, and the install needs the owner's approval, which was given for this phase.
