@@ -1,0 +1,172 @@
+{
+ "rows": [
+  {
+   "id": "SH-01-mse",
+   "status": "PASS",
+   "detail": {
+    "shaka": "v5.3.6",
+    "mse": true,
+    "support": {
+     "video/mp4; codecs=\"avc1.640028\"": true,
+     "video/mp4; codecs=\"avc1.4d401f\"": true,
+     "video/mp4; codecs=\"hvc1.1.6.L120.90\"": true,
+     "audio/mp4; codecs=\"mp4a.40.2\"": true,
+     "video/mp2t; codecs=\"avc1.640028, mp4a.40.2\"": false
+    },
+    "ua": "Mozilla/5.0 (SMART-TV; LINUX; Tizen 10.0) AppleWebKit/537.36 (KHTML, like Gecko) 130.0.6723.116/10.0 TV Safari/537.36"
+   }
+  },
+  {
+   "id": "SH-02-fmp4",
+   "status": "PASS",
+   "detail": {
+    "loadMs": 430,
+    "firstFrameMs": 531,
+    "height": 1080,
+    "tracks": [
+     "1080p@4706k",
+     "540p@1418k"
+    ],
+    "audio": [
+     "und"
+    ],
+    "q": {
+     "dropped": 0,
+     "total": 0
+    },
+    "mem": 32
+   }
+  },
+  {
+   "id": "SH-02-fmp4-seek",
+   "status": "PASS",
+   "detail": {
+    "seekMs": 177,
+    "at": 31.4
+   }
+  },
+  {
+   "id": "SH-02-fmp4-release",
+   "status": "PASS",
+   "detail": {
+    "releaseMs": 28
+   }
+  },
+  {
+   "id": "SH-05-ts",
+   "status": "PASS",
+   "detail": {
+    "loadMs": 370,
+    "firstFrameMs": 877,
+    "height": 1080,
+    "tracks": [
+     "1080p@4840k"
+    ],
+    "audio": [
+     "und"
+    ],
+    "q": {
+     "dropped": 0,
+     "total": 0
+    },
+    "mem": 32
+   }
+  },
+  {
+   "id": "SH-05-ts-seek",
+   "status": "PASS",
+   "detail": {
+    "seekMs": 314,
+    "at": 31.4
+   }
+  },
+  {
+   "id": "SH-05-ts-release",
+   "status": "PASS",
+   "detail": {
+    "releaseMs": 8
+   }
+  },
+  {
+   "id": "SH-07-live",
+   "status": "PASS",
+   "detail": {
+    "loadMs": 219,
+    "firstFrameMs": 641,
+    "advancedS": 20,
+    "isLive": true,
+    "q": {
+     "dropped": 0,
+     "total": 0
+    }
+   }
+  },
+  {
+   "id": "SH-11-guard",
+   "status": "PASS",
+   "detail": {
+    "refused": [
+     {
+      "uri": "https://unapproved.invalid/master.m3u8",
+      "reason": "ORIGIN"
+     }
+    ],
+    "code": 1006
+   }
+  },
+  {
+   "id": "N1-https-hls",
+   "status": "FAIL",
+   "detail": {
+    "loadMs": 2630,
+    "firstFrameMs": 1948,
+    "requests": 5,
+    "onlyOrigin": true,
+    "refused": [],
+    "height": 720,
+    "mem": 32
+   }
+  },
+  {
+   "id": "N2-cors",
+   "status": "INFO",
+   "detail": {
+    "allowOrigin": null,
+    "manifestRead": true
+   }
+  },
+  {
+   "id": "N4-cross-origin-child",
+   "status": "PASS",
+   "detail": {
+    "refused": [
+     {
+      "uri": "https://other.invalid/v/index.m3u8",
+      "reason": "ORIGIN"
+     }
+    ],
+    "leaked": [],
+    "code": 1006
+   }
+  },
+  {
+   "id": "N6-csp-bypass",
+   "status": "PASS",
+   "detail": {
+    "outcome": "TypeError"
+   }
+  }
+ ],
+ "csp": [
+  "https://example.org/ connect-src",
+  "https://example.org/ connect-src",
+  "https://example.org/ connect-src"
+ ],
+ "requests": [],
+ "refused": [
+  {
+   "uri": "https://other.invalid/v/index.m3u8",
+   "reason": "ORIGIN"
+  }
+ ]
+}

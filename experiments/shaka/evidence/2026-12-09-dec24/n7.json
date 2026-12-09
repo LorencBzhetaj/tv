@@ -1,0 +1,107 @@
+{
+ "n7": "done",
+ "now": "2026-12-09T14:26:30.021Z",
+ "row": [
+  {
+   "id": "N7-net-soak",
+   "status": "FAIL",
+   "detail": {
+    "minutes": 30,
+    "cycles": 234,
+    "fails": 0,
+    "memStart": 32,
+    "memEnd": 54,
+    "onlyOrigin": true,
+    "refused": 20
+   }
+  }
+ ],
+ "csp": [
+  "https://example.org/ connect-src",
+  "https://example.org/ connect-src",
+  "https://example.org/ connect-src"
+ ],
+ "refused": [
+  {
+   "uri": "https://hls-test.onlinemenu.al/phase10a/v1/segment-005.ts",
+   "reason": "NETWORK"
+  },
+  {
+   "uri": "https://hls-test.onlinemenu.al/phase10a/v1/segment-005.ts",
+   "reason": "NETWORK"
+  },
+  {
+   "uri": "https://hls-test.onlinemenu.al/phase10a/v1/segment-005.ts",
+   "reason": "NETWORK"
+  },
+  {
+   "uri": "https://hls-test.onlinemenu.al/phase10a/v1/segment-005.ts",
+   "reason": "NETWORK"
+  },
+  {
+   "uri": "https://hls-test.onlinemenu.al/phase10a/v1/segment-005.ts",
+   "reason": "NETWORK"
+  },
+  {
+   "uri": "https://hls-test.onlinemenu.al/phase10a/v1/segment-004.ts",
+   "reason": "NETWORK"
+  },
+  {
+   "uri": "https://hls-test.onlinemenu.al/phase10a/v1/segment-005.ts",
+   "reason": "NETWORK"
+  },
+  {
+   "uri": "https://hls-test.onlinemenu.al/phase10a/v1/segment-005.ts",
+   "reason": "NETWORK"
+  },
+  {
+   "uri": "https://hls-test.onlinemenu.al/phase10a/v1/segment-005.ts",
+   "reason": "NETWORK"
+  },
+  {
+   "uri": "https://hls-test.onlinemenu.al/phase10a/v1/segment-005.ts",
+   "reason": "NETWORK"
+  },
+  {
+   "uri": "https://hls-test.onlinemenu.al/phase10a/v1/segment-005.ts",
+   "reason": "NETWORK"
+  },
+  {
+   "uri": "https://hls-test.onlinemenu.al/phase10a/v1/segment-004.ts",
+   "reason": "NETWORK"
+  },
+  {
+   "uri": "https://hls-test.onlinemenu.al/phase10a/v1/segment-004.ts",
+   "reason": "NETWORK"
+  },
+  {
+   "uri": "https://hls-test.onlinemenu.al/phase10a/v1/segment-004.ts",
+   "reason": "NETWORK"
+  },
+  {
+   "uri": "https://hls-test.onlinemenu.al/phase10a/v1/segment-006.ts",
+   "reason": "NETWORK"
+  },
+  {
+   "uri": "https://hls-test.onlinemenu.al/phase10a/v1/segment-006.ts",
+   "reason": "NETWORK"
+  },
+  {
+   "uri": "https://hls-test.onlinemenu.al/phase10a/v1/segment-006.ts",
+   "reason": "NETWORK"
+  },
+  {
+   "uri": "https://hls-test.onlinemenu.al/phase10a/v1/segment-006.ts",
+   "reason": "NETWORK"
+  },
+  {
+   "uri": "https://hls-test.onlinemenu.al/phase10a/v1/segment-006.ts",
+   "reason": "NETWORK"
+  },
+  {
+   "uri": "https://hls-test.onlinemenu.al/phase10a/v1/segment-006.ts",
+   "reason": "NETWORK"
+  }
+ ],
+ "offOrigin": []
+}

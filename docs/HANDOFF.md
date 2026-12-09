@@ -1,5 +1,11 @@
 # LORI TV — Agent handoff
 
+## DEC-24 experiment done; approval package 2 waiting, 2026-12-09
+
+- **DEC-24 lab (owner-approved, `LoriShk001.LORIShakaLab` 0.2.0 only), done and rolled back to offline 0.1.0:** no security blocker. N4, N6 and N9 PASS; N8b recovery PASS; N2 shows no CORS enforcement for the `<access>` origin. N1: Shaka plays real HTTPS HLS (startup 3.8–5.9 s, bound by the origin's 1.3 MB TS segments). N7: 234/234 cycles OK, but +22 MB heap retention, so Shaka stays out of Dev. AVPlay was not re-tested (N10/N11 skipped by the owner); the S1 H1 limitation stands. Report: `experiments/shaka/evidence/2026-12-09-dec24/RESULTS.md`. Signer: `sign-lab.mjs --net` verifies identity, the single privilege, the single `<access>`, the exact CSP and the guard origin.
+- **Waiting on the owner:** `docs/APPROVAL-PACKAGE-2-2026-12-09.md` (networked LORI TV Dev with 4 origins, AVPlay only, first titles with rights notes, TMDB terms, one install).
+- LORI TV Dev (ec92d40) and production untouched. Nothing pushed; VPS untouched.
+
 ## Next: DEC-24 and real online content, 2026-12-09 (checkpoint e0edb3e)
 
 - Performance milestone M1 accepted by the owner as resolved; do not reopen without a new reproducible regression.

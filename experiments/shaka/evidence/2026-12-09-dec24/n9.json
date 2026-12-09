@@ -1,0 +1,15 @@
+[
+ {
+  "id": "N9-revoked",
+  "status": "PASS",
+  "detail": {
+   "refused": [
+    {
+     "uri": "https://hls-test.onlinemenu.al/phase10a/v1/index.m3u8",
+     "reason": "ORIGIN"
+    }
+   ],
+   "requests": 0
+  }
+ }
+]

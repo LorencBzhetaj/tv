@@ -231,6 +231,19 @@ Dated refinement. It does not renumber ADRs. Earlier entries remain historical w
   - a reviewed verifier change;
   - the user's approval of the exact manifest diff.
 
+**DEC-24 experiment, 2026-12-09 (owner-approved, lab identity `LoriShk001.LORIShakaLab` 0.2.0 only):**
+- Done and rolled back. Results: `experiments/shaka/evidence/2026-12-09-dec24/RESULTS.md`.
+- No security blocker:
+  - no request left the single approved origin;
+  - a cross-origin child was refused before any request (N4);
+  - a direct `fetch` outside the guard was blocked by the package CSP (N6);
+  - runtime revocation works (N9);
+  - recovery after a Wi-Fi loss works (N8b).
+- The Tizen runtime did not apply CORS to the `<access>` origin (N2).
+- Shaka played real HTTPS HLS, but retained +22 MB over 30 min (N7). It stays out of Dev until that is explained.
+- Native AVPlay remains unbound by CSP and `<access>` (S1 H1); for AVPlay the in-app gate and media preflight are the controls.
+- **Outcome:** option 1 is supported for the **Dev identity** (explicit origin list, AVPlay engine), subject to approval package 2. **Production stays BLOCKED** under the conditions above.
+
 ## ADR-006 — On-device parental PIN: convenience lock, reset by clearing app data (DEC-12) — 2026-12-03
 
 **Status:** ACCEPTED (user decision, 2026-12-03).

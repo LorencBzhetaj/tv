@@ -37,6 +37,21 @@ No research is repeated and no built component is rebuilt.
 
 Never implemented: embed-host lists, scrapers, extractors, debrid, torrents, captcha solvers, mirror rotation, undocumented APIs (matrix §4).
 
+### 1a. Official free-streaming services and broader legitimate content (2026-12-09)
+
+This reuses Content-Ecosystem-01 §4.3–4.5 (`C:\Users\Krris\LORI-TV-Investigations\`). The new evidence is the TV's installed app list (read over SDB, 2026-12-09) and an Internet Archive catalogue query. No playback rights are assumed.
+
+| Service or source | How LORI can include it legitimately | Status |
+|---|---|---|
+| Tubi, Pluto TV, Samsung TV Plus, Plex (free), Rakuten TV | **Handoff only:** Where to Watch (TMDB watch-providers, DEC-09) and "Open in <app>". They offer no public playback API, so their streams are never played inside LORI | Not installed on this TV. Availability in your country is unverified (Tubi and Pluto are region-limited). The L1-2..4 launch tests stay pending until one is installed |
+| Netflix, Prime Video, Disney+, YouTube, SkyShowtime | Handoff (Lane C) | **Installed on this TV**, so the plain launch (HW-L1) can be tested now with your approval (package 3). Exact-title deep links are unverified per app |
+| YouTube official uploads and trailers | Handoff now; the in-app IFrame player only with an ADR (DEC-31) | Trailer variants A/B/C await one physical check |
+| Internet Archive feature films | Lane A, per-item rights | 30,705 items in `feature_films`; first candidates in approval package 2 (EU territory notes) |
+| Public broadcasters' own HLS (news, public service) | Lane A Live, per-channel terms (DEC-30) | Euronews verified by probe; more candidates are picked from the iptv-org index using the four eligibility rules, then checked against each broadcaster's terms (package 3) |
+| Your own media (Jellyfin) | Lane B | Adapter not implemented; needs a server you run |
+| Your IPTV subscription (M3U, Xtream) | Lane B | Adapters built; needs your account |
+| Library of Congress, Wikimedia Commons, other PD archives | Lane A candidates | **Not probed yet.** Format (Wikimedia is mostly WebM/VP9, not AVPlay-friendly) and terms to be checked before proposing |
+
 ## 2. What already exists per stage (reuse map)
 
 | Stage | Already built and host tested | Missing |
