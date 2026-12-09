@@ -1,11 +1,11 @@
 {
  "startedAt": "2026-12-09T09:06:14.576Z",
- "endedAt": null,
+ "endedAt": "2026-12-09T09:26:19.978Z",
  "minutes": 20,
- "savedRows": 36,
+ "savedRows": 358,
  "fails": 0,
  "reconnects": 0,
- "state": "running",
- "lastBatchAt": "2026-12-09T09:08:15.034Z",
- "pageRows": 36
+ "state": "done",
+ "lastBatchAt": "2026-12-09T09:26:19.977Z",
+ "pageRows": 358
 }

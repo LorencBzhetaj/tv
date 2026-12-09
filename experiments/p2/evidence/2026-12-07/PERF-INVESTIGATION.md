@@ -48,3 +48,24 @@ V8 runtime call statistics (`disabled-by-default-v8.runtime_stats`) return no da
 | 16 | Phase split, 30 min, fresh launch (`phase-run.mjs`; `../2026-12-08/phase-diag-2334752/`, 501/501 OK, saved every 60 s) | **Press → native open 86 → 169 ms (×2)**; open → playing 787 → 791 ms (flat); Back → native close 154 → 176 ms; close → overlay hidden 34 → 49 ms | **The growth is in the app's own JS before `open`** (Details OK → player overlay → `engine.play` store reads → resolver → engine router → controller), with smaller growth around close. Native time is flat |
 
 Next: time the steps between OK and `open` (overlay and `covering`/`render`, `engine.play` IndexedDB reads for health, ranking and learning, `router.start` engine-stats read, resolver collect/gate/rank) to find the one that grows.
+
+## Root cause found (2026-12-09, diagnostic build 2334752 on the TV)
+| # | Test | Result | Conclusion |
+|---|---|---|---|
+| 17 | Step split inside press → open, 20 min (`stepCycles`; `../2026-12-09/step-diag-2334752/`, 338/338) | Overlay shown 19 → 16 ms; `await` ×5000 benchmark 7 → 7 ms; last transaction → `open` 2 → 2 ms; **6 IndexedDB transactions at start 63 → 112 ms** | The growth is entirely in the IndexedDB reads at playback start |
+| 18 | 4,000 read-only transactions on a fresh connection to the app's database | 0.73 → 0.72 ms each | IndexedDB itself does not slow down |
+| 19 | Per-transaction timing, 15 min (`../2026-12-09/txkeys-diag-2334752/`) | All six stretch together (health 43 → 60, ranking 5 → 19, the others 1–2 → 4 ms) | The reads are waiting on a busier main thread, not slow themselves |
+| 20 | 600 show/hide toggles of the player overlay, **no playback** | Press → open 75 → 205 ms; transactions 51 → 182 ms | **Reproduced without playback** |
+| 21 | 600 toggles of only the `<object type="application/avplayer">` (overlay shown) vs 600 overlay toggles with the object kept `display:none` | Object only: 80 → 197 ms. Overlay without object: 77 → 84 ms | **Cause: each time the AVPlay `<object>` goes from `display:none` to rendered, the TV creates a new native plugin instance, and the main-thread cost accumulates until relaunch.** The app did this on every playback, because the object sat inside the overlay that is `hidden` when the player closes |
+| 22 | Fix simulated at runtime: the object moved once into a persistent layer behind the app, 20 min (`../2026-12-09/plane-sim-2334752/`, 358/358) | Press → open **41 / 41 / 42 / 42 ms**; transactions 17 → 20 ms; Back → close 151 → 151 ms; close → hidden 30 → 30 ms | **Flat, and about half the previous fresh-launch time** |
+
+This explains every earlier observation:
+- it grows per playback, not with time (13);
+- it resets on relaunch;
+- it is native time, inside microtask checkpoints, with no JS heap growth (9, 10);
+- direct AVPlay stayed flat (8, 15) because it never toggled the element;
+- none of the seven switched app paths mattered (14).
+
+**Fix (0112b5f):** `player-view.ts` puts the surface in `.player-plane` (`position: fixed; inset: 0; z-index: -1; pointer-events: none`) before the frame. It is created and rendered once and never hidden. The overlay keeps its own show/hide, and the frame's existing transparency while playing (`data-player='open'`) lets the video show through. Regression test: `tests/player-surface.test.mjs` (fails on the old code). Browser check: the video is visible while playing; Details is unchanged after close.
+
+The diagnostic switches (2334752) were removed again; `playback.ts`, `frame.ts` and `build-dev-stage.mjs` are identical to before them. TV confirmation of the built fix needs one install (approval).

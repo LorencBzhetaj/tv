@@ -90,7 +90,7 @@ export async function buildDevStage(o = {}) {
   await fs.rm(next, { recursive: true, force: true });
   await fs.mkdir(path.join(next, 'assets'), { recursive: true }); await fs.mkdir(path.join(next, 'media'));
   await build({ entryPoints: [path.join(root, 'src', 'main-dev.ts')], outfile: path.join(next, 'app.js'), bundle: true, format: 'iife', platform: 'browser', target: 'chrome130', minify: true, sourcemap: false, legalComments: 'none',
-    define: { __LORI_BUNDLED_CATALOG__: JSON.stringify(JSON.stringify(catalog)), __LORI_BUNDLED_LINEUP__: JSON.stringify(JSON.stringify(lineup)), __LORI_TMDB__: JSON.stringify(JSON.stringify(tmdb)), __LORI_REMOTE_RELAY__: JSON.stringify(remoteRelayOrigin()), __LORI_DIAG__: JSON.stringify(process.env.LORI_DIAG === '1') } });
+    define: { __LORI_BUNDLED_CATALOG__: JSON.stringify(JSON.stringify(catalog)), __LORI_BUNDLED_LINEUP__: JSON.stringify(JSON.stringify(lineup)), __LORI_TMDB__: JSON.stringify(JSON.stringify(tmdb)), __LORI_REMOTE_RELAY__: JSON.stringify(remoteRelayOrigin()) } });
   if (tmdbImages.length) { await fs.mkdir(path.join(next, 'media', 'tmdb')); for (const rel of tmdbImages) await fs.copyFile(path.join(o.tmdbDir, 'images', path.basename(rel)), path.join(next, rel)); }
   await fs.copyFile(path.join(root, 'src/boot.css'), path.join(next, 'boot.css'));
   await fs.copyFile(path.join(root, 'assets/icon.png'), path.join(next, 'assets/icon.png'));

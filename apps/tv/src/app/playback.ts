@@ -10,7 +10,6 @@ import type { MediaFormat } from '../providers/contracts';
 import { mergeProgress, nextProgress } from '../progress/policy';
 import type { WorkKey } from '../identity/work-key';
 import type { CatalogService } from './catalog-service';
-import { diagOff } from '../diag/switches';
 import { withPreflight, createLiveWatchdog, type MediaPreflight, type PreflightReason } from '../net/media-preflight';
 
 /** Formats with Samsung playback evidence from the 09B (MP4) and 10A (HLS) pilots; TS waits for H10. */
@@ -31,11 +30,6 @@ export function mediaOriginApproved(url: string, approved: ReadonlySet<string>):
   if (approved.has(url)) return true;
   if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) return !url.startsWith('/') && !url.includes('..') && !url.includes('\\');
   try { const u = new URL(url); return u.protocol === 'https:' && !u.username && !u.password && approved.has(u.origin); } catch { return false; }
-}
-
-/** Diagnostic build only: the 'health' switch turns resolver health writes into no-ops (reads stay). */
-function diagHealth(h: Stores['health']): Stores['health'] {
-  return { ...h, success: (...a: Parameters<Stores['health']['success']>) => (diagOff('health') ? Promise.resolve() : h.success(...a)), failure: (...a: Parameters<Stores['health']['failure']>) => (diagOff('health') ? Promise.resolve() : h.failure(...a)) };
 }
 
 export function createPlaybackEngine(o: {
@@ -73,8 +67,8 @@ export function createPlaybackEngine(o: {
       lastAliases = r.aliases;
       return r.ranked;
     },
-    observe: (c, result) => { if (!diagOff('learn')) void learn(c, result); },
-    controller: opener, health: diagHealth(o.stores.health), now: nowMs,
+    observe: (c, result) => { void learn(c, result); },
+    controller: opener, health: o.stores.health, now: nowMs,
     onStatus: s => { if (s.type === 'playing' && current) current.sourceId = s.stableSourceId; o.onStatus?.(s); },
   });
 
@@ -97,7 +91,7 @@ export function createPlaybackEngine(o: {
 
   async function save(ended = false): Promise<void> {
     const c = current;
-    if (!c || !(c.durationMs > 0) || diagOff('save')) return;
+    if (!c || !(c.durationMs > 0)) return;
     const fresh = nextProgress(c.workKey, c.positionMs, c.durationMs, ended, iso(), c.sourceId);
     c.savedAt = nowMs();
     if (!fresh) return;
