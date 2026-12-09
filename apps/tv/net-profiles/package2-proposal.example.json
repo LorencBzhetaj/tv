@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "decision": "PROPOSAL ONLY, NOT APPROVED: approval package 2 (docs/ONLINE-CONTENT-SEQUENCE-2026-12-09.md). Use only after the owner approves this exact list.",
+  "origins": [
+    { "origin": "https://hls-test.onlinemenu.al", "uses": ["media"], "note": "Owner's Phase 10A test HLS (DEC-24 lab origin)" },
+    { "origin": "https://archive.org", "uses": ["media"], "note": "Internet Archive public-domain films, per-item DEC-29; AVPlay follows the 302 to dn*.archive.org (S1 F2-1)" },
+    { "origin": "https://images-assets.nasa.gov", "uses": ["media"], "note": "NASA Image and Video Library MP4, per-item DEC-29 (S1 F2-2)" },
+    { "origin": "https://download.blender.org", "uses": ["media"], "note": "Blender open movies, CC-BY, per-item DEC-29 (S1 F1)" }
+  ]
+}

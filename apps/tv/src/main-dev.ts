@@ -44,8 +44,10 @@ declare const __LORI_TMDB__: string;
 declare const __LORI_REMOTE_RELAY__: string;
 interface TizenFs { filesystem?: { toURI(path: string): string } }
 const CLIP = 'media/lori-test-clip.mp4', TRACKS = 'media/lori-tracks-test.mp4', TRACKS_SRT = 'media/lori-tracks-test.srt';
-/** Media origins this build's CSP and <access> allow. Empty until per-item rights approval (DEC-29). */
-const APPROVED_MEDIA_ORIGINS = new Set<string>();
+/** Media origins of the build's network profile (scripts/net-profile.mjs): the same list as the CSP and <access>.
+ *  Empty in the default offline Dev build; set only from an owner-approved profile (DEC-24 option 1, DEC-29). */
+declare const __LORI_MEDIA_ORIGINS__: string;
+const APPROVED_MEDIA_ORIGINS = new Set<string>(JSON.parse(__LORI_MEDIA_ORIGINS__) as string[]);
 
 async function probe(kv: KeyValueStore): Promise<boolean> {
   const timeout = new Promise<false>(resolve => setTimeout(() => resolve(false), 2000));

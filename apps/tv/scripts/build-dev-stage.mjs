@@ -15,6 +15,7 @@ import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { root, sha, inventory } from './lib.mjs';
+import { parseNetProfile, devNetworkConfig, accessXml } from './net-profile.mjs';
 
 export const devStage = path.join(root, 'Build', 'dev');
 export const DEV_ID = 'LoriDv0001.LORITVDev';
@@ -68,6 +69,9 @@ export function remoteRelayOrigin(value = process.env.LORI_REMOTE_RELAY ?? '') {
 
 /** Package-local TMDB artwork names (as written by the publisher). */
 export const TMDB_IMAGE = /^media\/tmdb\/w[0-9]{2,4}-[A-Za-z0-9_-]{1,80}\.(jpg|jpeg|png|webp)$/;
+/** Record of the network profile used by the current stage (absent = offline Dev policy). */
+export const netProfileRecord = path.join(root, 'Build', 'dev-net-profile.json');
+const devNet = profile => devNetworkConfig(profile ? parseNetProfile(profile) : null, { csp: DEV_CSP, privileges: DEV_PRIVILEGES });
 export const DEFAULT_TMDB_DIR = path.join(os.homedir(), '.lori', 'catalog-out', 'tmdb');
 
 export async function buildDevStage(o = {}) {
@@ -77,6 +81,7 @@ export async function buildDevStage(o = {}) {
   try { if (await fs.realpath(devStage) !== devStage) throw new Error('Dev staging must not be a link.'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   const clip = await fs.readFile(path.resolve(root, '../../LORITVDiagnostic/media/video-test.mp4'));
   if (sha(clip) !== CLIP_SHA) throw new Error('Unexpected test clip SHA-256');
+  const net = devNet(o.netProfile ?? null);
   const catalog = await bundledCatalog();
   const lineup = await bundledLineup();
   let tmdb = null, tmdbImages = [];
@@ -90,7 +95,7 @@ export async function buildDevStage(o = {}) {
   await fs.rm(next, { recursive: true, force: true });
   await fs.mkdir(path.join(next, 'assets'), { recursive: true }); await fs.mkdir(path.join(next, 'media'));
   await build({ entryPoints: [path.join(root, 'src', 'main-dev.ts')], outfile: path.join(next, 'app.js'), bundle: true, format: 'iife', platform: 'browser', target: 'chrome130', minify: true, sourcemap: false, legalComments: 'none',
-    define: { __LORI_BUNDLED_CATALOG__: JSON.stringify(JSON.stringify(catalog)), __LORI_BUNDLED_LINEUP__: JSON.stringify(JSON.stringify(lineup)), __LORI_TMDB__: JSON.stringify(JSON.stringify(tmdb)), __LORI_REMOTE_RELAY__: JSON.stringify(remoteRelayOrigin()) } });
+    define: { __LORI_BUNDLED_CATALOG__: JSON.stringify(JSON.stringify(catalog)), __LORI_BUNDLED_LINEUP__: JSON.stringify(JSON.stringify(lineup)), __LORI_TMDB__: JSON.stringify(JSON.stringify(tmdb)), __LORI_REMOTE_RELAY__: JSON.stringify(remoteRelayOrigin()), __LORI_MEDIA_ORIGINS__: JSON.stringify(JSON.stringify(net.mediaOrigins)) } });
   if (tmdbImages.length) { await fs.mkdir(path.join(next, 'media', 'tmdb')); for (const rel of tmdbImages) await fs.copyFile(path.join(o.tmdbDir, 'images', path.basename(rel)), path.join(next, rel)); }
   await fs.copyFile(path.join(root, 'src/boot.css'), path.join(next, 'boot.css'));
   await fs.copyFile(path.join(root, 'assets/icon.png'), path.join(next, 'assets/icon.png'));
@@ -102,7 +107,7 @@ export async function buildDevStage(o = {}) {
   await fs.copyFile(path.join(root, 'media/lori-tracks-test.srt'), path.join(next, 'media/lori-tracks-test.srt'));
   await fs.copyFile(path.join(root, 'media/LICENSE.txt'), path.join(next, 'media/TRACKS-LICENSE.txt'));
   const prod = await fs.readFile(path.join(root, 'index.html'), 'utf8');
-  const html = prod.replace(/content="default-src[^"]*"/, `content="${DEV_CSP}"`).replace('<title>LORI TV</title>', '<title>LORI TV Dev</title>')
+  const html = prod.replace(/content="default-src[^"]*"/, `content="${net.csp}"`).replace('<title>LORI TV</title>', '<title>LORI TV Dev</title>')
     .replace('<link rel="stylesheet" href="boot.css">', '<link rel="stylesheet" href="boot.css">\n  <script src="$WEBAPIS/webapis/webapis.js"></script>');
   await fs.writeFile(path.join(next, 'index.html'), html);
   await fs.writeFile(path.join(next, 'config.xml'), `<?xml version="1.0" encoding="UTF-8"?>
@@ -110,17 +115,19 @@ export async function buildDevStage(o = {}) {
    <name>LORI TV Dev</name>
    <icon src="assets/icon.png"></icon>
    <content src="index.html"></content>
-   <tizen:content-security-policy>${DEV_CSP}</tizen:content-security-policy>
+   <tizen:content-security-policy>${net.csp}</tizen:content-security-policy>
    <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"></tizen:setting>
    <tizen:application id="${DEV_ID}" package="${DEV_ID.split('.')[0]}" required_version="10.0"></tizen:application>
    <tizen:profile name="tv-samsung"></tizen:profile>
-${DEV_PRIVILEGES.map(p => `   <tizen:privilege name="${p}"></tizen:privilege>`).join('\n')}
+${net.access.length ? accessXml(net.access) + '\n' : ''}${net.privileges.map(p => `   <tizen:privilege name="${p}"></tizen:privilege>`).join('\n')}
 </widget>
 `);
   const hashes = {};
   for (const name of [...devFiles, ...tmdbImages].sort()) hashes[name] = sha(await fs.readFile(path.join(next, name)));
   await fs.rm(devStage, { recursive: true, force: true }); await fs.rename(next, devStage);
   await fs.writeFile(path.join(outputRoot, 'dev-inventory.json'), JSON.stringify(hashes, null, 2) + '\n');
+  if (net.networked) await fs.writeFile(netProfileRecord, JSON.stringify(parseNetProfile(o.netProfile), null, 2) + '\n');
+  else await fs.rm(netProfileRecord, { force: true });
   return verifyDevStage();
 }
 
@@ -139,10 +146,15 @@ export async function verifyDevStage() {
   for (const name of expected) if (sha(await fs.readFile(path.join(devStage, name))) !== record[name]) throw new Error(`Dev staging mismatch: ${name}`);
   const xml = await fs.readFile(path.join(devStage, 'config.xml'), 'utf8'), html = await fs.readFile(path.join(devStage, 'index.html'), 'utf8');
   if (!xml.includes(`id="${DEV_ID}"`) || xml.includes('O12p0Tvvrb')) throw new Error('Dev identity is not separate from production.');
-  if (/<access\b/.test(xml) || /privilege\/internet/.test(xml)) throw new Error('Dev stage must not open the network before rights approval.');
+  // The stage must match its recorded network profile exactly; no record means the offline Dev policy.
+  let recorded = null; try { recorded = JSON.parse(await fs.readFile(netProfileRecord, 'utf8')); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const net = devNet(recorded);
+  const access = [...xml.matchAll(/<access origin="([^"]+)" subdomains="false"/g)].map(m => m[1]);
+  if ((xml.match(/<access\b/g) ?? []).length !== access.length || JSON.stringify(access) !== JSON.stringify(net.access)) throw new Error('Dev <access> does not match the network profile.');
+  if (!net.networked && /privilege\/internet/.test(xml)) throw new Error('Dev stage must not open the network before rights approval.');
   const privileges = [...xml.matchAll(/<tizen:privilege name="([^"]+)"/g)].map(m => m[1]);
-  if (JSON.stringify(privileges) !== JSON.stringify(DEV_PRIVILEGES)) throw new Error(`Unexpected dev privileges: ${privileges.join(',')}`);
-  if (!xml.includes(DEV_CSP) || !html.includes(DEV_CSP)) throw new Error('Dev CSP mismatch.');
+  if (JSON.stringify(privileges) !== JSON.stringify(net.privileges)) throw new Error(`Unexpected dev privileges: ${privileges.join(',')}`);
+  if (!xml.includes(net.csp) || !html.includes(net.csp)) throw new Error('Dev CSP mismatch.');
   if (sha(await fs.readFile(path.join(devStage, 'media/lori-test-clip.mp4'))) !== CLIP_SHA) throw new Error('Test clip mismatch.');
   if (sha(await fs.readFile(path.join(devStage, 'media/lori-tracks-test.mp4'))) !== TRACKS_SHA) throw new Error('Tracks clip mismatch.');
   return files;
@@ -167,8 +179,12 @@ function serve(port = 4176) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const i = process.argv.indexOf('--tmdb'), next = process.argv[i + 1];
-  const files = await buildDevStage(i > 0 ? { tmdbDir: next && !next.startsWith('--') ? path.resolve(next) : DEFAULT_TMDB_DIR } : {});
-  console.log(`PASS: LORI TV Dev stage (${files.length} files, ${DEV_ID}, connect-src 'none', media-src 'self'). No package/sign/install.`);
+  const i = process.argv.indexOf('--tmdb'), next = process.argv[i + 1], n = process.argv.indexOf('--net-profile');
+  const options = i > 0 ? { tmdbDir: next && !next.startsWith('--') ? path.resolve(next) : DEFAULT_TMDB_DIR } : {};
+  // Only an OWNER-APPROVED origin list (net-profile.mjs). package-dev.mjs still refuses a networked stage.
+  if (n > 0) options.netProfile = await fs.readFile(path.resolve(process.argv[n + 1]), 'utf8');
+  const files = await buildDevStage(options);
+  const net = options.netProfile ? `NETWORKED from the profile (${parseNetProfile(options.netProfile).origins.length} origins; not packageable)` : "connect-src 'none', media-src 'self'";
+  console.log(`PASS: LORI TV Dev stage (${files.length} files, ${DEV_ID}, ${net}). No package/sign/install.`);
   if (process.argv.includes('--serve')) serve();
 }

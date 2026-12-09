@@ -89,7 +89,7 @@ Then, last: UI/UX polish, then reversible debloat.
 - For `connect-src`/Shaka, `*.archive.org` would be needed; I recommend **AVPlay only** for Internet Archive, keeping wildcards out of the CSP.
 
 ## 5. What I do now without approval
-1. The Dev network-profile build flag and the single generated allow-list (stages 1–2), off by default; a test proves the default Dev and production builds are byte-for-byte unaffected.
+1. **Done 2026-12-09:** the Dev network profile (`apps/tv/scripts/net-profile.mjs`, `build-dev-stage.mjs --net-profile <file>`). One validated list of bare public https origins renders the CSP (connect/media/img), `<access>`, the internet privilege and the in-app media gate list; without a profile the stage keeps the offline policy (`tests/net-profile.test.mjs`, stage verification). `package-dev.mjs` always rebuilds the offline stage, so a networked stage cannot be signed until approval package 2 changes that. The proposed package 2 list is `apps/tv/net-profiles/package2-proposal.example.json` (marked NOT APPROVED).
 2. The Lane A seed candidate list for DEC-29 (metadata and rights notes only; nothing published).
 3. The N-source fault-injection scenarios (stage 6) on host and DOM doubles.
 4. The Jellyfin adapter, host tested against a loopback fake.
