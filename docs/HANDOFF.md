@@ -1,5 +1,12 @@
 # LORI TV — Agent handoff
 
+## Next: DEC-24 and real online content, 2026-12-09 (checkpoint e0edb3e)
+
+- Performance milestone M1 accepted by the owner as resolved; do not reopen without a new reproducible regression.
+- **Waiting on the owner:** the four DEC-24 decisions, in one request with recommendations, scope, risks, origins and rollback: `docs/DEC24-APPROVAL-REQUEST-2026-12-09.md`.
+- **Online content plan:** `docs/ONLINE-CONTENT-SEQUENCE-2026-12-09.md`: provider verification status (S1 TV-verified: own test origin, Internet Archive 302, NASA MP4, Blender MOV/MKV, Xtream forms and LAN HTTP on lab media; none yet inside LORI TV), the 10-stage sequence with reuse map, and five grouped approvals.
+- Networking stays disabled in LORI TV Dev and production until approved.
+
 ## Health check and Dev package c76c550, 2026-12-07 (local only)
 
 - **Health check:** `docs/HEALTH-CHECK-2026-12-07.md`. Findings by severity: no critical; high H1 (three fixes not yet on the TV) and gated H2–H4; medium soak slowdown (M1, resolved 2026-12-09) and harness drops (M2); verified vs simulated table; exact M9 RC requirements.

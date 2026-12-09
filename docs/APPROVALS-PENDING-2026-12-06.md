@@ -1,6 +1,6 @@
 # Decisions waiting for the owner — 2026-12-06
 
-Everything here is built and tested up to the point where it needs an approval, an account, a host or a physical check. This page approves nothing. It replaces the open items of `APPROVALS-2026-12-03.md`, which is kept for history.
+Everything here is built and tested up to the point where it needs an approval, an account, a host or a physical check. This page approves nothing. **Update 2026-12-09:** #1 is done (ec92d40 installed; M1 resolved). DEC-24 (#2) is now asked as one consolidated request: `docs/DEC24-APPROVAL-REQUEST-2026-12-09.md`; the online-content sequence and the later grouped approvals are in `docs/ONLINE-CONTENT-SEQUENCE-2026-12-09.md`. It replaces the open items of `APPROVALS-2026-12-03.md`, which is kept for history.
 
 ## Ordered by what each one unblocks
 
