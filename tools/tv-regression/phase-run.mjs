@@ -53,7 +53,7 @@ if (!noLaunch) {
   await sleep(8000);
 }
 if (!noLaunch || saved === 0) {
-  const r = execFileSync('node', [path.join(here, 'p2.mjs'), PORT, `phaseCycles=${Math.round(minutes * 60000)}`], { encoding: 'utf8', timeout: 120000 });
+  const r = execFileSync('node', [path.join(here, 'p2.mjs'), PORT, `${process.env.LORI_PHASE_SCENARIO || 'phaseCycles'}=${Math.round(minutes * 60000)}`], { encoding: 'utf8', timeout: 120000 });
   log(`phaseCycles: ${r.trim().split('\n').pop()}`);
 }
 status.startedAt = new Date().toISOString(); status.state = 'running'; writeStatus();

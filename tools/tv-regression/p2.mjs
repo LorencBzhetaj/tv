@@ -217,6 +217,35 @@ const T = {
       P.running = false;
     })();
     return 'started';`,
+  // Step split inside press→open (M1): overlay shown, IndexedDB transactions, last tx→open gap, promise micro-bench.
+  stepCycles: `
+    if (window.__psoak && window.__psoak.running) return 'already running';
+    const A = webapis.avplay, P = window.__psoak = { running: true, started: Date.now(), rows: [], fails: 0, ts: {}, tx: [] };
+    if (!A.__phase) { const o = A.open, c = A.close; A.open = function (...x) { window.__psoak.ts.open = performance.now(); return o.apply(A, x); }; A.close = function (...x) { window.__psoak.ts.close = performance.now(); return c.apply(A, x); }; A.__phase = 1; }
+    if (!IDBDatabase.prototype.__step) { const t = IDBDatabase.prototype.transaction; IDBDatabase.prototype.transaction = function (...x) { const tx = t.apply(this, x), s0 = performance.now(); tx.addEventListener('complete', () => { const Q = window.__psoak; if (Q) Q.tx.push([s0, performance.now(), tx.__key || '?', String(x[1] || 'readonly')[4]]); }); return tx; }; for (const m of ['get', 'put', 'getAllKeys', 'delete']) { const f = IDBObjectStore.prototype[m]; IDBObjectStore.prototype[m] = function (...y) { try { this.transaction.__key = m === 'getAllKeys' ? '*keys' : String(y[m === 'put' ? 1 : 0]).replace(/[0-9a-f]{8,}/g, '#').slice(0, 40); } catch (e) {} return f.apply(this, y); }; } IDBDatabase.prototype.__step = 1; }
+    const player = document.getElementById('player');
+    new MutationObserver(() => { if (!player.hidden && !P.ts.shown) P.ts.shown = performance.now(); }).observe(player, { attributes: true, attributeFilter: ['hidden'] });
+    const bench = async () => { const b0 = performance.now(); for (let i = 0; i < 5000; i++) await null; return performance.now() - b0; };
+    (async () => {
+      const until = Date.now() + Number(window.__soakMs || 1200000);
+      while (Date.now() < until && P.running) {
+        await H.openDetails('LORI Test Clip'); H.$('details-primary').focus();
+        const mb = await bench();
+        P.ts = {}; P.tx = [];
+        const t0 = performance.now(); await H.press('ok', 1, 0);
+        const s = await H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 500, 15000, 20); const t1 = performance.now();
+        const open = P.ts.open, pre = P.tx.filter(x => x[0] >= t0 && x[1] <= (open || t1));
+        const last = pre.length ? Math.max(...pre.map(x => x[1])) : null, first = pre.length ? Math.min(...pre.map(x => x[0])) : null;
+        await H.sleep(500); const t2 = performance.now(); await H.press('back', 1, 0);
+        const c = await H.waitFor(() => !H.playerOpen(), 10000, 10); const t3 = performance.now();
+        const r = x => (x == null ? null : Math.round(x));
+        if (s.ok && c.ok && open && P.ts.close) P.rows.push([Math.round((Date.now() - P.started) / 1000), r(open - t0), r(t1 - open), r(P.ts.close - t2), r(t3 - P.ts.close),
+          r(P.ts.shown ? P.ts.shown - t0 : null), r(first === null ? null : first - t0), r(last === null ? null : open - last), pre.length, r(pre.reduce((a, x) => a + x[1] - x[0], 0)), r(pre.reduce((a, x) => Math.max(a, x[1] - x[0]), 0)), r(mb), pre.map(x => [x[2], x[3], r(x[0] - t0), r(x[1] - x[0])])]); else P.fails++;
+        await H.sleep(200); await H.press('back');
+      }
+      P.running = false;
+    })();
+    return 'started';`,
   phaseStatus: `const P = window.__psoak; if (!P) return null; const med = a => { const x = [...a].sort((p, q) => p - q); return x[x.length >> 1]; };
     const end = P.rows.length ? P.rows[P.rows.length - 1][0] : 0;
     const w = (a, b) => { const r = P.rows.filter(x => x[0] >= a && x[0] < b); return r.length ? { n: r.length, pressToOpen: med(r.map(x => x[1])), openToPlay: med(r.map(x => x[2])), backToClose: med(r.map(x => x[3])), closeToHidden: med(r.map(x => x[4])) } : null; };
@@ -230,7 +259,7 @@ const T = {
 for (const name of tests) {
   const [id, arg] = name.split('=');
   const body = T[id]; if (!body) { console.log(`--- ${id}: unknown`); continue; }
-  const set = arg ? (id === 'cycles' ? `window.__cycles=${Number(arg)};` : (id === 'soakStart' || id === 'detachedCycles' || id === 'phaseCycles') ? `window.__soakMs=${Number(arg)};` : '') : '';
+  const set = arg ? (id === 'cycles' ? `window.__cycles=${Number(arg)};` : (id === 'soakStart' || id === 'detachedCycles' || id === 'phaseCycles' || id === 'stepCycles') ? `window.__soakMs=${Number(arg)};` : '') : '';
   const expr = `(async () => { ${prelude} ${set} try { ${body} } catch (e) { return 'THROW ' + (e && (e.stack || e.message || e)); } })()`;
   const out = execFileSync('node', ['cdp.mjs', port, expr], { encoding: 'utf8', maxBuffer: 1 << 24 });
   console.log(`--- ${id}\n${out.trim()}`);

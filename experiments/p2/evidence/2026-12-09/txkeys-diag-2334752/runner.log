@@ -1,0 +1,21 @@
+2026-12-09T08:36:13.625Z launching LORI TV Dev (launch.sh)
+2026-12-09T08:36:19.445Z keep-awake helper pid 680: awake:2147483648
+2026-12-09T08:36:27.688Z phaseCycles: "started"
+2026-12-09T08:37:22.418Z phaseCycles: "already running"
+2026-12-09T08:37:22.444Z keep-awake helper pid 40764: awake:2147483648
+2026-12-09T08:38:22.739Z batch: +34 rows (saved 34/34), fails 0
+2026-12-09T08:39:22.908Z batch: +17 rows (saved 51/51), fails 0
+2026-12-09T08:40:23.167Z batch: +17 rows (saved 68/68), fails 0
+2026-12-09T08:41:23.616Z batch: +18 rows (saved 86/86), fails 0
+2026-12-09T08:42:23.806Z batch: +17 rows (saved 103/103), fails 0
+2026-12-09T08:43:23.963Z batch: +17 rows (saved 120/120), fails 0
+2026-12-09T08:44:24.128Z batch: +17 rows (saved 137/137), fails 0
+2026-12-09T08:45:24.284Z batch: +17 rows (saved 154/154), fails 0
+2026-12-09T08:46:24.521Z batch: +18 rows (saved 172/172), fails 0
+2026-12-09T08:47:24.985Z batch: +17 rows (saved 189/189), fails 0
+2026-12-09T08:48:25.219Z batch: +17 rows (saved 206/206), fails 0
+2026-12-09T08:49:25.447Z batch: +17 rows (saved 223/223), fails 0
+2026-12-09T08:50:25.678Z batch: +16 rows (saved 239/239), fails 0
+2026-12-09T08:51:25.971Z batch: +17 rows (saved 256/256), fails 0
+2026-12-09T08:52:26.112Z batch: +1 rows (saved 257/257), fails 0
+2026-12-09T08:52:26.112Z run complete

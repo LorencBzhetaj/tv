@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 const rows = fs.readFileSync(path.join(process.argv[2], 'phase.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
 const med = a => { const x = [...a].sort((p, q) => p - q); return x[x.length >> 1]; };
-const names = ['pressToOpen', 'openToPlay', 'backToClose', 'closeToHidden'];
+const names = ['pressToOpen', 'openToPlay', 'backToClose', 'closeToHidden', 'overlayShown', 'firstTx', 'lastTxToOpen', 'txCount', 'txSumMs', 'txMaxMs', 'await5000Ms'].slice(0, rows[0] ? Math.min(11, rows[0].length - 1) : 4);
 const out = [];
 const end = rows.length ? rows[rows.length - 1][0] : 0;
 for (let a = 0; a <= end; a += 300) {

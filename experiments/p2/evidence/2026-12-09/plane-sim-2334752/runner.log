@@ -1,0 +1,4 @@
+2026-12-09T09:06:14.574Z phaseCycles: "started"
+2026-12-09T09:06:14.728Z keep-awake helper pid 38904: awake:2147483648
+2026-12-09T09:07:14.832Z batch: +18 rows (saved 18/18), fails 0
+2026-12-09T09:08:15.034Z batch: +18 rows (saved 36/36), fails 0

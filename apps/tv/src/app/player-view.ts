@@ -33,7 +33,15 @@ export function createPlayerView(o: {
   const t = (k: MessageKey) => translate(o.locale(), k);
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string) => { const n = document.createElement(tag); if (cls) n.className = cls; return n; };
   const overlay = el('section', 'player'); overlay.id = 'player'; overlay.hidden = true; overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true'); overlay.setAttribute('aria-labelledby', 'player-title');
+  // M1 (2026-12-09, UE50M70HAUXXH): every time the <object type="application/avplayer"> goes from display:none to
+  // rendered, the TV creates a new native plugin instance, and main-thread cost grows with each one until relaunch
+  // (start +100 % after ~500 playbacks). The surface therefore lives in its own layer behind the app, created and
+  // rendered once and never hidden; the overlay above it is shown and hidden as before. The opaque frame covers it
+  // when nothing plays; while playing, the frame turns transparent (data-player='open') and the video shows through.
+  const plane = el('div', 'player-plane'); plane.setAttribute('aria-hidden', 'true');
   o.host.surface.classList.add('player-surface'); o.host.surface.setAttribute('aria-hidden', 'true');
+  plane.append(o.host.surface);
+  (o.parent.parentElement ?? document.body).insertBefore(plane, o.parent);
   const bar = el('div', 'player-bar'), title = el('h2'), status = el('p', 'player-status'), time = el('p', 'player-time'), track = el('div', 'player-track'), fill = el('span');
   const caption = el('p', 'player-caption'); caption.id = 'player-caption'; caption.setAttribute('aria-live', 'polite'); caption.hidden = true;
   let captionTimer: ReturnType<typeof setTimeout> | null = null;
@@ -46,7 +54,7 @@ export function createPlayerView(o: {
   const buttons = el('div', 'player-buttons');
   const ids = ['player-toggle', 'player-chdown', 'player-chup', 'player-back10', 'player-forward10', 'player-audio', 'player-subtitles', 'player-sleep', 'player-close'] as const;
   const b = Object.fromEntries(ids.map(id => { const n = el('button'); n.type = 'button'; n.id = id; buttons.append(n); return [id, n]; })) as Record<typeof ids[number], HTMLButtonElement>;
-  bar.append(title, time, track, status, buttons); overlay.append(o.host.surface, caption, bar); o.parent.append(overlay);
+  bar.append(title, time, track, status, buttons); overlay.append(caption, bar); o.parent.append(overlay);
   o.focus.register({ id: 'player', initial: 'player-toggle', fallback: 'player-close', nodes: ids.map((id, i) => ({ id, region: 'player', element: () => document.getElementById(id),
     neighbors: { ...(i ? { left: ids[i - 1]! } : {}), ...(ids[i + 1] ? { right: ids[i + 1]! } : {}) } })) });
 

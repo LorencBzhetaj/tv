@@ -9,6 +9,7 @@ export async function boot(storage, bundle = path.join(stage,'app.js'), extra = 
   class Element {
     constructor(tag) { this.tagName=tag.toUpperCase(); this.children=[]; this.attributes={}; this.listeners={}; this.dataset={}; this.hidden=false; this.disabled=false; this.inert=false; this.scrollTop=0; this.textContent=''; this.classList={add:c=>{this.className=[this.className,c].filter(Boolean).join(' ');}}; this.value=''; this.style={values:{},setProperty:(k,v)=>{this.style.values[k]=v;}}; }
     append(...nodes) { for(const node of nodes){node.parent=this;this.children.push(node);} }
+    insertBefore(node,ref) { node.parent=this; const i=this.children.indexOf(ref); if(i<0)this.children.push(node); else this.children.splice(i,0,node); return node; }
     setAttribute(k,v) { this.attributes[k]=String(v); }
     removeAttribute(k) { delete this.attributes[k]; }
     getAttribute(k) { return this.attributes[k] ?? null; }
@@ -24,6 +25,7 @@ export async function boot(storage, bundle = path.join(stage,'app.js'), extra = 
     click() { if(!this.disabled)this.fire('click'); }
     remove() { if(this.parent)this.parent.children=this.parent.children.filter(n=>n!==this);this.parent=null; }
     scrollIntoView() {}
+    pause() {} load() {} play() { return Promise.resolve(); }
     fire(type,props={}) { const event={target:this,key:'',repeat:false,shiftKey:false,preventDefault(){this.prevented=true;},...props}; for(let n=this;n;n=n.parent)for(const fn of n.listeners[type]??[])fn(event);return event; }
   }
   const body=new Element('body'); const host=new Element('div');host.id='app';const status=new Element('p');status.id='boot-status';body.append(host,status);

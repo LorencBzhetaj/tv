@@ -89,6 +89,7 @@ main,.sidebar,.focus-dialog { scroll-padding:calc(12 * var(--unit)); }
 html[data-player='open'],html[data-player='open'] body,.app-frame[data-player='open'] { background:transparent; }
 .app-frame[data-player='open'] > :not(.player) { visibility:hidden; }
 .player { position:fixed; inset:0; z-index:5; display:flex; flex-direction:column; justify-content:flex-end; }
+.player-plane { position:fixed; inset:0; z-index:-1; pointer-events:none; }
 .player-surface { position:absolute; inset:0; width:100%; height:100%; background:transparent; }
 video.player-surface { background:#000; object-fit:contain; }
 .player-bar { position:relative; padding:var(--space-32) var(--safe) var(--safe); background:linear-gradient(transparent,#000c 40%); display:flex; flex-direction:column; gap:calc(12 * var(--unit)); }
