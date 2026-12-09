@@ -12,6 +12,7 @@ import { html5AvPlay } from './app/html5-port';
 import { mediaOriginApproved } from './app/playback';
 import type { PlayerHost } from './app/player-view';
 import { createSessionController, platformAvPlay } from './player/index';
+import { browserNetwork } from './net/backoff';
 import { S1_POLICY } from './player/config';
 import { IndexedDbStore, MemoryStore, type KeyValueStore } from './storage/kv';
 import { createStores } from './storage/stores';
@@ -85,7 +86,10 @@ async function start(): Promise<void> {
   const avplay = createSessionController(port, { rect: () => [0, 0, 1920, 1080], policy: S1_POLICY, allowUrl: url => mediaOriginApproved(url, mediaApproved) });
   const engineLearning = createStores(kv).learning;
   const player: PlayerHost = { controller: createEngineRouter({ avplay, shaka: null, capabilities: () => ({ shakaEnabled: false, mse: typeof MediaSource !== 'undefined', codecs: {}, tsTransmuxOk: false }),
-    stats: { get: () => engineLearning.engines(), put: s => engineLearning.putEngines(s) } }), surface };
+    stats: { get: () => engineLearning.engines(), put: s => engineLearning.putEngines(s) } }), surface, network: browserNetwork(window) };
+  // R3 network changes reach the controller (bounded by NETWORK_REOPENS); offline results recover in the player view.
+  window.addEventListener('offline', () => player.controller.notifyNetwork(false));
+  window.addEventListener('online', () => player.controller.notifyNetwork(true));
 
   // M4: synthetic Live TV until a legal live source is chosen (DEC-30); clearly labelled in the UI.
   const fixture = syntheticLive({ clipUrl: clipUri, tracksUrl: tracksUri, nowMs: Date.now() });

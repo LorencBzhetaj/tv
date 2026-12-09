@@ -5,6 +5,12 @@
 import type { AvPlayPort, AvPlayTrack } from './avplay-port';
 import { avPlayErrorCode } from './errors';
 import { PROPOSED_POLICY, type PlaybackPolicy } from './config';
+import { backoffDelayMs, createWindowBudget } from '../net/backoff';
+
+/** Network-change reopens (R3) keep their own cap so a flapping connection cannot reopen without limit (DEC-24 N8b). */
+export const NETWORK_REOPENS = Object.freeze({ max: 4, windowMs: 600000 });
+/** Reopen delay grows per recovery in a session: reopenDelayMs · 2^n (±20 %), capped here. */
+export const REOPEN_BACKOFF_MAX_MS = 16000;
 
 export interface Scheduler { now(): number; set(fn: () => void, ms: number): number; clear(id: number): void }
 export const realScheduler: Scheduler = {
@@ -56,6 +62,8 @@ export function createSessionController(port: AvPlayPort, options: {
    * never reaches the native player.
    */
   allowUrl?: (url: string) => boolean;
+  /** Jitter source for the reopen backoff; injected in tests. */
+  random?: () => number;
 } = {}) {
   const policy = options.policy ?? PROPOSED_POLICY;
   const clock = options.scheduler ?? realScheduler;
@@ -83,6 +91,7 @@ export function createSessionController(port: AvPlayPort, options: {
   let reopenTimes: number[] = [];
   let vodReopensUsed = 0;
   let recoveryAttempt = 0;
+  const networkBudget = createWindowBudget(NETWORK_REOPENS.max, NETWORK_REOPENS.windowMs, () => clock.now());
   const listeners = new Set<(event: SessionEvent) => void>();
   // Bounded: the app runs for hours; only the newest entries are kept (diagnostics and tests).
   const generationLog: GenerationLogEntry[] = [];
@@ -270,7 +279,9 @@ export function createSessionController(port: AvPlayPort, options: {
   }
 
   function budgetAllows(force: boolean): boolean {
-    if (force || !current) return !!current;
+    if (!current) return false;
+    // A network change is free only while its own window budget lasts; then it counts like any reopen.
+    if (force && networkBudget.take()) return true;
     if (current.kind === 'live') {
       const now = clock.now();
       reopenTimes = reopenTimes.filter(at => now - at < policy.liveReopens.windowMs);
@@ -306,7 +317,7 @@ export function createSessionController(port: AvPlayPort, options: {
       emit({ type: 'failed', failure: 'RELEASE_FAILED', code: 'release-not-none', positionMs, generation: gen });
       return;
     }
-    await sleep(policy.reopenDelayMs);
+    await sleep(backoffDelayMs(recoveryAttempt - 1, { baseMs: policy.reopenDelayMs, maxMs: REOPEN_BACKOFF_MAX_MS, ...(options.random ? { random: options.random } : {}) }));
     if (gen !== generation) { recovering = false; return; }
     const result = await openAndVerify(request, request.kind === 'vod' ? Math.max(0, positionMs - 10000) : null);
     recovering = false;
@@ -332,7 +343,7 @@ export function createSessionController(port: AvPlayPort, options: {
     async start(request: PlaybackRequest): Promise<StartResult> {
       if (state === 'stuck') return { ok: false, failure: 'PLAYER_STUCK', code: 'stuck' };
       if (state !== 'idle' && state !== 'ended') return { ok: false, failure: 'BUSY', code: state };
-      current = request; reopenTimes = []; vodReopensUsed = 0; jumpsUndone = 0; recoveryAttempt = 0; externalOn = false;
+      current = request; reopenTimes = []; vodReopensUsed = 0; jumpsUndone = 0; recoveryAttempt = 0; networkBudget.reset(); externalOn = false;
       return openAndVerify(request, request.startPositionMs);
     },
     release,
