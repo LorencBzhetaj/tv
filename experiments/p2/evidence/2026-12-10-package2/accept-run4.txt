@@ -1,0 +1,85 @@
+--- tmdb 2026-12-10T04:40:09.798Z
+{
+ "text": "Data sources\n\nThis application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.\n\nWhere to Watch test data (fictional, LORI Dev only).",
+ "logo": [
+  true,
+  300,
+  180
+ ],
+ "posters": 106,
+ "loaded": 106,
+ "footer": "LORI TV Dev · Approved online titles and test content",
+ "pass": true
+}
+--- qualityProven 2026-12-10T04:40:13.872Z
+{
+ "runs": [
+  {
+   "title": "Sintel",
+   "v": "720",
+   "value": "720",
+   "ok": true,
+   "ms": 1642,
+   "opens": [
+    "0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-818.mp4"
+   ],
+   "size": "1920x818"
+  },
+  {
+   "title": "Sintel",
+   "v": "1080",
+   "value": "1080",
+   "ok": true,
+   "ms": 1617,
+   "opens": [
+    "0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-818.mp4"
+   ],
+   "size": "1920x818"
+  },
+  {
+   "title": "Sintel",
+   "v": "auto",
+   "value": "auto",
+   "ok": true,
+   "ms": 1725,
+   "opens": [
+    "0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-818.mp4"
+   ],
+   "size": "1920x818"
+  },
+  {
+   "title": "Big Buck Bunny",
+   "v": "720",
+   "value": "720",
+   "ok": true,
+   "ms": 3506,
+   "opens": [
+    "6402b77c-b61f-4a06-96ca-c8420a2becf4-1080.mp4"
+   ],
+   "size": "1920x1080"
+  },
+  {
+   "title": "Big Buck Bunny",
+   "v": "1080",
+   "value": "1080",
+   "ok": true,
+   "ms": 3187,
+   "opens": [
+    "6402b77c-b61f-4a06-96ca-c8420a2becf4-1080.mp4"
+   ],
+   "size": "1920x1080"
+  },
+  {
+   "title": "Big Buck Bunny",
+   "v": "auto",
+   "value": "auto",
+   "ok": true,
+   "ms": 4095,
+   "opens": [
+    "6402b77c-b61f-4a06-96ca-c8420a2becf4-1080.mp4"
+   ],
+   "size": "1920x1080"
+  }
+ ],
+ "pass": false
+}

@@ -65,8 +65,8 @@ test('codec learning: two decoder failures for HEVC on this TV demote HEVC sourc
   assert.deepEqual(I.recordCodecOutcome({}, ['../x'], false), {}, 'only plain codec names');
 });
 
-test('automatic selection: last good source first, unless it has failed recently', () => {
-  const a = cand('a', { q: '1080p' }), b = cand('b', { q: '720p' });
+test('automatic selection: last good source first among equal quality, unless it has failed recently', () => {
+  const a = cand('a', { q: '1080p' }), b = cand('b', { q: '1080p' });
   assert.deepEqual(ids(I.intelligentRank([a, b], base(), intel({ lastGood: 'b' }))), ['b', 'a']);
   const failing = new Map([['b', { stableSourceId: 'b', lastSuccessAt: null, lastFailureAt: null, lastFailureClass: null, failures: Array(3).fill('2026-12-05T11:00:00Z') }]]);
   assert.deepEqual(ids(I.intelligentRank([a, b], base({ health: failing }), intel({ lastGood: 'b' }))), ['a', 'b']);
@@ -121,4 +121,18 @@ test('a transient failure does not keep a title on a lower rendition: the better
   assert.deepEqual(rank('2026-12-05T11:30:00Z'), ['b', 'a'], 'failed half an hour ago: stay on the source that works');
   assert.deepEqual(rank('2026-12-05T10:30:00Z'), ['a', 'b'], 'healthy again: back to the better quality');
   assert.deepEqual(rank('2026-12-05T10:30:00Z', { qualityCap: 720 }), ['b', 'a'], 'never above the viewer\'s cap');
+});
+
+test('the quality setting decides on every start, also after a title has played (TV run 2026-12-10)', () => {
+  const hi = cand('hi', { q: '1080p' }), mid = cand('mid', { q: '720p' }), low = cand('low', { q: '480p' });
+  const ok = id => [id, { stableSourceId: id, lastSuccessAt: '2026-12-05T11:30:00Z', lastFailureAt: null, lastFailureClass: null, failures: [] }];
+  const first = (health, lastGood, qualityCap, obs) => ids(I.intelligentRank([low, hi, mid], base({ health: new Map(health), prefs: { qualityCap } }), intel({ lastGood, ...(obs ? { obs } : {}) })))[0];
+  assert.equal(first([ok('mid')], 'mid', 1080), 'hi', '1080p chosen after 720p played');
+  assert.equal(first([ok('mid')], 'mid', null), 'hi', 'automatic: a better file that was never tried is tried');
+  assert.equal(first([ok('hi')], 'hi', 720), 'mid', '720p chosen after 1080p played');
+  assert.equal(first([ok('hi'), ok('low')], 'hi', 720), 'mid', 'the best file inside the setting, not the proven low one');
+  assert.equal(first([ok('hi'), ok('mid')], 'mid', 1080), 'hi');
+  const failed = at => ['hi', { stableSourceId: 'hi', lastSuccessAt: null, lastFailureAt: at, lastFailureClass: 'NATIVE_ERROR', failures: [at] }];
+  assert.equal(first([ok('mid'), failed('2026-12-05T10:00:00Z')], 'mid', 1080), 'mid', 'one failed try: back to the file that works, for a day');
+  assert.equal(first([ok('mid'), failed('2026-12-04T10:00:00Z')], 'mid', 1080), 'hi', 'a day later it is tried again');
 });

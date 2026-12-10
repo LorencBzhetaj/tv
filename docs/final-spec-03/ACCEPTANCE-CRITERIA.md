@@ -88,7 +88,7 @@ Test bench: the lab server, or approved VPS test sources, serving for one WorkKe
 | AC-RES-1 | Pressing Play never shows a server list. The candidate set equals the eligible sources for the WorkKey; ineligible ones are logged with reason codes and never attempted | U |
 | AC-RES-2 | With `[S1, S4]` the title plays from S4. The log shows S1 `OPEN_FAILED` or `NATIVE_ERROR`, then release `NONE`, then S4 `playing` | U + D + P |
 | AC-RES-3 | With `[S2, S4]`, S2 fails as `PREPARE_TIMEOUT` at 15 s ± 1 s, and S4 plays. If H7-1 fails, the run must instead stop with `PLAYER_STUCK` (DEC-17) | U + D |
-| AC-RES-4 | Ranking: a source with `lastSuccessAt` in the last 30 days is attempted before an unproven source of equal evidence; the order is deterministic across 10 runs | U |
+| AC-RES-4 | Ranking: a source with `lastSuccessAt` in the last 30 days is attempted before an unproven source of equal evidence **and equal quality** (2026-12-10: the quality setting comes first, and a better file inside it that has not failed in the last day is tried once; before this, a film stayed on its first quality for good); the order is deterministic across 10 runs | U |
 | AC-RES-5 | With `[S1, S2, S3]`, the outcome is `ALL_SOURCES_FAILED` with three reasons in ≤ 45 s total. With four failing candidates, only three are attempted | U + D |
 | AC-RES-6 | During fallback the screen shows "Trying another source (k of N)" before each attempt after the first (DEC-01 notification requirement). No URL, host or credential appears on screen or in logs | U + D |
 | AC-RES-7 | After `ALL_SOURCES_FAILED`, no further attempts happen until the user presses Retry | U |

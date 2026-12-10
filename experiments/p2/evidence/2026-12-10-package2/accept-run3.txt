@@ -1,0 +1,109 @@
+--- languages 2026-12-10T04:38:24.762Z
+{
+ "runs": [
+  {
+   "title": "Sprite Fright",
+   "ok": true,
+   "seen": {
+    "Subtitles: en": {
+     "text": "Yeah! And get wasted out of our minds!",
+     "at": 40610,
+     "ok": true
+    },
+    "Subtitles: de": {
+     "text": "Ja! Und geben uns ordentlich die Kante!",
+     "at": 41020,
+     "ok": true
+    },
+    "Subtitles: it": {
+     "text": "Esatto, ci spacchiamo in due!",
+     "at": 41531,
+     "ok": true
+    },
+    "Subtitles: es": {
+     "text": "¡Sí! ¡Y nos emborrachamos!",
+     "at": 42043,
+     "ok": true
+    }
+   },
+   "off": "Subtitles: Off",
+   "caption": ""
+  },
+  {
+   "title": "Tears of Steel",
+   "ok": true,
+   "seen": {
+    "Subtitles: en": {
+     "text": "I know.",
+     "at": 386604,
+     "ok": true
+    },
+    "Subtitles: de": {
+     "text": "Ich weiß.",
+     "at": 386913,
+     "ok": true
+    },
+    "Subtitles: it": {
+     "text": "Mi hai dimenticato sulla terra.",
+     "at": 387426,
+     "ok": true
+    },
+    "Subtitles: es": {
+     "text": "Me olvidaste en la tierra.",
+     "at": 387939,
+     "ok": true
+    }
+   },
+   "off": "Subtitles: Off",
+   "caption": ""
+  }
+ ],
+ "pass": true
+}
+--- nasa 2026-12-10T04:38:50.816Z
+{
+ "start": {
+  "label": "Play",
+  "ok": true,
+  "ms": 7410,
+  "opens": [
+   "KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795~orig.mp4"
+  ],
+  "hosts": [
+   "images-assets.nasa.gov"
+  ],
+  "status": "Preparing…"
+ },
+ "info": [
+  "AUDIO {\"language\":\"eng\",\"channels\":\"2\",\"sample_rate\":\"48000\",\"bit_rate\":\"317375\",\"fourCC\":\"audio/mpeg\"}",
+  "VIDEO {\"fourCC\":\"video/x-h264\",\"Width\":\"1280\",\"Height\":\"720\",\"Bit_rate\":\"10804546\"}"
+ ],
+ "ready": {
+  "ok": true,
+  "ms": 2685
+ },
+ "advanced": 5002,
+ "seek": {
+  "ok": true,
+  "ms": 5
+ },
+ "stop": {
+  "ok": true,
+  "ms": 0,
+  "native": "NONE"
+ },
+ "pass": true
+}
+--- tmdb 2026-12-10T04:39:09.273Z
+{
+ "text": "Data sources\n\nThis application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.\n\nWhere to Watch test data (fictional, LORI Dev only).",
+ "logo": [
+  true,
+  300,
+  180
+ ],
+ "posters": 0,
+ "loaded": 0,
+ "footer": "LORI TV Dev · Approved online titles and test content",
+ "pass": false
+}

@@ -112,16 +112,27 @@ export function intelligentRank(candidates: readonly Candidate[], base: RankingI
   const codecsOf = (c: Candidate) => { const o = intel.observations.get(c.stableSourceId)?.codec; return o ? [o] : codecHints(c); };
   const blocked = (c: Candidate) => (codecsOf(c).some(k => codecBlocked(intel.codecs, k)) ? 1 : 0);
   const demoted = (c: Candidate) => (recentFailures(base.health.get(c.stableSourceId), base.nowMs) >= 3 ? 1 : 0);
-  // The last good source stays first, except when a better one that has already played here is healthy again:
-  // otherwise one transient failure kept a title on a lower rendition for good (TV run 2026-12-10).
-  const heightOf = (c: Candidate) => { const h = intel.observations.get(c.stableSourceId)?.height ?? LABEL_HEIGHT[(c.qualityLabel ?? '').toLowerCase()] ?? 0; return base.prefs.qualityCap !== null && h > base.prefs.qualityCap ? 0 : h; };
-  const proven = (c: Candidate) => { const h = base.health.get(c.stableSourceId); const failedAt = h?.failures.at(-1); return !!h?.lastSuccessAt && (!failedAt || base.nowMs - Date.parse(failedAt) > LEARNING_LIMITS.retryBetterMs) && !demoted(c) && !blocked(c); };
-  const last = candidates.find(c => c.stableSourceId === intel.lastGood);
-  const superseded = !!last && candidates.some(c => c !== last && proven(c) && heightOf(c) > heightOf(last));
-  const sticky = (c: Candidate) => (c === last && !superseded && !demoted(c) && !blocked(c) ? 0 : 1);
+  // The viewer's quality setting comes first. Inside it the last good source stays first, except when a better one
+  // is worth trying: never tried, no failure in the last day, or proven here and healthy for an hour. One failed try
+  // sends the title back to the source that works. (TV runs 2026-12-10: a film stayed on its first quality for good,
+  // whatever the setting said. This narrows AC-RES-4: past success wins between sources of equal quality.)
+  const heightOf = (c: Candidate) => intel.observations.get(c.stableSourceId)?.height ?? LABEL_HEIGHT[(c.qualityLabel ?? '').toLowerCase()] ?? 0;
+  const overCap = (c: Candidate) => (base.prefs.qualityCap !== null && heightOf(c) > base.prefs.qualityCap ? 1 : 0);
+  const played = (c: Candidate) => c.stableSourceId === intel.lastGood || !!base.health.get(c.stableSourceId)?.lastSuccessAt;
+  const worthTrying = (c: Candidate) => {
+    if (demoted(c) || blocked(c) || overCap(c)) return false;
+    const h = base.health.get(c.stableSourceId), failedAt = h?.failures.at(-1);
+    return recentFailures(h, base.nowMs) === 0 || (!!h?.lastSuccessAt && base.nowMs - Date.parse(failedAt!) > LEARNING_LIMITS.retryBetterMs);
+  };
+  const last = candidates.find(c => c.stableSourceId === intel.lastGood && !overCap(c));
+  const known = candidates.filter(c => (last ? c === last : played(c) && !overCap(c)));
+  const floor = known.length ? Math.max(...known.map(heightOf)) : Infinity;
+  const better = candidates.filter(c => heightOf(c) > floor && worthTrying(c)), top = Math.max(0, ...better.map(heightOf));
+  const upgrade = (c: Candidate) => (better.includes(c) && heightOf(c) === top ? 0 : 1);
+  const sticky = (c: Candidate) => (c === last && !better.length && !demoted(c) && !blocked(c) ? 0 : 1);
   const mismatch = (c: Candidate) => (labelMismatch(c, intel.observations.get(c.stableSourceId)) ? 1 : 0);
   const ordered = [...baseOrder].sort((a, b) =>
-    demoted(a) - demoted(b) || blocked(a) - blocked(b) || sticky(a) - sticky(b) || pos.get(a.stableSourceId)! - pos.get(b.stableSourceId)!);
+    demoted(a) - demoted(b) || blocked(a) - blocked(b) || overCap(a) - overCap(b) || upgrade(a) - upgrade(b) || sticky(a) - sticky(b) || pos.get(a.stableSourceId)! - pos.get(b.stableSourceId)!);
   // A label that overstates quality is reported, not punished: the measured height already ranks it where it belongs.
   const kept = new Map<string, string>(), aliases = new Map<string, string[]>(), ranked: Candidate[] = [];
   for (const c of ordered) {

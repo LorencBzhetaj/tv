@@ -1,0 +1,271 @@
+--- play 2026-12-10T04:32:09.772Z
+{
+ "start": {
+  "label": "Continue 04:30",
+  "ok": true,
+  "ms": 4028,
+  "opens": [
+   "elephantsdream-1024-h264-st-aac.mov"
+  ],
+  "hosts": [
+   "download.blender.org"
+  ],
+  "status": "Preparing…"
+ },
+ "info": [
+  "AUDIO {\"language\":\"eng\",\"channels\":\"2\",\"sample_rate\":\"48000\",\"bit_rate\":\"192165\",\"fourCC\":\"audio/mpeg\"}",
+  "VIDEO {\"fourCC\":\"video/x-h264\",\"Width\":\"1024\",\"Height\":\"576\",\"Bit_rate\":\"3798310\"}"
+ ],
+ "ready": {
+  "ok": true,
+  "ms": 3032
+ },
+ "advanced": 5003,
+ "stop": {
+  "ok": true,
+  "ms": 541,
+  "native": "NONE"
+ },
+ "details": "No artwork\nElephants Dream\n\n2006 · Animation · Science Fiction\n\nBlender Foundation / Netherlands Media Art Institute open movie. Licence: Creative Commons Attribution 2.5 (creativecommons.org/licenses/by/2.5). (c) copyright 2006, Blender Foundation / Netherlands Media Art Institute / www.elephantsdream.org.\n\nContinue 04:30\nAdd to Watchlist\nSources (4)",
+ "pass": true
+}
+--- controls 2026-12-10T04:32:24.032Z
+{
+ "start": {
+  "label": "Continue 04:28",
+  "ok": true,
+  "ms": 2803,
+  "opens": [
+   "elephantsdream-1024-h264-st-aac.mov"
+  ],
+  "hosts": [
+   "download.blender.org"
+  ],
+  "status": "Preparing…"
+ },
+ "fwd": [
+  {
+   "from": 272846,
+   "to": 283776,
+   "ms": 10,
+   "ok": true
+  },
+  {
+   "from": 283776,
+   "to": 293776,
+   "ms": 3,
+   "ok": true
+  }
+ ],
+ "back": {
+  "from": 296043,
+  "to": 286784,
+  "ms": 6,
+  "ok": true
+ },
+ "pause": {
+  "p": {
+   "state": "PAUSED",
+   "t": 288117
+  },
+  "q": {
+   "state": "PAUSED",
+   "t": 288117
+  }
+ },
+ "resumed": {
+  "state": "PLAYING",
+  "t": 290967
+ },
+ "audioDisabled": true,
+ "at": 290968,
+ "stop": {
+  "ok": true,
+  "ms": 319,
+  "native": "NONE"
+ },
+ "pass": true
+}
+--- resume 2026-12-10T04:32:43.124Z
+{
+ "start": {
+  "label": "Continue 04:40",
+  "ok": true,
+  "ms": 2272,
+  "opens": [
+   "elephantsdream-1024-h264-st-aac.mov"
+  ],
+  "hosts": [
+   "download.blender.org"
+  ],
+  "status": "Preparing…"
+ },
+ "left": 345858,
+ "stop": {
+  "ok": true,
+  "ms": 414,
+  "native": "NONE"
+ },
+ "continueRail": [
+  "rail-continue-0:Elephants Dream",
+  "rail-continue-1:Tears of Steel",
+  "rail-continue-2:LORI Test Series [Test]",
+  "rail-continue-3:LORI Track Test"
+ ],
+ "again": {
+  "label": "Continue 05:35",
+  "ok": true,
+  "ms": 2504,
+  "opens": [
+   "elephantsdream-1024-h264-st-aac.mov"
+  ],
+  "hosts": [
+   "download.blender.org"
+  ],
+  "status": "Preparing…"
+ },
+ "at": 335918,
+ "stop2": {
+  "ok": true,
+  "ms": 274,
+  "native": "NONE"
+ },
+ "pass": true
+}
+--- subtitles 2026-12-10T04:33:13.192Z
+{
+ "start": {
+  "label": "Continue 05:59",
+  "ok": true,
+  "ms": 3413,
+  "opens": [
+   "tears_of_steel_720p.mov"
+  ],
+  "hosts": [
+   "download.blender.org"
+  ],
+  "status": "Preparing…"
+ },
+ "info": [
+  "AUDIO {\"language\":\"eng\",\"channels\":\"2\",\"sample_rate\":\"44100\",\"bit_rate\":\"191999\",\"fourCC\":\"audio/mpeg\"}",
+  "VIDEO {\"fourCC\":\"video/x-h264\",\"Width\":\"1280\",\"Height\":\"534\",\"Bit_rate\":\"3857014\"}"
+ ],
+ "enabled": true,
+ "off": "Subtitles: Off",
+ "on": "Subtitles: en",
+ "seen": [
+  {
+   "t": 365188,
+   "c": "Why does he do this?"
+  },
+  {
+   "t": 366698,
+   "c": "We already tried that one!"
+  },
+  {
+   "t": 371641,
+   "c": "Abort!"
+  },
+  {
+   "t": 373152,
+   "c": "Cut!"
+  }
+ ],
+ "offAgain": [
+  "Subtitles: de",
+  ""
+ ],
+ "stop": {
+  "ok": true,
+  "ms": 267,
+  "native": "NONE"
+ },
+ "pass": true
+}
+--- cancel 2026-12-10T04:33:31.748Z
+{
+ "runs": [
+  {
+   "d": 0,
+   "s": "NONE",
+   "closed": true,
+   "ms": 0,
+   "after": "NONE",
+   "open": false
+  },
+  {
+   "d": 100,
+   "s": "NONE",
+   "closed": true,
+   "ms": 0,
+   "after": "NONE",
+   "open": false
+  },
+  {
+   "d": 400,
+   "s": "IDLE",
+   "closed": true,
+   "ms": 0,
+   "after": "NONE",
+   "open": false
+  },
+  {
+   "d": 900,
+   "s": "IDLE",
+   "closed": true,
+   "ms": 0,
+   "after": "NONE",
+   "open": false
+  },
+  {
+   "d": 1500,
+   "s": "READY",
+   "closed": true,
+   "ms": 0,
+   "after": "NONE",
+   "open": false
+  },
+  {
+   "d": 3000,
+   "s": "PLAYING",
+   "closed": true,
+   "ms": 266,
+   "after": "NONE",
+   "open": false
+  }
+ ],
+ "pass": true
+}
+--- fallback 2026-12-10T04:34:01.223Z
+{
+ "start": {
+  "ok": true,
+  "ms": 8243
+ },
+ "statuses": [
+  "Preparing…",
+  "Trying source 2 of 3…"
+ ],
+ "opens": [
+  "lori-missing-file.mov",
+  "cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5-720.mp4"
+ ],
+ "hosts": [
+  "download.blender.org",
+  "video.blender.org"
+ ],
+ "at": {
+  "state": "PLAYING",
+  "t": 322835
+ },
+ "info": [
+  "AUDIO {\"language\":\"und\",\"channels\":\"2\",\"sample_rate\":\"44100\",\"bit_rate\":\"125588\",\"fourCC\":\"audio/mpeg\"}",
+  "VIDEO {\"fourCC\":\"video/x-h264\",\"Width\":\"1280\",\"Height\":\"720\",\"Bit_rate\":\"1301898\"}"
+ ],
+ "stop": {
+  "ok": true,
+  "ms": 291,
+  "native": "NONE"
+ },
+ "pass": true
+}

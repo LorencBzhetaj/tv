@@ -1,0 +1,196 @@
+--- quality 2026-12-10T04:34:21.376Z
+{
+ "runs": [
+  {
+   "title": "Tears of Steel",
+   "v": "720",
+   "value": "720",
+   "ok": true,
+   "ms": 3552,
+   "opens": [
+    "tears_of_steel_720p.mov"
+   ],
+   "size": "1280x534"
+  },
+  {
+   "title": "Tears of Steel",
+   "v": "1080",
+   "value": "1080",
+   "ok": true,
+   "ms": 3369,
+   "opens": [
+    "tears_of_steel_720p.mov"
+   ],
+   "size": "1280x534"
+  },
+  {
+   "title": "Tears of Steel",
+   "v": "auto",
+   "value": "auto",
+   "ok": true,
+   "ms": 3557,
+   "opens": [
+    "tears_of_steel_720p.mov"
+   ],
+   "size": "1280x534"
+  },
+  {
+   "title": "Sprite Fright",
+   "v": "720",
+   "value": "720",
+   "ok": true,
+   "ms": 1837,
+   "opens": [
+    "a69d68a5-a0e0-4a80-9d66-49f093c97aaf-720.mp4"
+   ],
+   "size": "1718x720"
+  },
+  {
+   "title": "Sprite Fright",
+   "v": "1080",
+   "value": "1080",
+   "ok": true,
+   "ms": 1569,
+   "opens": [
+    "a69d68a5-a0e0-4a80-9d66-49f093c97aaf-720.mp4"
+   ],
+   "size": "1718x720"
+  },
+  {
+   "title": "Sprite Fright",
+   "v": "auto",
+   "value": "auto",
+   "ok": true,
+   "ms": 1645,
+   "opens": [
+    "a69d68a5-a0e0-4a80-9d66-49f093c97aaf-720.mp4"
+   ],
+   "size": "1718x720"
+  }
+ ],
+ "pass": false
+}
+--- films 2026-12-10T04:35:14.912Z
+{
+ "runs": [
+  {
+   "title": "Elephants Dream",
+   "ok": true,
+   "ms": 2271,
+   "opens": [
+    "cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5-720.mp4"
+   ],
+   "hosts": [
+    "video.blender.org"
+   ],
+   "size": "1280x720",
+   "rate": 1,
+   "seek": true,
+   "audioTracks": 1
+  },
+  {
+   "title": "Tears of Steel",
+   "ok": true,
+   "ms": 3368,
+   "opens": [
+    "tears_of_steel_720p.mov"
+   ],
+   "hosts": [
+    "download.blender.org"
+   ],
+   "size": "1280x534",
+   "rate": 1,
+   "seek": true,
+   "audioTracks": 1
+  },
+  {
+   "title": "Big Buck Bunny",
+   "ok": true,
+   "ms": 1988,
+   "opens": [
+    "6402b77c-b61f-4a06-96ca-c8420a2becf4-1080.mp4"
+   ],
+   "hosts": [
+    "video.blender.org"
+   ],
+   "size": "1920x1080",
+   "rate": 1,
+   "seek": true,
+   "audioTracks": 1
+  },
+  {
+   "title": "Sintel",
+   "ok": true,
+   "ms": 1697,
+   "opens": [
+    "0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-818.mp4"
+   ],
+   "hosts": [
+    "video.blender.org"
+   ],
+   "size": "1920x818",
+   "rate": 1,
+   "seek": true,
+   "audioTracks": 1
+  },
+  {
+   "title": "Sprite Fright",
+   "ok": true,
+   "ms": 1656,
+   "opens": [
+    "a69d68a5-a0e0-4a80-9d66-49f093c97aaf-720.mp4"
+   ],
+   "hosts": [
+    "video.blender.org"
+   ],
+   "size": "1718x720",
+   "rate": 1,
+   "seek": true,
+   "audioTracks": 1
+  },
+  {
+   "title": "Apollo 11 Restored Moonwalk",
+   "ok": true,
+   "ms": 7435,
+   "opens": [
+    "KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795~orig.mp4"
+   ],
+   "hosts": [
+    "images-assets.nasa.gov"
+   ],
+   "size": "1280x720",
+   "rate": 1,
+   "seek": true,
+   "audioTracks": 1
+  }
+ ],
+ "pass": true
+}
+--- serverDown 2026-12-10T04:38:08.007Z
+{
+ "runs": [
+  {
+   "title": "Elephants Dream",
+   "ok": true,
+   "ms": 2716,
+   "opens": [
+    "elephantsdream-1024-h264-st-aac.mov"
+   ],
+   "hosts": [
+    "download.blender.org"
+   ]
+  },
+  {
+   "title": "Tears of Steel",
+   "ok": true,
+   "ms": 3632,
+   "opens": [
+    "tears_of_steel_720p.mov"
+   ],
+   "hosts": [
+    "download.blender.org"
+   ]
+  }
+ ],
+ "pass": true
+}
