@@ -6,7 +6,7 @@
 
 | # | Decision | Recommendation |
 |---|---|---|
-| P3-1 | Open `https://video.blender.org` (Blender's own video server) | **Yes** |
+| P3-1 | Open `https://video.blender.org` (Blender's own video server) | **Approved 2026-12-10,** moved into package 2 |
 | P3-2 | Which of your own sources to connect: M3U, Xtream or Jellyfin | **Tell me which you have.** Each opens only the servers it needs |
 | P3-3 | Plain HTTP on the home network, only if your source has no HTTPS | **Only if needed**: the login would travel unencrypted at home |
 | P3-4 | Live TV from broadcasters' public streams | **No**, see below. Use your own provider or the official apps |

@@ -34,6 +34,10 @@ export interface ResolverDeps {
   budget?: { maxAttempts: number; totalMs: number; midstreamMax: number };
 }
 
+/** The server could not be reached at all. Right after Wi-Fi drops, `isOnline` can still say true (TV soak 2026-12-10). */
+const UNREACHABLE = /^preflight:(NETWORK|TIMEOUT)$/;
+const hostOf = (url: string): string | null => { try { const u = new URL(url); return /^https?:$/.test(u.protocol) ? u.host : null; } catch { return null; } };
+
 export function createResolver(deps: ResolverDeps) {
   const budget = deps.budget ?? RESOLVER_BUDGET;
   const offline = (c: Candidate) => /^https?:/i.test(c.url) && !!deps.isOnline && !deps.isOnline();
@@ -53,8 +57,13 @@ export function createResolver(deps: ResolverDeps) {
     let attempts = 0;
     let waiting = false;
     const skippedProviders = new Set<string>();
-    const pending = ranked.filter(c => !session?.tried.has(c.stableSourceId));
-    for (const original of pending) {
+    let pending = ranked.filter(c => !session?.tried.has(c.stableSourceId));
+    const total = pending.length, unreachable: Candidate[] = [];
+    /** After a failure the remaining files on other servers come first; the rest keep their order and stay available. */
+    const otherServersFirst = (url: string) => { const host = hostOf(url); if (host) pending = [...pending.filter(c => hostOf(c.url) !== host), ...pending.filter(c => hostOf(c.url) === host)]; };
+    const penalize = async (at: string) => { for (const c of unreachable.splice(0)) await deps.health.failure(c.stableSourceId, 'OPEN_FAILED', at).catch(() => undefined); };
+    if (session?.midstream && session.current) otherServersFirst(session.current.url);
+    for (let original = pending.shift(); original; original = pending.shift()) {
       if (attempts >= budget.maxAttempts || deps.now() - started >= budget.totalMs) break;
       if (skippedProviders.has(original.providerId)) { reasons.push({ stableSourceId: original.stableSourceId, name: original.name, code: 'SKIPPED_AUTH' }); continue; }
       // Offline: remote sources wait for the network (they stay untried); packaged sources still play.
@@ -68,14 +77,15 @@ export function createResolver(deps: ResolverDeps) {
       }
       if (!gated.ok) { reasons.push({ stableSourceId: original.stableSourceId, name: original.name, code: `INELIGIBLE:${gated.reason}` }); session?.tried.add(original.stableSourceId); continue; }
       attempts++;
-      if (attempts > 1 || startPositionMs !== null && session?.midstream) status({ type: 'trying', attempt: attempts, of: Math.min(budget.maxAttempts, pending.length), name: candidate.name });
+      if (attempts > 1 || startPositionMs !== null && session?.midstream) status({ type: 'trying', attempt: attempts, of: Math.min(budget.maxAttempts, total), name: candidate.name });
       session?.tried.add(candidate.stableSourceId);
       if (session) session.current = candidate;
-      const sub = candidate.subtitles.find(s => s.format === 'srt') ?? null;
-      const result = await deps.controller.start({ stableSourceId: candidate.stableSourceId, url: candidate.url, kind, startPositionMs, externalSubtitle: sub ? { url: sub.url, language: sub.language } : null });
+      const subs = candidate.subtitles.filter(s => s.format === 'srt' || s.format === 'webvtt'), sub = subs[0] ?? null;
+      const result = await deps.controller.start({ stableSourceId: candidate.stableSourceId, url: candidate.url, kind, startPositionMs, externalSubtitle: sub ? { url: sub.url, language: sub.language } : null, ...(subs.length > 1 ? { moreSubtitles: subs.slice(1).map(s => ({ url: s.url, language: s.language })) } : {}) });
       try { deps.observe?.(candidate, result); } catch { /* Learning never breaks playback. */ }
       const at = new Date(deps.now()).toISOString();
       if (result.ok) {
+        await penalize(at); // Another server answered, so the silent one was at fault.
         await deps.health.success(candidate.stableSourceId, at).catch(() => undefined);
         status({ type: 'playing', stableSourceId: candidate.stableSourceId, name: candidate.name, attempt: attempts });
         return { kind: 'playing', stableSourceId: candidate.stableSourceId, attempt: attempts, elapsedMs: deps.now() - started };
@@ -85,11 +95,16 @@ export function createResolver(deps: ResolverDeps) {
       if (failure === 'CANCELLED') return unavailable(workKey, 'CANCELLED', reasons);
       // Network loss is not the source's fault: no health penalty, no walk through the remaining sources.
       if (failure !== 'RELEASE_FAILED' && failure !== 'PLAYER_STUCK' && failure !== 'BUSY' && offline(candidate)) { waiting = true; continue; }
+      otherServersFirst(candidate.url);
+      if (UNREACHABLE.test(result.code)) { unreachable.push(candidate); continue; }
       await deps.health.failure(candidate.stableSourceId, failure, at).catch(() => undefined);
       if (failure === 'RELEASE_FAILED' || failure === 'PLAYER_STUCK' || failure === 'BUSY') return unavailable(workKey, 'PLAYER_STUCK', reasons);
       if (candidate.lane === 'user' && /AUTH|401|403|UNAUTHORIZED/i.test(result.code)) skippedProviders.add(candidate.providerId);
     }
+    // No server answered: that is an outage, not a list of broken sources. No penalty, and they may be tried again.
+    if (unreachable.length && unreachable.length === attempts) { for (const c of unreachable) session?.tried.delete(c.stableSourceId); waiting = true; }
     if (waiting) return unavailable(workKey, 'OFFLINE', reasons);
+    await penalize(new Date(deps.now()).toISOString());
     return unavailable(workKey, attempts === 0 && reasons.every(r => r.code.startsWith('INELIGIBLE')) ? 'NO_ELIGIBLE_SOURCE' : 'ALL_SOURCES_FAILED', reasons);
   }
 

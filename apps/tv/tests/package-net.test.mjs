@@ -20,7 +20,7 @@ test('config must match: the exact profile passes, every deviation fails', () =>
   assert.ok(networkProblems(xml(null), profile).length, 'offline config is refused as networked');
   const good = xml(profile);
   for (const bad of [good.replace('<widget>', '<widget><access origin="https://archive.org" subdomains="false"/>'), good.replace('subdomains="false"', 'subdomains="true"'),
-    good.replace('https://images-assets.nasa.gov;', 'https://images-assets.nasa.gov https:;'), good.replace('<tizen:content', '<tizen:privilege name="http://tizen.org/privilege/filesystem.write"/><tizen:content')])
+    good.replace('https://images-assets.nasa.gov', 'https://images-assets.nasa.gov https:').replace(/(connect-src[^;]*)/, '$1 https:'), good.replace('<tizen:content', '<tizen:privilege name="http://tizen.org/privilege/filesystem.write"/><tizen:content')])
     assert.ok(bad !== good && networkProblems(bad, profile).length, bad.slice(0, 80));
 });
 test('networked content check lifts only fetch(', () => {

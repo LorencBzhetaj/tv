@@ -43,9 +43,9 @@ test.after(() => fs.rm(dir, { recursive: true, force: true }));
 async function setup(online = true) {
   const listeners = new Set(), starts = [];
   let state = 'idle', onEvent = [];
-  const s = { starts, online, emit: e => onEvent.forEach(l => l(e)), up() { s.online = true; for (const l of [...listeners]) l(); }, waiting: () => listeners.size, result: () => ({ ok: true, generation: 1 }) };
+  const s = { text: [], picked: [], starts, online, emit: e => onEvent.forEach(l => l(e)), up() { s.online = true; for (const l of [...listeners]) l(); }, waiting: () => listeners.size, result: () => ({ ok: true, generation: 1 }) };
   const controller = { start: async r => { starts.push({ url: r.url, at: r.startPositionMs }); const out = s.result(r); state = out.ok ? 'playing' : 'idle'; return out; },
-    release: async () => { state = 'idle'; return 'released'; }, onEvent: l => { onEvent.push(l); return () => {}; }, state: () => state, tracks: () => ({ audio: [], text: [] }), notifyNetwork() {} };
+    selectSubtitle: i => { s.picked.push(i); return true; }, release: async () => { state = 'idle'; return 'released'; }, onEvent: l => { onEvent.push(l); return () => {}; }, state: () => state, tracks: () => ({ audio: [], text: s.text }), notifyNetwork() {} };
   const net = { isOnline: () => s.online, onOnline: l => { listeners.add(l); return () => listeners.delete(l); } };
   const ready = new Promise((ok, bad) => { s.window = { controller, net, files: JSON.stringify(files), AbortController, ready: ok, failed: bad }; });
   s.app = await boot(undefined, bundle, { window: s.window });
@@ -100,4 +100,36 @@ test('Back during the wait cancels it: the player closes and nothing starts late
   assert.ok(await until(() => !s.view.isOpen())); assert.equal(s.waiting(), 0);
   s.up(); await new Promise(r => setTimeout(r, 2800));
   assert.equal(s.starts.length, 0);
+});
+
+test('a source change keeps the chosen subtitle language, or shows Off when the new source lacks it', async () => {
+  const s = await setup(), btn = () => s.app.get('player-subtitles');
+  s.text = [{ index: -1, label: 'en' }, { index: -2, label: 'de' }];
+  await s.view.play(s.entry, s.entry.workKey, 0);
+  btn().fire('click'); btn().fire('click'); assert.match(btn().textContent, /de$/); assert.deepEqual(s.picked, [-1, -2]);
+  // The stream dies midstream; the next source lists the languages in another order.
+  s.text = [{ index: -1, label: 'de' }, { index: -2, label: 'en' }];
+  s.emit({ type: 'failed', failure: 'STALLED', code: 'x', positionMs: 60000, generation: 1 });
+  assert.equal(await until(() => s.starts.length === 2), true); assert.equal(await until(() => s.picked.length === 3), true);
+  assert.equal(s.picked[2], -1); assert.match(btn().textContent, /de$/);
+  s.text = []; s.emit({ type: 'failed', failure: 'STALLED', code: 'x', positionMs: 90000, generation: 1 });
+  assert.equal(await until(() => s.starts.length === 3), true); assert.equal(await until(() => /Off$/.test(btn().textContent)), true);
+});
+
+test('a short drop that the TV still reports as online: no server answers, so LORI retries instead of giving up (TV soak 2026-12-10)', async () => {
+  const s = await setup(); const down = { ok: false, failure: 'OPEN_FAILED', code: 'preflight:NETWORK' }; let outage = true;
+  s.result = () => (outage ? down : { ok: true, generation: 1 });
+  void s.view.play(s.entry, s.entry.workKey, 0);
+  assert.ok(await until(() => WAITING.test(s.status())), s.status());
+  const first = s.starts.length; assert.equal(first, 3, 'each source once'); outage = false;
+  assert.ok(await until(() => s.starts.length === first + 1)); assert.ok(await until(() => s.status() === ''));
+  assert.equal(s.starts.at(-1).url, s.starts[0].url, 'the best source again');
+  assert.equal((await s.stores.health.get(s.catalog.candidates(s.entry.workKey)[0].stableSourceId))?.failures?.length ?? 0, 0, 'no penalty for an outage');
+});
+
+test('a permanent outage still ends: bounded retries, then a message', async () => {
+  const s = await setup(); s.result = () => ({ ok: false, failure: 'OPEN_FAILED', code: 'preflight:NETWORK' });
+  void s.view.play(s.entry, s.entry.workKey, 0);
+  assert.ok(await until(() => s.status() === 'The network is unavailable.', 25000), s.status());
+  assert.equal(s.starts.length, 12, 'three sources, one try and three retries');
 });

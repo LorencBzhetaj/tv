@@ -44,13 +44,13 @@ All answered `206` to a byte-range request, with no redirect (rechecked 2026-12-
   - **Not covered:** public showing, redistribution, or commercial use.
 
 ## 3. Network result
-- Only `https://download.blender.org` and `https://images-assets.nasa.gov` open (`apps/tv/net-profiles/package2.json`), two of the four origins you approved.
+- `https://download.blender.org`, `https://video.blender.org` and `https://images-assets.nasa.gov` open (`apps/tv/net-profiles/package2.json`).
 - Internet Archive: each file redirects (302) to a rotating `dn*.archive.org` server. The preflight check refuses that with `REDIRECT_ORIGIN`.
 - AVPlay ignores CSP and `<access>`. The real controls are the in-app origin gate and the preflight check (entry address, final address, playlist children). What AVPlay does after it opens a file cannot be enforced.
 
 ## 4. Limits of the approved titles
 - No approved title has two audio tracks, so audio switching cannot be tested with real online content.
-- Elephants Dream and the Moonwalk each have three separate files for fallback, but each on one server. Fallback across servers needs the same title on another origin.
+- Elephants Dream and Tears of Steel are on two servers, so fallback works across servers. Both servers belong to Blender.
 
 ## 5. TMDB terms (P2-4, confirmed 2026-12-10: personal, non-commercial use)
 
@@ -67,3 +67,21 @@ All answered `206` to a byte-range request, with no redirect (rechecked 2026-12-
 Not found: rules on packaging posters inside an app, and rules for the JustWatch-based provider data.
 
 **How LORI complies:** Settings shows the exact notice and the official long logo, smaller than LORI's own name. Packaged data older than 180 days is refused, so it disappears before the 6-month limit (the package itself must then be rebuilt). Posters are packaged; the TV never contacts TMDB.
+
+## 6. video.blender.org (approved 2026-12-10)
+
+You approved this origin for verified open films. Checked from the PC on 2026-12-10; the TV result is recorded with the package 2 acceptance.
+
+| Film | Licence | Where it is stated |
+|---|---|---|
+| Big Buck Bunny (60 fps version) | CC BY 3.0, both versions | End credits, about 10:20 |
+| Sintel | CC BY 3.0 | Last credit screen |
+| Sprite Fright | CC BY 4.0 | Last credit screen |
+| Tears of Steel | CC BY 3.0; soundtrack CC BY-ND 3.0 | Description on the server, and section 3 |
+| Elephants Dream | CC BY 2.5 | Section 2 |
+
+- No credit screen names a separate licence for the music. The Blender project pages refused automated reading, so they were not used as evidence.
+- Every file answers byte ranges without a redirect. The 1080p files of Tears of Steel, Sintel and Big Buck Bunny declare H.264 level 3.1, too low for their size, so the TV decides.
+- Subtitles: English, German, Italian and Spanish for Tears of Steel and Sprite Fright. No Albanian file was found.
+- The server sometimes drops a connection (2 of about 30 requests). LORI tries another server or retries.
+- Sprite Fright is rated PG-13 by its makers. Children's profiles do not show titles without a known rating.

@@ -28,6 +28,8 @@ export interface PlaybackRequest {
   stableSourceId: string; url: string; kind: 'vod' | 'live'; startPositionMs: number | null;
   /** Packaged sidecar subtitle (P2: in-stream mov_text produced no cue events on the UE50M70HAUXXH; an external SRT did). */
   externalSubtitle?: { url: string; language: string } | null;
+  /** Further languages, remote sidecars only: each file is fetched when the viewer picks it. */
+  moreSubtitles?: Array<{ url: string; language: string }>;
 }
 
 /** AVPlay wants a plain path for external subtitles: only packaged file URIs qualify. */
@@ -54,6 +56,7 @@ export interface TrackInfo { audio: Array<{ index: number; label: string }>; tex
 type Waiter<T> = (value: T) => void;
 /** Track index used for the packaged external subtitle in TrackInfo.text. */
 export const EXTERNAL_TEXT = -1;
+const MAX_SIDECARS = 8;
 
 export function createSessionController(port: AvPlayPort, options: {
   policy?: PlaybackPolicy; scheduler?: Scheduler; rect?: () => [number, number, number, number];
@@ -126,9 +129,10 @@ export function createSessionController(port: AvPlayPort, options: {
       void midstream(gen, 'FORWARD_JUMP', 'position-jump'); return;
     }
     if (ms !== lastTime) { lastTime = ms; lastChangeAt = clock.now(); }
-    if (external?.remote && externalOn && sidecar?.cues) {
-      const i = cueIndexAt(sidecar.cues, ms);
-      if (i !== lastCue) { lastCue = i; const c = i >= 0 ? sidecar.cues[i]! : null; emit({ type: 'subtitle', text: c ? c.text : '', durationMs: c ? Math.max(500, c.endMs - ms) : 0, generation: gen }); }
+    const cues = external?.remote && externalOn ? sidecars.get(external.files[chosen]?.url ?? '')?.cues : null;
+    if (cues) {
+      const i = cueIndexAt(cues, ms);
+      if (i !== lastCue) { lastCue = i; const c = i >= 0 ? cues[i]! : null; emit({ type: 'subtitle', text: c ? c.text : '', durationMs: c ? Math.max(500, c.endMs - ms) : 0, generation: gen }); }
     }
     if (verifying) {
       if (firstTime === null) firstTime = ms;
@@ -209,9 +213,15 @@ export function createSessionController(port: AvPlayPort, options: {
     return { ok: false, failure, code };
   }
 
-  let external: { label: string; remote: boolean } | null = null, externalOn = false;
+  let external: { label: string; remote: boolean; files: Array<{ url: string; label: string }> } | null = null, externalOn = false, chosen = 0;
   // Remote sidecar cues, cached by URL across recovery reopens; lastCue avoids re-emitting the same cue.
-  let sidecar: { url: string; cues: Cue[] | null } | null = null, lastCue = -1;
+  const sidecars = new Map<string, { cues: Cue[] | null }>(); let lastCue = -1;
+  const loadCues = (url: string | undefined) => {
+    if (!url || sidecars.has(url) || !options.loadSidecar) return;
+    const entry: { cues: Cue[] | null } = { cues: null }; sidecars.set(url, entry);
+    // A failed file is forgotten, so choosing that language again retries it.
+    void options.loadSidecar(url).then(c => { if (c) entry.cues = c; else sidecars.delete(url); }, () => { sidecars.delete(url); });
+  };
   async function openAndVerify(request: PlaybackRequest, positionMs: number | null): Promise<StartResult> {
     if (options.allowUrl && !options.allowUrl(request.url)) return { ok: false, failure: 'OPEN_FAILED', code: 'url-not-approved' };
     let native = 'UNKNOWN';
@@ -230,13 +240,12 @@ export function createSessionController(port: AvPlayPort, options: {
     external = null;
     const sub = request.externalSubtitle, path = sub ? subtitlePath(sub.url) : null;
     if (sub && path && port.setExternalSubtitlePath && (!options.allowUrl || options.allowUrl(sub.url))) {
-      try { port.setExternalSubtitlePath(path); external = { label: sub.language.slice(0, 16) || 'sub', remote: false }; } catch { external = null; }
+      try { port.setExternalSubtitlePath(path); external = { label: sub.language.slice(0, 16) || 'sub', remote: false, files: [] }; } catch { external = null; }
     } else if (sub && !path && sub.url.toLowerCase().startsWith("https://") && options.loadSidecar && (!options.allowUrl || options.allowUrl(sub.url))) {
-      external = { label: sub.language.slice(0, 16) || 'sub', remote: true }; lastCue = -1;
-      if (sidecar?.url !== sub.url) {
-        const entry: { url: string; cues: Cue[] | null } = { url: sub.url, cues: null }; sidecar = entry;
-        void options.loadSidecar(sub.url).then(c => { entry.cues = c; }, () => undefined);
-      }
+      const files = [sub, ...(request.moreSubtitles ?? [])].filter(s => s.url.toLowerCase().startsWith('https://') && (!options.allowUrl || options.allowUrl(s.url))).slice(0, MAX_SIDECARS).map(s => ({ url: s.url, label: s.language.slice(0, 16) || 'sub' }));
+      external = { label: files[0]!.label, remote: true, files }; lastCue = -1;
+      for (const url of sidecars.keys()) if (!files.some(f => f.url === url)) sidecars.delete(url);
+      loadCues(files[chosen]?.url);
     }
     setState('preparing');
     let prepareError = 'unknown';
@@ -358,7 +367,7 @@ export function createSessionController(port: AvPlayPort, options: {
     async start(request: PlaybackRequest): Promise<StartResult> {
       if (state === 'stuck') return { ok: false, failure: 'PLAYER_STUCK', code: 'stuck' };
       if (state !== 'idle' && state !== 'ended') return { ok: false, failure: 'BUSY', code: state };
-      current = request; reopenTimes = []; vodReopensUsed = 0; jumpsUndone = 0; recoveryAttempt = 0; networkBudget.reset(); externalOn = false;
+      current = request; reopenTimes = []; vodReopensUsed = 0; jumpsUndone = 0; recoveryAttempt = 0; networkBudget.reset(); externalOn = false; chosen = 0;
       return openAndVerify(request, request.startPositionMs);
     },
     release,
@@ -405,7 +414,7 @@ export function createSessionController(port: AvPlayPort, options: {
         try { const x = JSON.parse(raw) as Record<string, unknown>; const lang = String(x.language ?? x.track_lang ?? '').trim(); return lang && lang !== 'und' ? lang.slice(0, 16) : `${n + 1}`; } catch { return raw.slice(0, 16) || `${n + 1}`; }
       };
       const pick = (types: string[]) => info.filter(t => types.includes(t.type)).map((t, n) => ({ index: t.index, label: label(t, n) }));
-      return { audio: pick(['AUDIO']), text: external ? [{ index: EXTERNAL_TEXT, label: external.label }] : pick(['TEXT', 'SUBTITLE']) };
+      return { audio: pick(['AUDIO']), text: external ? (external.remote ? external.files.map((f, n) => ({ index: EXTERNAL_TEXT - n, label: f.label })) : [{ index: EXTERNAL_TEXT, label: external.label }]) : pick(['TEXT', 'SUBTITLE']) };
     },
     /** S1 H11: setSelectTrack throws InvalidStateError in READY; it works while PLAYING (and PAUSED per the API). */
     selectAudio(index: number): boolean {
@@ -415,7 +424,11 @@ export function createSessionController(port: AvPlayPort, options: {
     selectSubtitle(index: number | 'off'): boolean {
       if (state !== 'playing' && state !== 'paused') return false;
       try {
-        if (external?.remote && (index === 'off' || index === EXTERNAL_TEXT)) { externalOn = index !== 'off'; lastCue = -1; if (!externalOn) emit({ type: 'subtitle', text: '', durationMs: 0, generation }); return true; }
+        if (external?.remote && (index === 'off' || external.files[EXTERNAL_TEXT - index])) {
+          externalOn = index !== 'off'; lastCue = -1;
+          if (index !== 'off') { chosen = EXTERNAL_TEXT - index; loadCues(external.files[chosen]!.url); }
+          emit({ type: 'subtitle', text: '', durationMs: 0, generation }); return true; // The previous language disappears at once.
+        }
         if (index === 'off') { if (!port.setSilentSubtitle) return false; port.setSilentSubtitle(true); externalOn = false; return true; }
         if (index === EXTERNAL_TEXT) { if (!external || !port.setSilentSubtitle) return false; port.setSilentSubtitle(false); externalOn = true; return true; }
         if (!port.setSelectTrack) return false;

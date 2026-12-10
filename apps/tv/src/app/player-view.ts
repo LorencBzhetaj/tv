@@ -101,6 +101,14 @@ export function createPlayerView(o: {
     if (outcome.kind === 'unavailable') { say(outcome.message === 'NO_ELIGIBLE_SOURCE' ? 'noSource' : outcome.message === 'OFFLINE' ? 'offline' : outcome.message === 'PLAYER_STUCK' ? 'playerStuck' : 'allFailed'); o.focus.focus('player-close'); }
     labels();
   }
+  /** A new source starts with subtitles off: the language the viewer chose is put back, or shown as off when this source lacks it. */
+  let language: string | null = null;
+  const keepSubtitle = () => {
+    if (language === null) return;
+    const list = engine.tracks().text, n = list.findIndex(x => x.label === language);
+    text = n < 0 ? 'off' : n; if (n >= 0) engine.selectSubtitle(list[n]!.index);
+    labels();
+  };
   const say = (key: MessageKey | null, ...args: Array<string | number>) => { statusKey = key; statusArgs = args; status.textContent = key ? format(o.locale(), key, ...args) : ''; };
   const engine = createPlaybackEngine({
     controller: o.host.controller, catalog: o.services.catalog, stores: o.services.stores, profileId: o.services.profileId, mediaOrigins: o.services.mediaApproved, preflight: o.host.preflight ?? null,
@@ -108,7 +116,7 @@ export function createPlayerView(o: {
     onStatus: s => {
       if (!open || closing) return;
       if (s.type === 'trying') say('trying', s.attempt, s.of);
-      if (s.type === 'playing') say(null);
+      if (s.type === 'playing') { say(null); keepSubtitle(); }
       // Midstream result (play() already returned): an outage waits for the network, anything else is final.
       if (s.type === 'unavailable' && started && s.message !== 'CANCELLED') { started = false; const key = engine.playing(); void settle({ kind: 'unavailable', message: s.message, reasons: s.reasons, offers: s.offers }, key, Math.max(0, engine.positionMs() - 10000)); }
     },
@@ -150,7 +158,7 @@ export function createPlayerView(o: {
   b['player-audio'].addEventListener('click', () => { const n = engine.tracks().audio.length; if (n > 1) { audio = (audio + 1) % n; engine.selectAudio(engine.tracks().audio[audio]!.index); labels(); } });
   b['player-subtitles'].addEventListener('click', () => {
     const list = engine.tracks().text; text = text === 'off' ? (list.length ? 0 : 'off') : text + 1 < list.length ? text + 1 : 'off';
-    engine.selectSubtitle(text === 'off' ? 'off' : list[text]!.index); if (text === 'off') showCaption('', 0); labels();
+    engine.selectSubtitle(text === 'off' ? 'off' : list[text]!.index); language = text === 'off' ? null : list[text]!.label; if (text === 'off') showCaption('', 0); labels();
   });
   b['player-close'].addEventListener('click', () => { void close(); });
   const zap = (dir: 1 | -1) => {
@@ -167,7 +175,7 @@ export function createPlayerView(o: {
   async function openChannel(id: string): Promise<void> {
     const l = live; if (!l || !open || closing) return;
     const c = l.service.get(id); if (!c) return;
-    l.channelId = id; lastLive = id; audio = 0; text = 'off'; showCaption('', 0); health.reset(); say('preparing'); labels();
+    l.channelId = id; lastLive = id; audio = 0; text = 'off'; language = null; showCaption('', 0); health.reset(); say('preparing'); labels();
     if (engine.state() !== 'idle' && engine.state() !== 'ended') { const r = await engine.stop(); if (r !== 'released') { say('playerStuck'); return; } }
     if (!open || closing || live !== l) return;
     // Quality variants in fallback order (declared quality within the profile's cap, playable only).
@@ -220,7 +228,7 @@ export function createPlayerView(o: {
     isOpen: () => open,
     async play(entry: CatalogEntry, workKey: WorkKey, startMs: number): Promise<void> {
       if (open) return;
-      open = true; current = entry; audio = 0; text = 'off'; time.textContent = ''; fill.style.width = '0%';
+      open = true; current = entry; audio = 0; text = 'off'; language = null; time.textContent = ''; fill.style.width = '0%';
       overlay.hidden = false; o.covering(true); say('preparing'); labels();
       if (!o.focus.push('player')) { open = false; overlay.hidden = true; o.covering(false); return; }
       started = false;

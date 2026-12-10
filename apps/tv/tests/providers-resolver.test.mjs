@@ -219,3 +219,17 @@ test('ranking (M7 smart quality): a per-profile cap demotes sources above it but
   const capped = ids(c.rankCandidates(list, { ...base, prefs: { ...base.prefs, qualityCap: 720 } }));
   assert.deepEqual(capped, ['q720', 'q1080'], 'capped: 720p first, 1080p kept as a fallback');
 });
+
+test('resolver: after a failure another server is tried before more files on the same one; a silent server is penalised only if another answers', async () => {
+  const at = (id, host) => cand(id, { url: `https://${host}/${id}.mp4` });
+  const make = results => { const starts = []; const controller = { start: async r => { starts.push(r.stableSourceId); return results[r.stableSourceId] ?? { ok: true, generation: 1 }; }, onEvent: () => () => {} };
+    const s = resolverSetup({}, [at('a', 'one.example'), at('b', 'one.example'), at('c', 'two.example')], { deps: { controller } }); return { s, starts }; };
+  const silent = { ok: false, failure: 'OPEN_FAILED', code: 'preflight:TIMEOUT' }, broken = { ok: false, failure: 'NATIVE_ERROR', code: 'x' };
+  const one = make({ a: silent, c: broken });
+  assert.equal((await resolve(one.s)).stableSourceId, 'b'); assert.deepEqual(one.starts, ['a', 'c', 'b']);
+  assert.deepEqual(one.s.healthLog, ['fail c NATIVE_ERROR', 'fail a OPEN_FAILED', 'ok b']);
+  const all = make({ a: silent, b: silent, c: silent });
+  assert.equal((await resolve(all.s)).message, 'OFFLINE'); assert.deepEqual(all.s.healthLog, []);
+  const mixed = make({ a: silent, b: silent, c: broken });
+  assert.equal((await resolve(mixed.s)).message, 'ALL_SOURCES_FAILED'); assert.equal(mixed.s.healthLog.length, 3);
+});

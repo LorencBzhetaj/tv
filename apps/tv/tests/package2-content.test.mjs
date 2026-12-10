@@ -15,23 +15,25 @@ const player = await loadTs('src/player/index.ts');
 const nodeSha = t => crypto.createHash('sha256').update(t, 'utf8').digest('hex');
 const seed = JSON.parse(fs.readFileSync(new URL('../publisher/seeds/lori-open.seed.json', import.meta.url), 'utf8'));
 const profile = JSON.parse(fs.readFileSync(new URL('../net-profiles/package2.json', import.meta.url), 'utf8'));
+const { intelligentRank } = await loadTs('src/resolver/intelligence.ts');
+const { DEFAULT_RANKING } = await loadTs('src/storage/stores.ts');
 const publish = s => buildStaticAddon(s, { policySequence: 1, generatedAt: '2026-12-09T00:00:00Z', userAddonsAllowed: false, includePending: false, sha256: nodeSha,
   sign: p => ({ scheme: 'test-only', keyId: 'test:unsigned-stub', value: 'TEST-NOT-A-SIGNATURE:' + nodeSha(p) }) });
 
-test('package-2 profile: only Blender and NASA; archive.org and the lab origin stay closed', () => {
-  assert.deepEqual(profile.origins.map(o => o.origin).sort(), ['https://download.blender.org', 'https://images-assets.nasa.gov']);
+test('package-2 profile: only the two Blender servers and NASA; archive.org and the lab origin stay closed', () => {
+  assert.deepEqual(profile.origins.map(o => o.origin).sort(), ['https://download.blender.org', 'https://images-assets.nasa.gov', 'https://video.blender.org']);
   assert.deepEqual(seed.mediaOrigins.slice().sort(), profile.origins.map(o => o.origin).sort(), 'seed origins == profile origins');
   for (const i of seed.items) for (const s of i.sources) assert.ok(!/archive\.org/.test(s.url), i.title);
 });
 
 test('open seed: approved items stream, every rendition is a source, unverified soundtrack stays metadata only', () => {
   const out = publish(seed);
-  assert.deepEqual(out.report.published.sort(), ['lori:apollo-11-restored-moonwalk', 'lori:elephants-dream', 'lori:tears-of-steel']);
+  assert.deepEqual(out.report.published.sort(), ['lori:apollo-11-restored-moonwalk', 'lori:big-buck-bunny', 'lori:elephants-dream', 'lori:sintel', 'lori:sprite-fright', 'lori:tears-of-steel']);
   assert.equal(out.report.metadataOnly.find(m => m.id === 'lori:the-apollo-11-mission').reason, 'RIGHTS_PENDING_REVIEW');
   const ed = JSON.parse(out.files.get('stream/movie/lori%3Aelephants-dream.json')).streams;
-  assert.equal(ed.length, 3);
+  assert.equal(ed.length, 4);
   const tos = JSON.parse(out.files.get('stream/movie/lori%3Atears-of-steel.json')).streams;
-  assert.deepEqual(tos[0].subtitles, [{ id: 'en', url: 'https://download.blender.org/demo/movies/ToS/subtitles/TOS-en.srt', lang: 'en' }]);
+  for (const s of tos) assert.deepEqual(s.subtitles.map(x => [x.lang, new URL(x.url).origin]), ['en', 'de', 'it', 'es'].map(l => [l, 'https://download.blender.org']));
   const bad = structuredClone(seed); bad.items[1].sources[0].subtitles = [{ url: 'https://evil.example/x.srt', lang: 'en' }, { url: 'https://download.blender.org/x.ass', lang: 'en' }];
   assert.equal(JSON.parse(publish(bad).files.get('stream/movie/lori%3Atears-of-steel.json')).streams[0].subtitles, undefined, 'off-origin or unknown sidecars are dropped');
 });
@@ -45,11 +47,19 @@ test('catalog: multi-source titles become independent candidates; subtitles carr
   assert.equal(byTitle['The Apollo 11 Mission'].availability, 'unavailable');
   const service = svc.createCatalogService([loaded.part]);
   const ed = service.candidates(byTitle['Elephants Dream'].workKey);
-  assert.equal(new Set(ed.map(c => c.stableSourceId)).size, 3, 'three distinct stable sources (fallback and quality)');
+  assert.equal(new Set(ed.map(c => c.stableSourceId)).size, 4, 'four distinct stable sources (fallback and quality)');
   assert.ok(ed.every(c => c.format === 'mp4'));
   assert.equal(service.candidates(byTitle['Apollo 11 Restored Moonwalk'].workKey).length, 3);
   const tos = service.candidates(byTitle['Tears of Steel'].workKey);
-  assert.deepEqual(tos[0].subtitles.map(s => [s.language, s.format]), [['en', 'srt']]);
+  assert.deepEqual(tos[0].subtitles.map(s => [s.language, s.format]), ['en', 'de', 'it', 'es'].map(l => [l, 'srt']));
+  assert.deepEqual(service.candidates(byTitle['Sprite Fright'].workKey)[0].subtitles.map(s => s.format), Array(4).fill('webvtt'));
+  // Two servers for both films; the best file is on the new one (trying the other server next is the resolver's rule).
+  for (const [title, first, second] of [['Elephants Dream', 'video.blender.org', 'download.blender.org'], ['Tears of Steel', 'video.blender.org', 'download.blender.org']]) {
+    const { ranked } = intelligentRank(service.candidates(byTitle[title].workKey), { prefs: DEFAULT_RANKING, health: new Map(), nowMs: 0, preferredAudio: [], individualEvidence: new Set(), providerPriority: new Map() }, { observations: new Map(), codecs: {}, lastGood: null });
+    assert.equal(new URL(ranked[0].url).hostname, first, title); assert.ok(ranked.some(c => new URL(c.url).hostname === second), title);
+  }
+  const capped = intelligentRank(service.candidates(byTitle['Sintel'].workKey), { prefs: { ...DEFAULT_RANKING, qualityCap: 720 }, health: new Map(), nowMs: 0, preferredAudio: [], individualEvidence: new Set(), providerPriority: new Map() }, { observations: new Map(), codecs: {}, lastGood: null });
+  assert.match(capped.ranked[0].url, /-720\.mp4$/, 'the 720p setting starts the 720p file');
   const closed = await svc.loadBundledCatalog({ files }, { allowTestSignature: true, approvedMediaOrigins: new Set(), sha256: sha256Text });
   assert.ok(closed.part.entries.every(e => e.availability === 'unavailable'), 'offline build: nothing playable');
 });
@@ -75,7 +85,9 @@ test('fetchSidecar: credentials omitted, redirects refused, size bounded, failur
   assert.equal(init.credentials, 'omit'); assert.equal(init.redirect, 'error');
   assert.equal(await sub.fetchSidecar('u', async () => ({ ok: false, headers: { get: () => null }, text: async () => '' })), null);
   assert.equal(await sub.fetchSidecar('u', async () => ({ ok: true, headers: { get: () => String(1e7) }, text: async () => '' })), null);
-  assert.equal(await sub.fetchSidecar('u', async () => { throw new TypeError('redirect'); }), null);
+  assert.equal(await sub.fetchSidecar('u', async () => { throw new TypeError('redirect'); }, 100, [1, 1]), null);
+  let n = 0; assert.equal((await sub.fetchSidecar('u', async (...a) => { if (++n < 3) throw new TypeError('reset'); return ok(...a); }, 100, [1, 1])).length, 1);
+  n = 0; assert.equal(await sub.fetchSidecar('u', async () => { n++; return { ok: false, headers: { get: () => null }, text: async () => '' }; }, 100, [1, 1]), null); assert.equal(n, 1, 'a refusal is final');
 });
 
 test('controller: a remote SRT is listed as a track, hidden until chosen, rendered from the media clock, gated by allowUrl', async () => {
@@ -98,4 +110,23 @@ test('controller: a remote SRT is listed as a track, hidden until chosen, render
   void blocked.start({ stableSourceId: 's', url: 'https://download.blender.org/v.mov', kind: 'vod', startPositionMs: null, externalSubtitle: { url: 'https://evil.example/s.srt', language: 'en' } });
   await clock.advance(10);
   assert.equal(loads.length, 1, 'an unapproved sidecar is never fetched');
+});
+
+test('controller: several subtitle languages; a file is fetched when chosen, switching clears the old text, a failed file can be retried', async () => {
+  const clock = fakeClock(), mock = strictAvPlay(clock, {}), loads = [], H = 'https://video.blender.org/'; let deFails = true;
+  const cue = t => sub.parseSidecar(`1\n00:00:02,000 --> 00:00:59,000\n${t}`);
+  const c = player.createSessionController(mock.av, { policy: { ...player.PROPOSED_POLICY }, scheduler: clock, allowUrl: u => u.startsWith(H),
+    loadSidecar: async u => { loads.push(u.split('/').pop()); return u.endsWith('de.vtt') && deFails ? null : cue(u.slice(-6, -4)); } });
+  const events = []; c.onEvent(e => { if (e.type === 'subtitle') events.push(e.text); });
+  const p = c.start({ stableSourceId: 's', url: H + 'v.mp4', kind: 'vod', startPositionMs: null, externalSubtitle: { url: H + 'en.vtt', language: 'en' },
+    moreSubtitles: [{ url: H + 'de.vtt', language: 'de' }, { url: 'https://evil.example/fr.vtt', language: 'fr' }, { url: H + 'it.vtt', language: 'it' }] });
+  await run(clock, mock, 5000); assert.equal((await p).ok, true);
+  const t = c.tracks().text; assert.deepEqual(t.map(x => x.label), ['en', 'de', 'it'], 'the unapproved file is not offered');
+  assert.deepEqual(loads, ['en.vtt']);
+  assert.equal(c.selectSubtitle(t[0].index), true); await run(clock, mock, 2000); assert.equal(events.at(-1), 'en');
+  assert.equal(c.selectSubtitle(t[2].index), true); assert.equal(events.at(-1), '', 'old language cleared at once');
+  await run(clock, mock, 2000); assert.equal(events.at(-1), 'it');
+  assert.equal(c.selectSubtitle(t[1].index), true); await run(clock, mock, 2000); assert.equal(events.at(-1), '');
+  deFails = false; c.selectSubtitle('off'); c.selectSubtitle(t[1].index); await run(clock, mock, 2000); assert.equal(events.at(-1), 'de');
+  assert.deepEqual(loads, ['en.vtt', 'it.vtt', 'de.vtt', 'de.vtt']);
 });

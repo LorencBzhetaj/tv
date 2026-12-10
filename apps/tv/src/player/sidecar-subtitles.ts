@@ -42,13 +42,17 @@ export function cueIndexAt(cues: readonly Cue[], t: number): number {
   return found >= 0 && t < cues[found]!.endMs ? found : -1;
 }
 
-/** Fetches one sidecar with credentials omitted, a timeout and a size bound. Null on any failure. */
-export async function fetchSidecar(url: string, fetcher: (u: string, init: RequestInit) => Promise<Response>, timeoutMs = 8000): Promise<Cue[] | null> {
+/** Fetches one sidecar with credentials omitted, a timeout and a size bound; a dropped connection is retried twice. Null on any failure. */
+export async function fetchSidecar(url: string, fetcher: (u: string, init: RequestInit) => Promise<Response>, timeoutMs = 8000, retryMs: readonly number[] = [1000, 3000]): Promise<Cue[] | null> {
+  for (const wait of retryMs) { const r = await once(url, fetcher, timeoutMs); if (r !== 'network') return r; await new Promise(done => setTimeout(done, wait)); }
+  const last = await once(url, fetcher, timeoutMs); return last === 'network' ? null : last;
+}
+async function once(url: string, fetcher: (u: string, init: RequestInit) => Promise<Response>, timeoutMs: number): Promise<Cue[] | null | 'network'> {
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     const res = await fetcher(url, { signal: ctl.signal, credentials: 'omit', redirect: 'error', cache: 'no-store' });
     if (!res.ok) return null;
     if (Number(res.headers.get('content-length') ?? '0') > SIDECAR_LIMITS.maxChars) return null;
     return parseSidecar(await res.text());
-  } catch { return null; } finally { clearTimeout(timer); }
+  } catch { return 'network'; } finally { clearTimeout(timer); }
 }

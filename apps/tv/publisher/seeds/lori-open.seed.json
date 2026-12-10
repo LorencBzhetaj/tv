@@ -1,56 +1,319 @@
 {
   "addonId": "lori-open",
   "name": "LORI Open",
-  "version": "0.1.0",
-  "description": "Package 2 (owner-approved 2026-12-09, group A): openly licensed films, each file verified individually; NASA titles for personal viewing in Albania (owner decision 2026-12-10). See docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md.",
-  "mediaOrigins": ["https://download.blender.org", "https://images-assets.nasa.gov"],
+  "version": "0.2.0",
+  "description": "Package 2 (owner-approved 2026-12-09, group A): openly licensed films, each file verified individually; video.blender.org added (owner decision 2026-12-10); NASA titles for personal viewing in Albania (owner decision 2026-12-10). See docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md.",
+  "mediaOrigins": [
+    "https://download.blender.org",
+    "https://video.blender.org",
+    "https://images-assets.nasa.gov"
+  ],
   "items": [
     {
       "providerRecordId": "elephants-dream",
-      "tmdb": null, "imdb": null, "type": "movie",
-      "title": "Elephants Dream", "year": 2006,
+      "tmdb": null,
+      "imdb": null,
+      "type": "movie",
+      "title": "Elephants Dream",
+      "year": 2006,
       "description": "Blender Foundation / Netherlands Media Art Institute open movie. Licence: Creative Commons Attribution 2.5 (creativecommons.org/licenses/by/2.5). (c) copyright 2006, Blender Foundation / Netherlands Media Art Institute / www.elephantsdream.org.",
-      "genres": ["Animation", "Science Fiction"], "poster": null,
-      "sources": [
-        { "url": "https://download.blender.org/ED/elephantsdream-1024-h264-st-aac.mov", "quality": "576p" },
-        { "url": "https://download.blender.org/ED/elephantsdream-720-h264-st-aac.mov", "quality": "360p" },
-        { "url": "https://download.blender.org/ED/elephantsdream-480-h264-st-aac.mov", "quality": null }
+      "genres": [
+        "Animation",
+        "Science Fiction"
       ],
-      "rights": { "status": "approved", "evidenceRef": "docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md#elephants-dream", "license": "CC-BY 2.5 (Blender Foundation / Netherlands Media Art Institute)" }
+      "poster": null,
+      "sources": [
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5-720.mp4",
+          "quality": "720p"
+        },
+        {
+          "url": "https://download.blender.org/ED/elephantsdream-1024-h264-st-aac.mov",
+          "quality": "576p"
+        },
+        {
+          "url": "https://download.blender.org/ED/elephantsdream-720-h264-st-aac.mov",
+          "quality": "360p"
+        },
+        {
+          "url": "https://download.blender.org/ED/elephantsdream-480-h264-st-aac.mov",
+          "quality": null
+        }
+      ],
+      "rights": {
+        "status": "approved",
+        "evidenceRef": "docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md#elephants-dream",
+        "license": "CC-BY 2.5 (Blender Foundation / Netherlands Media Art Institute)"
+      }
     },
     {
       "providerRecordId": "tears-of-steel",
-      "tmdb": null, "imdb": null, "type": "movie",
-      "title": "Tears of Steel", "year": 2012,
-      "description": "Blender Foundation open movie (Project Mango). Film: Creative Commons Attribution 3.0, (CC) Blender Foundation | mango.blender.org. Soundtrack: CC-BY-ND 3.0, (C) Joram Letwory - www.tearsofsteel.org. English subtitles from the Blender release.",
-      "genres": ["Science Fiction"], "poster": null,
-      "sources": [
-        { "url": "https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov", "quality": "720p",
-          "subtitles": [{ "url": "https://download.blender.org/demo/movies/ToS/subtitles/TOS-en.srt", "lang": "en" }] }
+      "tmdb": null,
+      "imdb": null,
+      "type": "movie",
+      "title": "Tears of Steel",
+      "year": 2012,
+      "description": "Blender Foundation open movie (Project Mango). Film: Creative Commons Attribution 3.0, (CC) Blender Foundation | mango.blender.org. Soundtrack: CC-BY-ND 3.0, (C) Joram Letwory - www.tearsofsteel.org. Subtitles (English, German, Italian, Spanish) from the Blender release.",
+      "genres": [
+        "Science Fiction"
       ],
-      "rights": { "status": "approved", "evidenceRef": "docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md#tears-of-steel", "license": "CC-BY 3.0 (film); soundtrack CC-BY-ND 3.0, Joram Letwory" }
+      "poster": null,
+      "sources": [
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/8533ea43-4271-4a57-9694-e9d0b35e1aa1-800.mp4",
+          "quality": "1080p",
+          "subtitles": [
+            {
+              "url": "https://download.blender.org/demo/movies/ToS/subtitles/TOS-en.srt",
+              "lang": "en"
+            },
+            {
+              "url": "https://download.blender.org/demo/movies/ToS/subtitles/TOS-de.srt",
+              "lang": "de"
+            },
+            {
+              "url": "https://download.blender.org/demo/movies/ToS/subtitles/TOS-it.srt",
+              "lang": "it"
+            },
+            {
+              "url": "https://download.blender.org/demo/movies/ToS/subtitles/TOS-es.srt",
+              "lang": "es"
+            }
+          ]
+        },
+        {
+          "url": "https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov",
+          "quality": "720p",
+          "subtitles": [
+            {
+              "url": "https://download.blender.org/demo/movies/ToS/subtitles/TOS-en.srt",
+              "lang": "en"
+            },
+            {
+              "url": "https://download.blender.org/demo/movies/ToS/subtitles/TOS-de.srt",
+              "lang": "de"
+            },
+            {
+              "url": "https://download.blender.org/demo/movies/ToS/subtitles/TOS-it.srt",
+              "lang": "it"
+            },
+            {
+              "url": "https://download.blender.org/demo/movies/ToS/subtitles/TOS-es.srt",
+              "lang": "es"
+            }
+          ]
+        },
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/8533ea43-4271-4a57-9694-e9d0b35e1aa1-720.mp4",
+          "quality": "720p",
+          "subtitles": [
+            {
+              "url": "https://download.blender.org/demo/movies/ToS/subtitles/TOS-en.srt",
+              "lang": "en"
+            },
+            {
+              "url": "https://download.blender.org/demo/movies/ToS/subtitles/TOS-de.srt",
+              "lang": "de"
+            },
+            {
+              "url": "https://download.blender.org/demo/movies/ToS/subtitles/TOS-it.srt",
+              "lang": "it"
+            },
+            {
+              "url": "https://download.blender.org/demo/movies/ToS/subtitles/TOS-es.srt",
+              "lang": "es"
+            }
+          ]
+        }
+      ],
+      "rights": {
+        "status": "approved",
+        "evidenceRef": "docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md#tears-of-steel",
+        "license": "CC-BY 3.0 (film); soundtrack CC-BY-ND 3.0, Joram Letwory"
+      }
+    },
+    {
+      "providerRecordId": "big-buck-bunny",
+      "tmdb": null,
+      "imdb": null,
+      "type": "movie",
+      "title": "Big Buck Bunny",
+      "year": 2008,
+      "description": "Blender Foundation open movie (Project Peach), 60 fps version. Licence: Creative Commons Attribution 3.0. (CC) Blender Foundation | www.bigbuckbunny.org. 60 fps version: bbb3d.renderfarming.net.",
+      "genres": [
+        "Animation",
+        "Comedy"
+      ],
+      "poster": null,
+      "sources": [
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/6402b77c-b61f-4a06-96ca-c8420a2becf4-1080.mp4",
+          "quality": "1080p"
+        },
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/6402b77c-b61f-4a06-96ca-c8420a2becf4-720.mp4",
+          "quality": "720p"
+        },
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/6402b77c-b61f-4a06-96ca-c8420a2becf4-480.mp4",
+          "quality": "480p"
+        }
+      ],
+      "rights": {
+        "status": "approved",
+        "evidenceRef": "docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md#big-buck-bunny",
+        "license": "CC-BY 3.0 (both versions, stated in the end credits)"
+      }
+    },
+    {
+      "providerRecordId": "sintel",
+      "tmdb": null,
+      "imdb": null,
+      "type": "movie",
+      "title": "Sintel",
+      "year": 2010,
+      "description": "Blender Foundation open movie (Project Durian). Licence: Creative Commons Attribution 3.0. (CC) Blender Foundation | www.sintel.org.",
+      "genres": [
+        "Animation",
+        "Fantasy"
+      ],
+      "poster": null,
+      "sources": [
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-818.mp4",
+          "quality": "1080p"
+        },
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-720.mp4",
+          "quality": "720p"
+        },
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-480.mp4",
+          "quality": "480p"
+        }
+      ],
+      "rights": {
+        "status": "approved",
+        "evidenceRef": "docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md#sintel",
+        "license": "CC-BY 3.0 (stated in the end credits)"
+      }
+    },
+    {
+      "providerRecordId": "sprite-fright",
+      "tmdb": null,
+      "imdb": null,
+      "type": "movie",
+      "title": "Sprite Fright",
+      "year": 2021,
+      "description": "Blender Studio open movie, rated PG-13 by its makers. Licence: Creative Commons Attribution 4.0. (c) Blender Foundation | studio.blender.org. Subtitles in English, German, Italian and Spanish from Blender.",
+      "genres": [
+        "Animation",
+        "Comedy",
+        "Horror"
+      ],
+      "poster": null,
+      "sources": [
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/a69d68a5-a0e0-4a80-9d66-49f093c97aaf-804.mp4",
+          "quality": "1080p",
+          "subtitles": [
+            {
+              "url": "https://video.blender.org/object-storage/captions/541aac20-a387-4d4b-be46-fd722b33fe58-en.vtt",
+              "lang": "en"
+            },
+            {
+              "url": "https://video.blender.org/object-storage/captions/a74c1276-c780-41c7-aeaf-8dda07d7de83-de.vtt",
+              "lang": "de"
+            },
+            {
+              "url": "https://video.blender.org/object-storage/captions/904c5653-d7b0-4151-97c8-63d53abf1abe-it.vtt",
+              "lang": "it"
+            },
+            {
+              "url": "https://video.blender.org/object-storage/captions/ab6dcad5-ae98-4edc-8635-a04fdb1c2fd2-es.vtt",
+              "lang": "es"
+            }
+          ]
+        },
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/a69d68a5-a0e0-4a80-9d66-49f093c97aaf-720.mp4",
+          "quality": "720p",
+          "subtitles": [
+            {
+              "url": "https://video.blender.org/object-storage/captions/541aac20-a387-4d4b-be46-fd722b33fe58-en.vtt",
+              "lang": "en"
+            },
+            {
+              "url": "https://video.blender.org/object-storage/captions/a74c1276-c780-41c7-aeaf-8dda07d7de83-de.vtt",
+              "lang": "de"
+            },
+            {
+              "url": "https://video.blender.org/object-storage/captions/904c5653-d7b0-4151-97c8-63d53abf1abe-it.vtt",
+              "lang": "it"
+            },
+            {
+              "url": "https://video.blender.org/object-storage/captions/ab6dcad5-ae98-4edc-8635-a04fdb1c2fd2-es.vtt",
+              "lang": "es"
+            }
+          ]
+        }
+      ],
+      "rights": {
+        "status": "approved",
+        "evidenceRef": "docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md#sprite-fright",
+        "license": "CC-BY 4.0 (stated in the end credits)"
+      }
     },
     {
       "providerRecordId": "apollo-11-restored-moonwalk",
-      "tmdb": null, "imdb": null, "type": "movie",
-      "title": "Apollo 11 Restored Moonwalk", "year": 2009,
+      "tmdb": null,
+      "imdb": null,
+      "type": "movie",
+      "title": "Apollo 11 Restored Moonwalk",
+      "year": 2009,
       "description": "NASA restoration of the Apollo 11 lunar surface broadcast (NASA ID KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795). US government work; NASA media usage guidelines apply (no endorsement implied). Courtesy NASA.",
-      "genres": ["Documentary"], "poster": null,
-      "sources": [
-        { "url": "https://images-assets.nasa.gov/video/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795~large.mp4", "quality": "720p" },
-        { "url": "https://images-assets.nasa.gov/video/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795~medium.mp4", "quality": "720p" },
-        { "url": "https://images-assets.nasa.gov/video/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795~orig.mp4", "quality": "720p" }
+      "genres": [
+        "Documentary"
       ],
-      "rights": { "status": "approved", "evidenceRef": "docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md#apollo-11-restored-moonwalk", "license": "NASA media usage guidelines; personal viewing in Albania from NASA's own server" }
+      "poster": null,
+      "sources": [
+        {
+          "url": "https://images-assets.nasa.gov/video/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795~large.mp4",
+          "quality": "720p"
+        },
+        {
+          "url": "https://images-assets.nasa.gov/video/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795~medium.mp4",
+          "quality": "720p"
+        },
+        {
+          "url": "https://images-assets.nasa.gov/video/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795~orig.mp4",
+          "quality": "720p"
+        }
+      ],
+      "rights": {
+        "status": "approved",
+        "evidenceRef": "docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md#apollo-11-restored-moonwalk",
+        "license": "NASA media usage guidelines; personal viewing in Albania from NASA's own server"
+      }
     },
     {
       "providerRecordId": "the-apollo-11-mission",
-      "tmdb": null, "imdb": null, "type": "movie",
-      "title": "The Apollo 11 Mission", "year": 1999,
+      "tmdb": null,
+      "imdb": null,
+      "type": "movie",
+      "title": "The Apollo 11 Mission",
+      "year": 1999,
       "description": "NASA KSC programme (NASA ID KSC-19990712-MH-NAS01-0001-The_Apollo_11_Mission-B_3351). Metadata only: the soundtrack (music) rights are not verified.",
-      "genres": ["Documentary"], "poster": null,
+      "genres": [
+        "Documentary"
+      ],
+      "poster": null,
       "sources": [],
-      "rights": { "status": "pending-review", "evidenceRef": null, "license": "US government work (NASA); soundtrack unverified" }
+      "rights": {
+        "status": "pending-review",
+        "evidenceRef": null,
+        "license": "US government work (NASA); soundtrack unverified"
+      }
     }
   ]
 }
