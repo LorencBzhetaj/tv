@@ -130,3 +130,30 @@ test('controller: several subtitle languages; a file is fetched when chosen, swi
   deFails = false; c.selectSubtitle('off'); c.selectSubtitle(t[1].index); await run(clock, mock, 2000); assert.equal(events.at(-1), 'de');
   assert.deepEqual(loads, ['en.vtt', 'it.vtt', 'de.vtt', 'de.vtt']);
 });
+
+test('the quality setting on the real films, through the engine and its real stores: 720p, 1080p, automatic, and a failed 1080p', async () => {
+  const pb = await loadTs('src/app/playback.ts'), { createStores } = await loadTs('src/storage/stores.ts'), { MemoryStore } = await loadTs('src/storage/kv.ts');
+  const loaded = await svc.loadBundledCatalog({ files: Object.fromEntries(publish(seed).files) }, { allowTestSignature: true, approvedMediaOrigins: new Set(seed.mediaOrigins), sha256: sha256Text });
+  const catalog = svc.createCatalogService([loaded.part]), stores = createStores(new MemoryStore());
+  // Frame sizes as the TV reported them (2026-12-10); the controller is a stand-in, everything above it is the app's own code.
+  const size = { '1080p': { 'Sprite Fright': 804, 'Tears of Steel': 800, 'Sintel': 818, 'Big Buck Bunny': 1080 }, '720p': { 'Sprite Fright': 720, 'Tears of Steel': 534, 'Sintel': 720, 'Big Buck Bunny': 720 } };
+  let nowMs = Date.parse('2026-12-10T05:00:00Z'), opens = [], track = [], broken = false, title = '';
+  const label = url => { const s = seed.items.find(i => i.title === title).sources.find(x => x.url === url); assert.ok(s, url); return s.quality; };
+  const controller = { start: async r => { const q = label(r.url); opens.push(q); if (broken && q === '1080p') return { ok: false, failure: 'NATIVE_ERROR', code: 'x' };
+      track = [{ type: 'VIDEO', index: 0, extra_info: JSON.stringify({ fourCC: 'H264', Width: '1920', Height: String(size[q][title]), Bit_rate: '3000000' }) }]; return { ok: true, generation: 1 }; },
+    onEvent: () => () => {}, videoTrack: () => track, release: async () => 'released' };
+  const engine = pb.createPlaybackEngine({ controller, catalog, stores, profileId: () => 'default', mediaOrigins: new Set(seed.mediaOrigins), preflight: { check: async url => ({ ok: true, url, kind: 'file', checkedUris: 1 }) }, nowMs: () => nowMs });
+  const play = async cap => {
+    await stores.ranking.put('default', { ...(await stores.ranking.get('default')), qualityCap: cap }); opens = [];
+    const out = await engine.play(catalog.entries.find(e => e.title === title).workKey, 0); assert.equal(out.kind, 'playing', `${title} ${cap}`);
+    await new Promise(r => setTimeout(r, 5)); nowMs += 60000; return opens;
+  };
+  for (title of ['Sprite Fright', 'Tears of Steel', 'Sintel', 'Big Buck Bunny']) {
+    for (const [cap, want] of [[720, '720p'], [1080, '1080p'], [null, '1080p'], [720, '720p'], [720, '720p'], [1080, '1080p']]) assert.deepEqual(await play(cap), [want], `${title} at ${cap ?? 'automatic'}`);
+  }
+  title = 'Sprite Fright'; broken = true;
+  assert.deepEqual(await play(1080), ['1080p', '720p'], 'a failing 1080p file falls back');
+  assert.deepEqual(await play(1080), ['720p'], 'and is not opened again straight away');
+  broken = false; nowMs += 2 * 3600000;
+  assert.deepEqual(await play(1080), ['1080p'], 'it returns once healthy');
+});
