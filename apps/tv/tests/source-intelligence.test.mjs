@@ -113,3 +113,12 @@ test('playback engine learns: measured height and codec stored, codec success co
   await assert.rejects(stores.learning.lastGood('../x', key), /INVALID_PROFILE/);
   const stopping = engine.stop(); await run(clock, mock, 1000); assert.equal(await stopping, 'released');
 });
+
+test('a transient failure does not keep a title on a lower rendition: the better proven source returns after an hour', () => {
+  const a = cand('a', { q: '1080p' }), b = cand('b', { q: '720p' });
+  const h = failedAt => new Map([['a', { stableSourceId: 'a', lastSuccessAt: '2026-12-05T08:00:00Z', lastFailureAt: failedAt, lastFailureClass: 'NATIVE_ERROR', failures: [failedAt] }], ['b', { stableSourceId: 'b', lastSuccessAt: '2026-12-05T11:30:00Z', lastFailureAt: null, lastFailureClass: null, failures: [] }]]);
+  const rank = (at, prefs) => ids(I.intelligentRank([a, b], base({ health: h(at), prefs }), intel({ lastGood: 'b' })));
+  assert.deepEqual(rank('2026-12-05T11:30:00Z'), ['b', 'a'], 'failed half an hour ago: stay on the source that works');
+  assert.deepEqual(rank('2026-12-05T10:30:00Z'), ['a', 'b'], 'healthy again: back to the better quality');
+  assert.deepEqual(rank('2026-12-05T10:30:00Z', { qualityCap: 720 }), ['b', 'a'], 'never above the viewer\'s cap');
+});

@@ -1,0 +1,183 @@
+--- play 2026-12-10T02:23:29.698Z
+{
+ "start": {
+  "label": "Play",
+  "ok": true,
+  "ms": 5804,
+  "opens": [
+   "elephantsdream-1024-h264-st-aac.mov"
+  ],
+  "status": "Preparing…"
+ },
+ "info": [
+  "AUDIO {\"language\":\"eng\",\"channels\":\"2\",\"sample_rate\":\"48000\",\"bit_rate\":\"192165\",\"fourCC\":\"audio/mpeg\"}",
+  "VIDEO {\"fourCC\":\"video/x-h264\",\"Width\":\"1024\",\"Height\":\"576\",\"Bit_rate\":\"3798310\"}"
+ ],
+ "ready": {
+  "ok": true,
+  "ms": 2837
+ },
+ "advanced": 5003,
+ "stop": {
+  "ok": true,
+  "ms": 1,
+  "native": "NONE"
+ },
+ "details": "No artwork\nElephants Dream\n\n2006 · Animation · Science Fiction\n\nBlender Foundation / Netherlands Media Art Institute open movie. Licence: Creative Commons Attribution 2.5 (creativecommons.org/licenses/by/2.5). (c) copyright 2006, Blender Foundation / Netherlands Media Art Institute / www.elephantsdream.org.\n\nPlay\nAdd to Watchlist\nSources (3)",
+ "pass": true
+}
+--- controls 2026-12-10T02:23:45.331Z
+{
+ "start": {
+  "label": "Play",
+  "ok": true,
+  "ms": 2209,
+  "opens": [
+   "elephantsdream-1024-h264-st-aac.mov"
+  ],
+  "status": "Preparing…"
+ },
+ "fwd": [
+  {
+   "from": 3039,
+   "to": 13046,
+   "ms": 8,
+   "ok": true
+  },
+  {
+   "from": 13046,
+   "to": 23416,
+   "ms": 4,
+   "ok": true
+  }
+ ],
+ "back": {
+  "from": 24479,
+  "to": 15416,
+  "ms": 25,
+  "ok": true
+ },
+ "pause": {
+  "p": {
+   "state": "PAUSED",
+   "t": 16646
+  },
+  "q": {
+   "state": "PAUSED",
+   "t": 16646
+  }
+ },
+ "resumed": {
+  "state": "PLAYING",
+  "t": 19495
+ },
+ "audioDisabled": true,
+ "at": 19496,
+ "stop": {
+  "ok": true,
+  "ms": 0,
+  "native": "NONE"
+ },
+ "pass": true
+}
+--- subtitles 2026-12-10T02:24:03.103Z
+{
+ "start": {
+  "label": "Play",
+  "ok": true,
+  "ms": 2861,
+  "opens": [
+   "tears_of_steel_720p.mov"
+  ],
+  "status": "Preparing…"
+ },
+ "info": [
+  "AUDIO {\"language\":\"eng\",\"channels\":\"2\",\"sample_rate\":\"44100\",\"bit_rate\":\"191999\",\"fourCC\":\"audio/mpeg\"}",
+  "VIDEO {\"fourCC\":\"video/x-h264\",\"Width\":\"1280\",\"Height\":\"534\",\"Bit_rate\":\"3857014\"}"
+ ],
+ "enabled": true,
+ "off": "Subtitles: Off",
+ "on": "Subtitles: en",
+ "seen": [
+  {
+   "t": 23040,
+   "c": "You're a jerk, Thom."
+  },
+  {
+   "t": 25056,
+   "c": "Look Celia, we have to follow our passions;"
+  },
+  {
+   "t": 27068,
+   "c": "...you have your robotics, and I just want to be awesome in space."
+  },
+  {
+   "t": 31093,
+   "c": "Why don't you just admit that you're freaked out by my robot hand?"
+  }
+ ],
+ "offAgain": [
+  "Subtitles: Off",
+  ""
+ ],
+ "stop": {
+  "ok": true,
+  "ms": 213,
+  "native": "NONE"
+ },
+ "pass": true
+}
+--- cancel 2026-12-10T02:24:38.449Z
+{
+ "runs": [
+  {
+   "d": 0,
+   "s": "NONE",
+   "closed": true,
+   "ms": 0,
+   "after": "NONE",
+   "open": false
+  },
+  {
+   "d": 100,
+   "s": "NONE",
+   "closed": true,
+   "ms": 0,
+   "after": "PLAYING",
+   "open": false
+  },
+  {
+   "d": 400,
+   "s": "PLAYING",
+   "closed": true,
+   "ms": 0,
+   "after": "NONE",
+   "open": false
+  },
+  {
+   "d": 900,
+   "s": "IDLE",
+   "closed": true,
+   "ms": 0,
+   "after": "NONE",
+   "open": false
+  },
+  {
+   "d": 1500,
+   "s": "PLAYING",
+   "closed": true,
+   "ms": 0,
+   "after": "NONE",
+   "open": false
+  },
+  {
+   "d": 3000,
+   "s": "PLAYING",
+   "closed": true,
+   "ms": 0,
+   "after": "NONE",
+   "open": false
+  }
+ ],
+ "pass": false
+}

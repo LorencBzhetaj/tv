@@ -1,0 +1,74 @@
+--- fallback 2026-12-10T02:25:14.589Z
+{
+ "start": {
+  "ok": true,
+  "ms": 10103
+ },
+ "statuses": [
+  "Preparing…",
+  "Trying source 2 of 3…"
+ ],
+ "opens": [
+  "lori-missing-file.mov",
+  "elephantsdream-720-h264-st-aac.mov"
+ ],
+ "at": {
+  "state": "PLAYING",
+  "t": 5513
+ },
+ "info": [
+  "AUDIO {\"language\":\"eng\",\"channels\":\"2\",\"sample_rate\":\"48000\",\"bit_rate\":\"192165\",\"fourCC\":\"audio/mpeg\"}",
+  "VIDEO {\"fourCC\":\"video/x-h264\",\"Width\":\"720\",\"Height\":\"405\",\"Bit_rate\":\"1667284\"}"
+ ],
+ "stop": {
+  "ok": true,
+  "ms": 0,
+  "native": "NONE"
+ },
+ "pass": true
+}
+--- quality 2026-12-10T02:25:31.365Z
+{
+ "pass": false,
+ "selects": []
+}
+--- resume 2026-12-10T02:25:32.146Z
+{
+ "start": {
+  "label": "Play",
+  "ok": true,
+  "ms": 1772,
+  "opens": [
+   "elephantsdream-720-h264-st-aac.mov"
+  ],
+  "status": "Preparing…"
+ },
+ "left": 65477,
+ "stop": {
+  "ok": true,
+  "ms": 429,
+  "native": "NONE"
+ },
+ "continueRail": [
+  "rail-continue-0:Elephants Dream",
+  "rail-continue-1:Tears of Steel",
+  "rail-continue-2:LORI Test Series [Test]",
+  "rail-continue-3:LORI Track Test"
+ ],
+ "again": {
+  "label": "Continue 00:55",
+  "ok": true,
+  "ms": 2492,
+  "opens": [
+   "elephantsdream-720-h264-st-aac.mov"
+  ],
+  "status": "Preparing…"
+ },
+ "at": 55568,
+ "stop2": {
+  "ok": true,
+  "ms": 224,
+  "native": "NONE"
+ },
+ "pass": true
+}

@@ -23,7 +23,7 @@ export interface Intelligence {
   /** Last stableSourceId that played this title for this profile. */
   lastGood: string | null;
 }
-export const LEARNING_LIMITS = Object.freeze({ codecFailThreshold: 2, mismatchRatio: 1.4, maxCodecs: 16 });
+export const LEARNING_LIMITS = Object.freeze({ codecFailThreshold: 2, mismatchRatio: 1.4, maxCodecs: 16, retryBetterMs: 3600000 });
 
 // A token may be followed by digits ("DDP5.1", "x265") but not glued inside a word.
 const tok = (alts: string) => new RegExp(`(?<![a-z0-9])(?:${alts})(?![a-z])`, 'i');
@@ -112,7 +112,13 @@ export function intelligentRank(candidates: readonly Candidate[], base: RankingI
   const codecsOf = (c: Candidate) => { const o = intel.observations.get(c.stableSourceId)?.codec; return o ? [o] : codecHints(c); };
   const blocked = (c: Candidate) => (codecsOf(c).some(k => codecBlocked(intel.codecs, k)) ? 1 : 0);
   const demoted = (c: Candidate) => (recentFailures(base.health.get(c.stableSourceId), base.nowMs) >= 3 ? 1 : 0);
-  const sticky = (c: Candidate) => (intel.lastGood === c.stableSourceId && !demoted(c) && !blocked(c) ? 0 : 1);
+  // The last good source stays first, except when a better one that has already played here is healthy again:
+  // otherwise one transient failure kept a title on a lower rendition for good (TV run 2026-12-10).
+  const heightOf = (c: Candidate) => { const h = intel.observations.get(c.stableSourceId)?.height ?? LABEL_HEIGHT[(c.qualityLabel ?? '').toLowerCase()] ?? 0; return base.prefs.qualityCap !== null && h > base.prefs.qualityCap ? 0 : h; };
+  const proven = (c: Candidate) => { const h = base.health.get(c.stableSourceId); const failedAt = h?.failures.at(-1); return !!h?.lastSuccessAt && (!failedAt || base.nowMs - Date.parse(failedAt) > LEARNING_LIMITS.retryBetterMs) && !demoted(c) && !blocked(c); };
+  const last = candidates.find(c => c.stableSourceId === intel.lastGood);
+  const superseded = !!last && candidates.some(c => c !== last && proven(c) && heightOf(c) > heightOf(last));
+  const sticky = (c: Candidate) => (c === last && !superseded && !demoted(c) && !blocked(c) ? 0 : 1);
   const mismatch = (c: Candidate) => (labelMismatch(c, intel.observations.get(c.stableSourceId)) ? 1 : 0);
   const ordered = [...baseOrder].sort((a, b) =>
     demoted(a) - demoted(b) || blocked(a) - blocked(b) || sticky(a) - sticky(b) || pos.get(a.stableSourceId)! - pos.get(b.stableSourceId)!);

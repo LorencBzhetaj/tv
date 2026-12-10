@@ -68,7 +68,7 @@ for (;;) {
   }
   let r = null;
   try {
-    r = cdp(`(() => { const P = window.__psoak; return P ? { running: P.running, fails: P.fails, total: P.rows.length, rows: P.rows.slice(${saved}) } : null; })()`);
+    r = cdp(`(() => { const P = window.__psoak; return P ? { running: P.running, fails: P.fails, errors: (P.errors || []).slice(-50), total: P.rows.length, rows: P.rows.slice(${saved}) } : null; })()`);
   } catch (e) {
     misses++;
     log(`inspector read failed (${misses}): ${String(e.stderr || e.message).split('\n').find(l => /Error|timeout|closed/.test(l)) ?? 'error'}`);
@@ -83,7 +83,7 @@ for (;;) {
   misses = 0;
   if (!r) { status.state = 'no-run-in-page'; writeStatus(); log('page has no phase run (app relaunched or reloaded?)'); process.exit(4); }
   if (r.rows.length) { fs.appendFileSync(rowsFile, r.rows.map(x => JSON.stringify(x)).join('\n') + '\n'); saved += r.rows.length; }
-  Object.assign(status, { savedRows: saved, fails: r.fails, pageRows: r.total, state: r.running ? 'running' : 'done', lastBatchAt: new Date().toISOString() });
+  Object.assign(status, { savedRows: saved, fails: r.fails, errors: r.errors, pageRows: r.total, state: r.running ? 'running' : 'done', lastBatchAt: new Date().toISOString() });
   writeStatus();
   log(`batch: +${r.rows.length} rows (saved ${saved}/${r.total}), fails ${r.fails}`);
   if (!r.running) { status.endedAt = new Date().toISOString(); writeStatus(); log('run complete'); break; }

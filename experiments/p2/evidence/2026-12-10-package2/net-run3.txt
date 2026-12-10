@@ -1,0 +1,37 @@
+--- finish 2026-12-10T02:26:29.602Z
+{
+ "start": {
+  "label": "Continue 00:45",
+  "ok": true,
+  "ms": 2296,
+  "opens": [
+   "elephantsdream-720-h264-st-aac.mov"
+  ],
+  "status": "Preparing…"
+ },
+ "near": {
+  "state": "PLAYING",
+  "t": 645776
+ },
+ "ended": {
+  "ok": true,
+  "ms": 12070
+ },
+ "after": "Play",
+ "again": {
+  "label": "Play",
+  "ok": true,
+  "ms": 3424,
+  "opens": [
+   "elephantsdream-720-h264-st-aac.mov"
+  ],
+  "status": "Preparing…"
+ },
+ "at": 507,
+ "stop": {
+  "ok": true,
+  "ms": 0,
+  "native": "NONE"
+ },
+ "pass": true
+}

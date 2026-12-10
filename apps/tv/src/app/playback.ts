@@ -45,7 +45,8 @@ export function createPlaybackEngine(o: {
   nowMs?: () => number; onStatus?: (s: ResolveStatus) => void; onEvent?: (e: SessionEvent) => void;
 }) {
   const mediaOrigins = o.mediaOrigins ?? new Set<string>();
-  const opener = withPreflight(o.controller, o.preflight ?? null);
+  let epoch = 0;
+  const opener = withPreflight(o.controller, o.preflight ?? null, () => epoch);
   const watchdog = o.preflight ? createLiveWatchdog({ preflight: o.preflight, onViolation: r => { void o.controller.release().then(() => o.onPolicyStop?.(r)); } }) : null;
   const remote = (u: string) => { try { const p = new URL(u).protocol; return p !== 'file:' && p !== 'blob:' && p !== 'data:'; } catch { return false; } };
   const nowMs = o.nowMs ?? (() => Date.now());
@@ -119,7 +120,6 @@ export function createPlaybackEngine(o: {
 
   // Back can arrive while play() is still in its async preparation (stores, learning): stop() bumps the
   // epoch so a cancelled play never starts the player afterwards, and a start that raced past is released.
-  let epoch = 0;
   const cancelled = (): ResolveOutcome => ({ kind: 'unavailable', message: 'CANCELLED', reasons: [], offers: [] });
   return {
     async play(workKey: WorkKey, startMs: number): Promise<ResolveOutcome> {

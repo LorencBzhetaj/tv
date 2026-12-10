@@ -111,12 +111,17 @@ export type MediaPreflight = ReturnType<typeof createMediaPreflight>;
  * Wraps a session controller so every remote URL passes the preflight before AVPlay opens it; the
  * player then opens the checked final URL. Without a preflight (network gate closed in this build)
  * remote URLs are refused. Packaged relative paths and local file URIs pass through unchanged.
+ * The check is asynchronous, so a Back (`epoch` changes) or a newer start during it cancels the open: without
+ * this the film started behind the closed player (TV run 2026-12-10, Back 100 ms after Play).
  */
-export function withPreflight<C extends { start(r: { url: string }): Promise<unknown> }>(controller: C, preflight: MediaPreflight | null): C {
+export function withPreflight<C extends { start(r: { url: string }): Promise<unknown> }>(controller: C, preflight: MediaPreflight | null, epoch: () => number = () => 0): C {
+  let starts = 0;
   const remote = (url: string) => { try { const p = new URL(url).protocol; return p !== 'file:' && p !== 'blob:' && p !== 'data:'; } catch { return false; } };
   const start = async (request: Parameters<C['start']>[0]) => {
+    const mine = ++starts, at = epoch();
     if (!remote(request.url)) return controller.start(request);
     const r = preflight ? await preflight.check(request.url) : { ok: false as const, reason: 'NETWORK_GATE_CLOSED' as const };
+    if (mine !== starts || at !== epoch()) return { ok: false, failure: 'CANCELLED', code: 'released-during-preflight' };
     if (!r.ok) return { ok: false, failure: 'OPEN_FAILED', code: `preflight:${r.reason}` };
     return controller.start({ ...request, url: r.url });
   };

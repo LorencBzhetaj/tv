@@ -110,3 +110,16 @@ test('live watchdog: a playlist that later points off-policy stops playback; tra
   down = false; seg = `${X}/s2.ts`; await run();
   assert.deepEqual(violations, ['CHILD_ORIGIN']); assert.equal(w.active(), false); assert.equal(timers.length, 0, 'no further checks after stopping');
 });
+
+test('withPreflight: Back or a newer start during the check cancels the open (TV run 2026-12-10)', async () => {
+  const { withPreflight } = await loadTs('src/net/media-preflight.ts');
+  const opened = []; const ctl = { start: async r => { opened.push(r.url); return { ok: true, generation: 1 }; } };
+  let epoch = 0; const release = [];
+  const slow = { check: url => new Promise(r => release.push(() => r({ ok: true, url, kind: 'file', checkedUris: 1 }))) };
+  const w = withPreflight(ctl, slow, () => epoch);
+  const back = w.start({ url: `${A}/1.mp4` }); epoch++; release[0]();
+  assert.deepEqual(await back, { ok: false, failure: 'CANCELLED', code: 'released-during-preflight' });
+  const first = w.start({ url: `${A}/2.mp4` }), second = w.start({ url: `${A}/3.mp4` }); release[1](); release[2]();
+  assert.equal((await first).failure, 'CANCELLED'); assert.equal((await second).ok, true);
+  assert.deepEqual(opened, [`${A}/3.mp4`]);
+});

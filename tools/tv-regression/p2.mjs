@@ -217,6 +217,34 @@ const T = {
       P.running = false;
     })();
     return 'started';`,
+  // Online soak (package 2): real Blender titles in turn, 90 s each with one seek. Row: [s, title 0/1, start ms, media ms advanced
+  // in 70 s of playback, close ms, heap MB, native opens, 1 if the film ended]. Failures keep a reason in P.errors.
+  onlineCycles: `
+    if (window.__psoak && window.__psoak.running) return 'already running';
+    const A = webapis.avplay, P = window.__psoak = { running: true, started: Date.now(), rows: [], fails: 0, errors: [], opens: 0 };
+    if (!A.__count) { const o = A.open; A.open = function (...x) { window.__psoak.opens++; return o.apply(A, x); }; A.__count = 1; }
+    (async () => {
+      const until = Date.now() + Number(window.__soakMs || 1200000), titles = ['Elephants Dream', 'Tears of Steel'];
+      for (let i = 0; Date.now() < until && P.running; i++) {
+        const at = Math.round((Date.now() - P.started) / 1000), err = why => { P.fails++; P.errors.push([at, i % 2, why, H.pstatus(), H.nat().state]); };
+        try {
+          await H.openDetails(titles[i % 2]); H.$('details-primary').focus(); P.opens = 0;
+          const t0 = performance.now(); await H.press('ok', 1, 0);
+          const s = await H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 500, 60000, 50), startMs = Math.round(performance.now() - t0);
+          if (!s.ok) err('start'); else {
+            await H.waitFor(() => !H.$('player-forward10').disabled, 20000, 50); await H.sleep(12000); H.$('player-forward10').focus(); await H.press('ok', 1, 5000);
+            let adv = 0, last = H.nat().t; const p0 = performance.now(); while (performance.now() - p0 < 70000 && H.playerOpen()) { await H.sleep(1000); const t = H.nat().t; if (t > last && t - last < 3000) adv += t - last; last = t; }
+            const ended = !H.playerOpen(), c0 = performance.now(); if (!ended) await H.press('back', 1, 0); const c = await H.waitFor(() => !H.playerOpen(), 15000, 10);
+            if (!c.ok) err('close'); else P.rows.push([at, i % 2, startMs, Math.round(adv), Math.round(performance.now() - c0), H.mem(), P.opens, ended ? 1 : 0]);
+            if (!ended && adv < 60000) err('stalled ' + Math.round(adv));
+          }
+          if (H.playerOpen()) { await H.press('back', 1, 0); await H.waitFor(() => !H.playerOpen(), 15000, 50); }
+        } catch (e) { err('throw ' + (e && e.message)); }
+        await H.sleep(500); await H.press('back');
+      }
+      P.running = false;
+    })();
+    return 'started';`,
   // Step split inside press→open (M1): overlay shown, IndexedDB transactions, last tx→open gap, promise micro-bench.
   stepCycles: `
     if (window.__psoak && window.__psoak.running) return 'already running';
@@ -259,7 +287,7 @@ const T = {
 for (const name of tests) {
   const [id, arg] = name.split('=');
   const body = T[id]; if (!body) { console.log(`--- ${id}: unknown`); continue; }
-  const set = arg ? (id === 'cycles' ? `window.__cycles=${Number(arg)};` : (id === 'soakStart' || id === 'detachedCycles' || id === 'phaseCycles' || id === 'stepCycles') ? `window.__soakMs=${Number(arg)};` : '') : '';
+  const set = arg ? (id === 'cycles' ? `window.__cycles=${Number(arg)};` : (id === 'soakStart' || id === 'detachedCycles' || id === 'phaseCycles' || id === 'onlineCycles' || id === 'stepCycles') ? `window.__soakMs=${Number(arg)};` : '') : '';
   const expr = `(async () => { ${prelude} ${set} try { ${body} } catch (e) { return 'THROW ' + (e && (e.stack || e.message || e)); } })()`;
   const out = execFileSync('node', ['cdp.mjs', port, expr], { encoding: 'utf8', maxBuffer: 1 << 24 });
   console.log(`--- ${id}\n${out.trim()}`);
