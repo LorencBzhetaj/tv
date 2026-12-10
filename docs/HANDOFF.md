@@ -1,5 +1,19 @@
 # LORI TV — Agent handoff
 
+## Package 2: real online content plays in LORI TV Dev, 2026-12-10
+
+- **Installed:** networked LORI TV Dev, built at 9102cfc, sha256 `bf36f4c2…d47f` (the one P2-5 install, now used). One open origin: `download.blender.org`. Rollback: `apps/tv/Build/rollback/LORITVDev-ec92d40-offline.wgt` (sha256 `0ce8266a…71de`).
+- **Titles:** Elephants Dream (3 sources) and Tears of Steel (1 source, English SRT). Rights, files and credits: `docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md`. Internet Archive excluded (redirects to unapproved servers). NASA stays metadata only until the owner decides on rights outside the US.
+- **PASS on the TV with online playback** (`experiments/p2/evidence/2026-12-10-package2/`): play, seek, pause, resume, Continue Watching, watch to the end, rewatch, SRT subtitles, automatic fallback. In the fallback test the first address was changed to a missing file, so AVPlay got a real 404; the second source played 10.1 s after Play.
+- **FAIL on the TV, fixed in 408660f, not installed:** Back about 0.1 s after Play closed the player, but the film started behind it.
+- **Also fixed in 408660f, not installed:** one temporary failure kept a title on a lower-quality source.
+- **Correction:** ee650dc said offline recovery worked. It could not start: the resolver never learned it was offline, and failures during playback were dropped. Fixed in 9102cfc (installed) and tested through the real player view. Not yet tested with a real Wi-Fi loss.
+- **Not testable with the approved titles:** audio switching (one track each), the 720p/1080p quality cap (nothing above 720p), fallback across different servers.
+- **Running:** the 2-hour online soak (`soak-2h/`), on the installed build.
+- **Parallel research:** Competitive-03 and Content-Ecosystem-02, outside the repo in `C:\Users\Krris\lori-research\competitive-03\`.
+- **Waiting on the owner:** one more install for the two fixes; a Wi-Fi loss test; NASA rights; TMDB terms (P2-4).
+- **Tests:** 508 TV + 12 + 10 + 25 + 18, 0 failures. Nothing pushed; production and VPS untouched.
+
 ## DEC-24 experiment done; approval package 2 waiting, 2026-12-09
 
 - **DEC-24 lab (owner-approved, `LoriShk001.LORIShakaLab` 0.2.0 only), done and rolled back to offline 0.1.0:** no security blocker. N4, N6 and N9 PASS; N8b recovery PASS; N2 shows no CORS enforcement for the `<access>` origin. N1: Shaka plays real HTTPS HLS (startup 3.8–5.9 s, bound by the origin's 1.3 MB TS segments). N7: 234/234 cycles OK, but +22 MB heap retention, so Shaka stays out of Dev. AVPlay was not re-tested (N10/N11 skipped by the owner); the S1 H1 limitation stands. Report: `experiments/shaka/evidence/2026-12-09-dec24/RESULTS.md`. Signer: `sign-lab.mjs --net` verifies identity, the single privilege, the single `<access>`, the exact CSP and the guard origin.
