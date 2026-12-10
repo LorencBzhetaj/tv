@@ -5,7 +5,9 @@
 //   1. refuses it while the build's network gate is closed (no request is made);
 //   2. checks the entry URL (origin approval, no userinfo, not revoked);
 //   3. fetches it and checks the FINAL URL after redirects with the same rules;
-//   4. for HLS, parses the playlist (bounded) and checks every child URI, one level into variant
+//   4. for a single file, requires a 206 answer (seeking works), refuses a web page, and refuses a redirect to a
+//      different file on the same server ("not available" placeholder videos look like a successful answer);
+//   5. for HLS, parses the playlist (bounded) and checks every child URI, one level into variant
 //      playlists, and returns the final URL so the player does not re-follow the redirect.
 // Residual risk (recorded, not hidden): AVPlay re-reads live media playlists later; a server can change
 // them after preflight. Approve only origins whose rights holder controls the whole delivery chain.
@@ -13,6 +15,7 @@
 
 export type PreflightReason =
   | 'NETWORK_GATE_CLOSED' | 'ORIGIN' | 'REVOKED' | 'REDIRECT_ORIGIN' | 'HTTP_STATUS' | 'NETWORK' | 'TIMEOUT'
+  | 'REDIRECT_FILE' | 'NO_RANGES' | 'NOT_MEDIA'
   | 'PLAYLIST_TOO_LARGE' | 'PLAYLIST_INVALID' | 'CHILD_ORIGIN' | 'CHILD_LIMIT';
 export type PreflightResult = { ok: true; url: string; kind: 'hls' | 'file'; checkedUris: number } | { ok: false; reason: PreflightReason };
 
@@ -58,6 +61,8 @@ export function playlistUris(text: string, base: string): { uris: string[]; vari
   return { uris, variants };
 }
 
+const fileName = (url: string) => { try { return decodeURIComponent(new URL(url).pathname.split('/').pop() ?? ''); } catch { return null; } };
+
 export function createMediaPreflight(o: PreflightOptions) {
   const timeoutMs = o.timeoutMs ?? 8000, maxChars = o.maxPlaylistChars ?? 512 * 1024, maxUris = o.maxUris ?? 5000, maxVariants = o.maxVariants ?? 8;
   const urlOk = (u: string): PreflightReason | null => (!o.allowed(u) ? 'ORIGIN' : o.revoked(u) ? 'REVOKED' : null);
@@ -84,7 +89,13 @@ export function createMediaPreflight(o: PreflightOptions) {
       if (typeof first === 'string') return { ok: false, reason: first };
       const final = first.res.url || entry;
       const post = urlOk(final); if (post) return { ok: false, reason: post === 'ORIGIN' ? 'REDIRECT_ORIGIN' : post };
-      if (first.body === null) return { ok: true, url: final, kind: 'file', checkedUris: 1 };
+      if (first.body === null) {
+        if (fileName(final) !== fileName(entry)) return { ok: false, reason: 'REDIRECT_FILE' };
+        if (/^\s*(text\/|application\/(json|xhtml))/i.test(first.res.headers.get('content-type') ?? '')) return { ok: false, reason: 'NOT_MEDIA' };
+        // A raw TS channel is an endless stream: it cannot answer ranges and is never seeked.
+        if (first.res.status !== 206 && !/\.ts$/i.test(fileName(final) ?? '')) return { ok: false, reason: 'NO_RANGES' };
+        return { ok: true, url: final, kind: 'file', checkedUris: 1 };
+      }
       let checked = 1;
       const checkList = (list: string[]): PreflightReason | null => {
         for (const u of list) { checked++; if (checked > maxUris) return 'CHILD_LIMIT'; const r = urlOk(u); if (r) return r === 'ORIGIN' ? 'CHILD_ORIGIN' : r; }

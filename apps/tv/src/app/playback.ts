@@ -42,6 +42,8 @@ export function createPlaybackEngine(o: {
   onPolicyStop?: (reason: PreflightReason) => void;
   /** Network state; without it an outage looks like failed sources and offline recovery never starts. */
   isOnline?: () => boolean;
+  /** Lane B (the user's own sources): state per source id. Absent: every user source is refused. */
+  userSource?: GateContext['userSource']; credentialAvailable?: GateContext['credentialAvailable'];
   nowMs?: () => number; onStatus?: (s: ResolveStatus) => void; onEvent?: (e: SessionEvent) => void;
 }) {
   const mediaOrigins = o.mediaOrigins ?? new Set<string>();
@@ -53,7 +55,7 @@ export function createPlaybackEngine(o: {
   const iso = () => new Date(nowMs()).toISOString();
   let current: { workKey: WorkKey; sourceId: string | null; positionMs: number; durationMs: number; savedAt: number } | null = null;
   const gateCtx: GateContext = {
-    laneA: id => o.catalog.laneA(id), userSource: () => null, credentialAvailable: () => false, userAddonsAllowed: false,
+    laneA: id => o.catalog.laneA(id), userSource: o.userSource ?? (() => null), credentialAvailable: o.credentialAvailable ?? (() => false), userAddonsAllowed: false,
     revoked: { urls: new Set(), stableIds: new Set() }, countryAlpha3: null, formats: PLAYABLE_FORMATS,
   };
   let healthCache = new Map<string, SourceHealth>();
@@ -62,7 +64,8 @@ export function createPlaybackEngine(o: {
   let lastAliases = new Map<string, string[]>();
   const resolver = createResolver({
     collect: async workKey => o.catalog.candidates(workKey as WorkKey),
-    gate: c => (mediaOriginApproved(c.url, mediaOrigins) ? gateCandidate(c, gateCtx) : { ok: false, reason: 'MEDIA_ORIGIN_NOT_APPROVED' }),
+    // Lane A needs the build's origin list; Lane B needs the user's own approval of that source (in gateCandidate).
+    gate: c => (c.lane === 'user' || mediaOriginApproved(c.url, mediaOrigins) ? gateCandidate(c, gateCtx) : { ok: false, reason: 'MEDIA_ORIGIN_NOT_APPROVED' }),
     // Only the per-profile quality cap is user-settable so far (M7); source order and labels stay neutral.
     rank: list => {
       const r = intelligentRank(list, { prefs: { ...DEFAULT_RANKING, qualityCap: rankingPrefs.qualityCap },

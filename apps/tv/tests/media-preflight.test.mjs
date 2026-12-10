@@ -123,3 +123,13 @@ test('withPreflight: Back or a newer start during the check cancels the open (TV
   assert.equal((await first).failure, 'CANCELLED'); assert.equal((await second).ok, true);
   assert.deepEqual(opened, [`${A}/3.mp4`]);
 });
+
+test('file: a placeholder redirect, a server without ranges and a web page are refused; a raw TS channel is not', async () => {
+  const mp4 = { 'content-type': 'video/mp4' };
+  const one = async (routes, u = `${A}/v.mp4`) => { const r = await mk(routes).p.check(u); return r.ok ? 'ok' : r.reason; };
+  assert.equal(await one({ [`${A}/v.mp4`]: { redirect: `${A}/not-available.mp4` }, [`${A}/not-available.mp4`]: { status: 206, headers: mp4 } }), 'REDIRECT_FILE');
+  assert.equal(await one({ [`${A}/v.mp4`]: { status: 200, headers: mp4 } }), 'NO_RANGES');
+  assert.equal(await one({ [`${A}/v.mp4`]: { status: 206, headers: { 'content-type': 'text/html; charset=utf-8' } } }), 'NOT_MEDIA');
+  assert.equal(await one({ [`${A}/v.mp4`]: { status: 206, headers: { 'content-type': 'application/octet-stream' } } }), 'ok');
+  assert.equal(await one({ [`${A}/live/1.ts`]: { status: 200, headers: { 'content-type': 'video/mp2t' } } }, `${A}/live/1.ts`), 'ok');
+});

@@ -188,7 +188,7 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
       const prev = byKey.get(e.workKey);
       if (!prev) byKey.set(e.workKey, { ...e });
       else {
-        if (e.availability === 'playable') { prev.availability = 'playable'; prev.sourceCount += e.sourceCount; prev.lanes = ['catalog']; }
+        if (e.availability === 'playable') { prev.availability = 'playable'; prev.sourceCount += e.sourceCount; prev.lanes = [...new Set([...prev.lanes, ...e.lanes])]; }
         fill(prev, e);
       }
     }
@@ -203,15 +203,58 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
   const allEpisodes: EpisodeInfo[] = [];
   for (const p of parts) for (const e of p.episodes ?? []) if (!allEpisodes.some(x => x.workKey === e.workKey)) allEpisodes.push(e);
   const laneA = new Set([...candidates.values()].flat().map(c => c.catalogSourceId).filter((x): x is string => !!x));
+  // Lane B: libraries the user connected. Their candidates are asked for at Play time (the URL may carry a credential).
+  const userLibs = new Map<string, { keys: Map<WorkKey, number>; candidates: (k: WorkKey) => Candidate[]; episodes: EpisodeInfo[] }>(), userOnly = new Set<WorkKey>();
+  const changed = () => { entries = sorted(); index = createSearchIndex(entries); version++; };
+  /** Lane A first; an episode both lanes have stays one episode, playable if either lane can play it. */
+  const mergedEpisodes = (): EpisodeInfo[] => {
+    if (![...userLibs.values()].some(l => l.episodes.length)) return allEpisodes;
+    const out = new Map(allEpisodes.map(e => [e.workKey, e]));
+    for (const l of userLibs.values()) for (const e of l.episodes) { const p = out.get(e.workKey); out.set(e.workKey, p ? { ...p, eligible: p.eligible || e.eligible } : e); }
+    return [...out.values()];
+  };
+  function detachUser(id: string): void {
+    const lib = userLibs.get(id); if (!lib) return; userLibs.delete(id);
+    for (const [k, count] of lib.keys) {
+      const e = byKey.get(k); if (!e) continue;
+      e.sourceCount -= count;
+      if ([...userLibs.values()].some(l => l.keys.has(k))) continue;
+      if (userOnly.delete(k)) { byKey.delete(k); continue; }
+      e.lanes = e.lanes.filter(l => l !== 'user');
+      if (!e.lanes.length) e.availability = e.offers.length ? 'handoff' : 'unavailable';
+    }
+    changed();
+  }
   return {
+    /** Connects a user library: a title LORI already knows gains a source, a new one is added. One tile per WorkKey. */
+    attachUser(id: string, part: CatalogPart, userCandidates: (k: WorkKey) => Candidate[]): void {
+      detachUser(id);
+      const keys = new Map<WorkKey, number>();
+      for (const e of part.entries) {
+        if (keys.has(e.workKey)) continue;
+        keys.set(e.workKey, e.sourceCount);
+        const prev = byKey.get(e.workKey);
+        if (!prev) { byKey.set(e.workKey, { ...e }); userOnly.add(e.workKey); continue; }
+        fill(prev, e);
+        prev.sourceCount += e.sourceCount;
+        if (e.availability === 'playable') { prev.availability = 'playable'; prev.lanes = [...new Set([...prev.lanes, 'user' as const])]; }
+      }
+      userLibs.set(id, { keys, candidates: userCandidates, episodes: [] }); changed();
+    },
+    detachUser,
+    /** Episodes a user library loaded when the series was opened. */
+    addUserEpisodes(id: string, list: readonly EpisodeInfo[]): void {
+      const lib = userLibs.get(id); if (!lib) return;
+      lib.episodes = [...lib.episodes.filter(e => !list.some(x => x.workKey === e.workKey)), ...list]; version++;
+    },
     get entries() { return entries; },
     /** Every known episode (Continue Watching, next episode, series primary action). */
-    episodes: allEpisodes as EpisodeRef[],
+    get episodes(): EpisodeRef[] { return mergedEpisodes(); },
     /** Episodes of one series in season/episode order, with titles (Details list). */
-    episodesOf: (k: WorkKey): EpisodeInfo[] => allEpisodes.filter(e => e.seriesKey === k).sort((a, b) => a.season - b.season || a.number - b.number),
+    episodesOf: (k: WorkKey): EpisodeInfo[] => mergedEpisodes().filter(e => e.seriesKey === k).sort((a, b) => a.season - b.season || a.number - b.number),
     get index() { return index; },
     get: (k: WorkKey) => byKey.get(k),
-    candidates: (k: WorkKey) => [...(candidates.get(k) ?? [])],
+    candidates: (k: WorkKey) => [...(candidates.get(k) ?? []), ...[...userLibs.values()].flatMap(l => l.candidates(k)).filter(c => c.lane === 'user')],
     /** Lane A play-time decision: only sources that arrived through a verified catalog part. */
     laneA: (catalogSourceId: string) => (laneA.has(catalogSourceId) ? { eligible: true, reasons: [] } : { eligible: false, reasons: ['NOT_IN_VERIFIED_CATALOG'] }),
     reports: parts.flatMap(p => p.report),
@@ -231,16 +274,16 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
      * metadata) for known titles; rows are replaced by id. Returns whether anything changed.
      */
     merge(part: { entries: readonly CatalogEntry[]; rows?: readonly DiscoveryRow[]; extras?: ReadonlyMap<WorkKey, WorkExtras> }): boolean {
-      let changed = false;
+      let dirty = false;
       for (const e of part.entries) {
         const prev = byKey.get(e.workKey);
-        if (prev) { if (fill(prev, e)) changed = true; continue; }
-        byKey.set(e.workKey, { ...e, availability: 'unavailable', sourceCount: 0, lanes: [], offers: [] }); changed = true;
+        if (prev) { if (fill(prev, e)) dirty = true; continue; }
+        byKey.set(e.workKey, { ...e, availability: 'unavailable', sourceCount: 0, lanes: [], offers: [] }); dirty = true;
       }
-      for (const [k, x] of part.extras ?? []) if (byKey.has(k) && extras.get(k) !== x) { extras.set(k, x); changed = true; }
-      for (const r of part.rows ?? []) { rows = [...rows.filter(x => x.id !== r.id), { id: r.id, keys: r.keys.filter(k => byKey.has(k)) }]; changed = true; }
-      if (changed) { entries = sorted(); index = createSearchIndex(entries); version++; }
-      return changed;
+      for (const [k, x] of part.extras ?? []) if (byKey.has(k) && extras.get(k) !== x) { extras.set(k, x); dirty = true; }
+      for (const r of part.rows ?? []) { rows = [...rows.filter(x => x.id !== r.id), { id: r.id, keys: r.keys.filter(k => byKey.has(k)) }]; dirty = true; }
+      if (dirty) changed();
+      return dirty;
     },
   };
 }
