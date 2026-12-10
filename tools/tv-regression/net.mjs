@@ -10,7 +10,7 @@ const extra = `
 const A = webapis.avplay;
 const N = window.__net || (window.__net = { opens: [], rewrite: null, open0: A.open });
 if (!N.hooked) { N.hooked = true; A.open = function (u) { const v = N.rewrite ? N.rewrite(u) : u; N.opens.push({ t: Math.round(performance.now()), u: String(v).split('/').pop() }); return N.open0.call(A, v); }; }
-const ED = 'Elephants Dream', TOS = 'Tears of Steel';
+const ED = 'Elephants Dream', TOS = 'Tears of Steel', NASA = 'Apollo 11 Restored Moonwalk';
 const playing = (ms = 40000, at = 500) => H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > at, ms, 50);
 const start = async title => { await H.openDetails(title); N.opens.length = 0; const b = H.$('details-primary'); b.focus(); const label = b.textContent; await H.press('ok', 1, 0); const r = await playing(); return { label, ...r, opens: N.opens.map(o => o.u), status: H.pstatus() }; };
 const stop = async () => { await H.press('back', 1, 0); const r = await H.waitFor(() => !H.playerOpen(), 15000, 20); return { ...r, native: H.nat().state }; };
@@ -37,9 +37,20 @@ const T = {
   fallback: `const r = {}; let first = null; N.rewrite = u => { first = first || u; return u === first ? u.replace(/[^/]+$/, 'lori-missing-file.mov') : u; };
     try { await H.openDetails(ED); N.opens.length = 0; H.$('details-primary').focus(); await H.press('ok', 1, 0); const st = []; const w = setInterval(() => { const s = H.pstatus(); if (s && st.at(-1) !== s) st.push(s); }, 50); r.start = await playing(60000); clearInterval(w); r.statuses = st; r.opens = N.opens.map(o => o.u); await H.sleep(5000); r.at = H.nat(); r.info = info(); r.stop = await stop(); } finally { N.rewrite = null; }
     r.pass = r.start.ok && /missing/.test(r.opens[0]) && r.opens.length === 2 && r.at.state === 'PLAYING'; return r;`,
-  quality: `await H.go('settings'); const sels = [...document.querySelectorAll('#frame-screen select')]; const q = sels.find(s => [...s.options].some(o => /720|1080/.test(o.value + o.textContent))); if (!q) return { pass: false, selects: sels.map(s => s.id + ':' + [...s.options].map(o => o.value)) };
-    const was = q.value, r = { id: q.id, was, options: [...q.options].map(o => o.value) }; const set = async v => { await H.go('settings'); const s = H.$(q.id); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); await H.sleep(600); };
-    r.runs = []; for (const v of r.options) { await set(v); const s = await start(ED); r.runs.push({ v, ok: s.ok, opens: s.opens }); await stop(); await H.sleep(500); } await set(was); r.pass = r.runs.every(x => x.ok); return r;`,
+  // The picker is a button-like select: OK opens a dialog, so the choice is made the way a viewer makes it.
+  quality: `const r = { runs: [] }; const set = async v => { await H.go('settings'); H.$('frame-quality').focus(); await H.press('ok', 1, 400); const b = H.$('frame-dialog-quality-' + v); if (!b) throw new Error('no option ' + v); b.focus(); await H.press('ok', 1, 700); return H.$('frame-quality').value; };
+    for (const v of ['720', '1080', 'auto']) { const value = await set(v); const s = await start(NASA); r.runs.push({ v, value, ok: s.ok, ms: s.ms, opens: s.opens, info: info() }); await stop(); await H.sleep(500); }
+    r.pass = r.runs.every(x => x.ok && x.value === x.v); return r;`,
+  nasa: `const r = { start: await start(NASA), info: info() }; r.ready = await ready(); const t = H.nat().t; await H.sleep(5000); r.advanced = H.nat().t - t; const a = H.nat().t; await btn('player-forward10', 0); r.seek = await H.waitFor(() => H.nat().t - a > 5000, 20000, 50); r.stop = await stop();
+    r.pass = r.start.ok && r.advanced > 4000 && r.seek.ok && r.stop.native === 'NONE'; return r;`,
+  // TMDB terms on screen (notice, logo) and packaged posters.
+  tmdb: `await H.go('settings'); await H.sleep(500); const a = document.querySelector('section.attribution'), l = a && a.querySelector('img.tmdb-logo'); const r = { text: a && a.innerText, logo: l && [l.complete, l.naturalWidth, Math.round(l.getBoundingClientRect().width)] }; await H.go('home'); await H.sleep(800);
+    const posters = [...document.querySelectorAll('#frame-screen img')]; r.posters = posters.length; r.loaded = posters.filter(i => i.complete && i.naturalWidth > 0).length; r.footer = document.querySelector('footer')?.innerText; r.pass = !!l && l.naturalWidth > 0 && /not endorsed, certified, or otherwise approved by TMDB/.test(r.text) && r.loaded > 0; return r;`,
+  // Arms a background recorder for the physical Wi-Fi test: samples state every 500 ms, read later with `wifiRead`.
+  wifiArm: `const r = { start: await start(ED) }; await ready(); await H.sleep(8000); const W = window.__wifi = { t0: Date.now(), iso: new Date().toISOString(), log: [], opens0: N.opens.length, last: '' };
+    W.timer = setInterval(() => { const n = H.nat(), k = [navigator.onLine, n.state, H.pstatus(), H.playerOpen(), N.opens.length].join('|'); const adv = n.t !== W.t; W.t = n.t; const key = k + '|' + adv; if (key !== W.last) { W.last = key; W.log.push([Date.now() - W.t0, navigator.onLine ? 'online' : 'OFFLINE', n.state, n.t, adv ? 'moving' : 'still', H.pstatus(), 'opens ' + N.opens.length]); } }, 500);
+    r.pass = r.start.ok; return r;`,
+  wifiRead: `const W = window.__wifi; if (!W) return 'not armed'; const r = { since: W.iso, now: H.nat(), online: navigator.onLine, log: W.log }; r.pass = W.log.some(x => x[1] === 'OFFLINE') && r.now.state === 'PLAYING'; return r;`,
   finish: `const r = { start: await start(ED) }; await ready(); for (let i = 0; i < 75 && H.playerOpen() && H.nat().t < 640000; i++) { const a = H.nat().t; await btn('player-forward10', 0); await H.waitFor(() => !H.playerOpen() || H.nat().t - a > 5000, 8000, 50); }
     r.near = H.nat(); r.ended = await H.waitFor(() => !H.playerOpen(), 40000, 50); await H.sleep(900); await H.openDetails(ED); r.after = H.$('details-primary').textContent; r.again = await start(ED); r.at = H.nat().t; r.stop = await stop(); r.pass = r.ended.ok && r.again.ok && r.at < 15000; return r;`,
 };
