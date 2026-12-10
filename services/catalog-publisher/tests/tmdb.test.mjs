@@ -89,7 +89,7 @@ test('mapping: series with seasons, season episodes, search (people dropped), at
   const se = mapSeason(1396, { season_number: 1, episodes: [{ episode_number: 1, name: 'Pilot', still_path: '/s.jpg', runtime: 58 }, { episode_number: 0 }] }, base);
   assert.deepEqual(se.episodes.map(e => e.workKey), ['e:tmdb:1396:1:1']); assert.equal(se.episodes[0].stillUrl, 'https://image.tmdb.org/t/p/w300/s.jpg');
   assert.deepEqual(mapSearch({ results: [{ media_type: 'person', id: 5, name: 'P' }, { media_type: 'tv', id: 1396, name: 'Breaking Bad' }, { media_type: 'movie', id: 194, title: 'Amélie', release_date: '2001-04-25' }] }, base).map(x => x.workKey), ['s:tmdb:1396', 'm:tmdb:194']);
-  assert.match(TMDB_ATTRIBUTION.notice, /not endorsed or certified by TMDB/);
+  assert.match(TMDB_ATTRIBUTION.notice, /not endorsed, certified, or otherwise approved by TMDB/);
 });
 
 test('isolation: TV source, scripts and built stages never reference TMDB, the token variable or this service', () => {

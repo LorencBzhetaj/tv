@@ -6,7 +6,7 @@
 //  - the AVPlay session controller on the TV, or an HTML5 <video> stand-in in a desktop browser.
 import { mountFrame, type FrameApi } from './frame';
 import type { PreferenceStorage } from './preferences';
-import { parseTmdbPart } from './content/tmdb-part';
+import { parseTmdbPart, TMDB_NOTICE } from './content/tmdb-part';
 import { createCatalogService, loadBundledCatalog, localClips, localSeries, type CatalogPart } from './app/catalog-service';
 import { html5AvPlay } from './app/html5-port';
 import { mediaOriginApproved } from './app/playback';
@@ -80,7 +80,7 @@ async function start(): Promise<void> {
   const bundled = await loadBundledCatalog({ files: JSON.parse(__LORI_BUNDLED_CATALOG__) as Record<string, string> }, { allowTestSignature: true, approvedMediaOrigins: APPROVED_MEDIA_ORIGINS, sha256: sha256Text });
   if (bundled.ok) parts.push(bundled.part); else console.warn('Bundled catalog rejected:', bundled.reason);
   // Metadata only, after the source parts: it fills gaps and adds discovery rails, never sources.
-  try { const doc: unknown = JSON.parse(__LORI_TMDB__); if (doc !== null) { const tm = parseTmdbPart(doc); if (tm.ok) parts.push(tm.part); else console.warn('TMDB metadata rejected:', tm.reason); } } catch { console.warn('TMDB metadata unreadable'); }
+  try { const doc: unknown = JSON.parse(__LORI_TMDB__); if (doc !== null) { const tm = parseTmdbPart(doc, Date.now()); if (tm.ok) parts.push({ ...tm.part, attribution: [TMDB_NOTICE] }); else console.warn('TMDB metadata rejected:', tm.reason); } } catch { console.warn('TMDB metadata unreadable'); }
 
   const mediaApproved: ReadonlySet<string> = new Set([...APPROVED_MEDIA_ORIGINS, clipUri, tracksUri, srtUri]);
   let surface: HTMLElement, port;
@@ -128,7 +128,7 @@ async function start(): Promise<void> {
   { const wf = watchFixture(); if (wf) parts.push(wf); } // labelled Where to Watch test data (Dev only)
   const catalog = createCatalogService(parts);
   let frameApi: FrameApi | null = null;
-  mountFrame(host, { build: 'dev', live, lineup: { status: lineup.status, sequence: lineup.sequence, channels: lineup.status === 'applied' ? lineup.channels.length : 0, scheme: lineup.scheme }, sports: () => sportsFixture(Date.now()), sources, profiles, apps, handoff, catalog, stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
+  mountFrame(host, { build: 'dev', online: __LORI_NETWORKED__, live, lineup: { status: lineup.status, sequence: lineup.sequence, channels: lineup.status === 'applied' ? lineup.channels.length : 0, scheme: lineup.scheme }, sports: () => sportsFixture(Date.now()), sources, profiles, apps, handoff, catalog, stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
     profileId: () => profiles.activeId(), now: () => new Date().toISOString() }, { storage, player, optionalKeys: ['ChannelUp', 'ChannelDown', 'MediaPlayPause', 'MediaPlay', 'MediaPause', ...(__LORI_REMOTE_RELAY__ ? ['ColorF2Yellow'] : [])], expose: api => { frameApi = api; } });
   // LORI Remote (dev flag only). The network gate stays closed (connect-src 'none') until DEC-24.
   if (__LORI_REMOTE_RELAY__) {

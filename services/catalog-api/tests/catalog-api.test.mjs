@@ -157,7 +157,7 @@ test('signed update feed: TV verifyPublication accepts it; sequence persists and
   const v = await trustTs.verifyPublication(files, { allowTestSignature: false, anchors, sha256: sha });
   assert.equal(v.ok, true, v.reason);
   assert.equal(v.control.addonId, ADDON_ID); assert.equal(v.control.sequence, 1); assert.deepEqual(v.control.revokedSourceIds, ['m:tmdb:1101']);
-  assert.equal(v.control.attribution[0], 'This product uses the TMDB API but is not endorsed or certified by TMDB.');
+  assert.equal(v.control.attribution[0], 'This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.');
   const cache = trustTs.createCatalogCache({ kv: new MemoryStore(), addonId: ADDON_ID, nowMs: c.now });
   assert.equal((await cache.accept(files, v.control)).ok, true);
   assert.deepEqual(JSON.parse(files['catalog.json']).imageSizes, ['w185', 'w300', 'w342', 'w780']);

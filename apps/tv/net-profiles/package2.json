@@ -1,7 +1,20 @@
 {
   "version": 1,
-  "decision": "OWNER-APPROVED 2026-12-09 (package 2, P2-1): a strict subset of the four approved origins, limited to titles whose rights are verified. archive.org: excluded, files redirect to rotating mirrors outside the list. images-assets.nasa.gov: closed until the owner decides on NASA rights outside the US. hls-test.onlinemenu.al: not needed. Dev identity only.",
+  "decision": "OWNER-APPROVED 2026-12-10 (package 2, P2-1 and the NASA decision): a strict subset of the four approved origins, limited to titles whose rights are verified. archive.org: excluded, files redirect to rotating mirrors outside the list. hls-test.onlinemenu.al: not needed. Dev identity only.",
   "origins": [
-    { "origin": "https://download.blender.org", "uses": ["media"], "note": "Elephants Dream (3 MOV renditions), Tears of Steel 720p MOV + English SRT. No redirect, byte ranges, verified 2026-12-09" }
+    {
+      "origin": "https://download.blender.org",
+      "uses": [
+        "media"
+      ],
+      "note": "Elephants Dream (3 MOV renditions), Tears of Steel 720p MOV + English SRT. No redirect, byte ranges, verified 2026-12-09"
+    },
+    {
+      "origin": "https://images-assets.nasa.gov",
+      "uses": [
+        "media"
+      ],
+      "note": "Apollo 11 Restored Moonwalk (3 MP4 renditions), personal viewing in Albania. No redirect, byte ranges, verified 2026-12-09"
+    }
   ]
 }

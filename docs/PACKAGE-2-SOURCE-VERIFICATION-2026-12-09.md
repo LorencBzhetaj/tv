@@ -8,7 +8,7 @@ Checked from the PC only. Playback on the Samsung TV is recorded separately. Rig
 |---|---|---|
 | Elephants Dream | **Approved** (your group A condition is met) | Licence, credit, soundtrack and files verified |
 | Tears of Steel | **Approved** | Same |
-| NASA, Apollo 11 Restored Moonwalk | **Waiting for you** | NASA states no copyright "in the United States" only; nothing about other countries |
+| NASA, Apollo 11 Restored Moonwalk | **Approved 2026-12-10** for personal viewing in Albania | Your decision; rights checked below |
 | NASA, The Apollo 11 Mission (1999) | Metadata only | Soundtrack rights not verified |
 | Sita, Phantom, Caligari, 20,000 Leagues, Night of the Living Dead (Internet Archive) | **Excluded** | Files redirect to changing servers outside the approved list |
 | Big Buck Bunny | Excluded | Blender offers zip files only |
@@ -36,18 +36,23 @@ All answered `206` to a byte-range request, with no redirect (rechecked 2026-12-
 ### apollo-11-restored-moonwalk
 - Files: `https://images-assets.nasa.gov/video/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795/…~{large,medium,orig}.mp4`. All 1280×720 H.264 + AAC, 3492 s; 2.2, 1.0 and 4.9 GB.
 - Guidelines: https://www.nasa.gov/nasa-brand-center/images-and-media/ (updated 2026-10-27). Acknowledge NASA as the source; imply no endorsement; third-party material is marked by its owner's name. Non-US rights are not mentioned.
-- Until you decide, the title shows as metadata and the NASA origin stays closed.
+- **Personal viewing in Albania (checked 2026-12-10): allowed as LORI uses it.**
+  - The US may claim copyright abroad in its works (https://www.usa.gov/government-copyright), and both countries are in the Berne Convention (https://www.copyright.gov/circs/circ38a.pdf), so the film is treated as protected in Albania, not as free of rights.
+  - Albanian Law 35/2016 reserves communication **to the public** (Art. 29). It exempts temporary copies that are part of a technical process for a lawful use, without economic gain (Art. 71). Text: https://www.wipo.int/wipolex/en/legislation/details/21610 (2016 English version; the articles amended in 2022 do not include 29 or 71).
+  - NASA is the named creator and publishes the film itself, without a country limit on the files. LORI plays NASA's own file at home and does not copy, host or show it publicly.
+  - No third-party notice in the item's metadata or in nine sampled frames. The title card shows NASA logos; LORI does not reuse them.
+  - **Not covered:** public showing, redistribution, or commercial use.
 
 ## 3. Network result
-- Only `https://download.blender.org` opens (`apps/tv/net-profiles/package2.json`), fewer than the four origins you approved.
+- Only `https://download.blender.org` and `https://images-assets.nasa.gov` open (`apps/tv/net-profiles/package2.json`), two of the four origins you approved.
 - Internet Archive: each file redirects (302) to a rotating `dn*.archive.org` server. The preflight check refuses that with `REDIRECT_ORIGIN`.
 - AVPlay ignores CSP and `<access>`. The real controls are the in-app origin gate and the preflight check (entry address, final address, playlist children). What AVPlay does after it opens a file cannot be enforced.
 
 ## 4. Limits of the approved titles
 - No approved title has two audio tracks, so audio switching cannot be tested with real online content.
-- Elephants Dream has three separate files for fallback, but all on one server. Fallback across servers needs another origin.
+- Elephants Dream and the Moonwalk each have three separate files for fallback, but each on one server. Fallback across servers needs the same title on another origin.
 
-## 5. TMDB terms (P2-4, your confirmation needed)
+## 5. TMDB terms (P2-4, confirmed 2026-12-10: personal, non-commercial use)
 
 | Topic | What TMDB says | Link |
 |---|---|---|
@@ -61,4 +66,4 @@ All answered `206` to a byte-range request, with no redirect (rechecked 2026-12-
 
 Not found: rules on packaging posters inside an app, and rules for the JustWatch-based provider data.
 
-**Current state:** the offline Dev build on the TV (ec92d40) already contains TMDB metadata and posters. The networked build contains none, and the packager refuses to add them until you confirm.
+**How LORI complies:** Settings shows the exact notice and the official long logo, smaller than LORI's own name. Packaged data older than 180 days is refused, so it disappears before the 6-month limit (the package itself must then be rebuilt). Posters are packaged; the TV never contacts TMDB.

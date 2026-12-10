@@ -99,3 +99,12 @@ test('where to watch: offers parsed strictly per region, region order AL→GB→
   assert.equal(watchFor(null), null);
   assert.equal(r.part.entries[0].availability, 'unavailable', 'an offer never makes a title playable');
 });
+
+test('TMDB terms: packaged data older than 6 months, undated or from a bad date is refused; the notice is the exact one', async () => {
+  const { TMDB_NOTICE } = await loadTs('src/content/tmdb-part.ts');
+  const now = Date.parse('2026-12-10T00:00:00Z'), at = d => parseTmdbPart({ ...doc([movie(1)]), generatedAt: d }, now);
+  assert.equal(at('2026-12-03T23:28:09.081Z').ok, true);
+  assert.equal(at('2026-06-20T00:00:00Z').ok, true);
+  for (const d of ['2026-06-01T00:00:00Z', undefined, 'x']) assert.deepEqual(at(d), { ok: false, reason: 'TMDB_DATA_EXPIRED' }, String(d));
+  assert.match(TMDB_NOTICE, /uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB\.$/);
+});

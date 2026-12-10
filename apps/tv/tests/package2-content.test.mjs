@@ -18,17 +18,16 @@ const profile = JSON.parse(fs.readFileSync(new URL('../net-profiles/package2.jso
 const publish = s => buildStaticAddon(s, { policySequence: 1, generatedAt: '2026-12-09T00:00:00Z', userAddonsAllowed: false, includePending: false, sha256: nodeSha,
   sign: p => ({ scheme: 'test-only', keyId: 'test:unsigned-stub', value: 'TEST-NOT-A-SIGNATURE:' + nodeSha(p) }) });
 
-test('package-2 profile: only Blender; archive.org, NASA (rights pending) and the lab origin stay closed', () => {
-  assert.deepEqual(profile.origins.map(o => o.origin).sort(), ['https://download.blender.org']);
+test('package-2 profile: only Blender and NASA; archive.org and the lab origin stay closed', () => {
+  assert.deepEqual(profile.origins.map(o => o.origin).sort(), ['https://download.blender.org', 'https://images-assets.nasa.gov']);
   assert.deepEqual(seed.mediaOrigins.slice().sort(), profile.origins.map(o => o.origin).sort(), 'seed origins == profile origins');
   for (const i of seed.items) for (const s of i.sources) assert.ok(!/archive\.org/.test(s.url), i.title);
 });
 
 test('open seed: approved items stream, every rendition is a source, unverified soundtrack stays metadata only', () => {
   const out = publish(seed);
-  assert.deepEqual(out.report.published.sort(), ['lori:elephants-dream', 'lori:tears-of-steel']);
+  assert.deepEqual(out.report.published.sort(), ['lori:apollo-11-restored-moonwalk', 'lori:elephants-dream', 'lori:tears-of-steel']);
   assert.equal(out.report.metadataOnly.find(m => m.id === 'lori:the-apollo-11-mission').reason, 'RIGHTS_PENDING_REVIEW');
-  assert.equal(out.report.metadataOnly.find(m => m.id === 'lori:apollo-11-restored-moonwalk').reason, 'RIGHTS_PENDING_REVIEW');
   const ed = JSON.parse(out.files.get('stream/movie/lori%3Aelephants-dream.json')).streams;
   assert.equal(ed.length, 3);
   const tos = JSON.parse(out.files.get('stream/movie/lori%3Atears-of-steel.json')).streams;
@@ -48,7 +47,7 @@ test('catalog: multi-source titles become independent candidates; subtitles carr
   const ed = service.candidates(byTitle['Elephants Dream'].workKey);
   assert.equal(new Set(ed.map(c => c.stableSourceId)).size, 3, 'three distinct stable sources (fallback and quality)');
   assert.ok(ed.every(c => c.format === 'mp4'));
-  assert.equal(byTitle['Apollo 11 Restored Moonwalk'].availability, 'unavailable');
+  assert.equal(service.candidates(byTitle['Apollo 11 Restored Moonwalk'].workKey).length, 3);
   const tos = service.candidates(byTitle['Tears of Steel'].workKey);
   assert.deepEqual(tos[0].subtitles.map(s => [s.language, s.format]), [['en', 'srt']]);
   const closed = await svc.loadBundledCatalog({ files }, { allowTestSignature: true, approvedMediaOrigins: new Set(), sha256: sha256Text });

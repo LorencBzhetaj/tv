@@ -2,8 +2,8 @@
   "addonId": "lori-open",
   "name": "LORI Open",
   "version": "0.1.0",
-  "description": "Package 2 (owner-approved 2026-12-09, group A): openly licensed films, each file verified individually; NASA titles stay metadata only until the owner decides on rights outside the US. See docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md.",
-  "mediaOrigins": ["https://download.blender.org"],
+  "description": "Package 2 (owner-approved 2026-12-09, group A): openly licensed films, each file verified individually; NASA titles for personal viewing in Albania (owner decision 2026-12-10). See docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md.",
+  "mediaOrigins": ["https://download.blender.org", "https://images-assets.nasa.gov"],
   "items": [
     {
       "providerRecordId": "elephants-dream",
@@ -41,7 +41,7 @@
         { "url": "https://images-assets.nasa.gov/video/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795~medium.mp4", "quality": "720p" },
         { "url": "https://images-assets.nasa.gov/video/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795~orig.mp4", "quality": "720p" }
       ],
-      "rights": { "status": "pending-review", "evidenceRef": null, "license": "US government work (NASA); rights outside the US not stated by NASA" }
+      "rights": { "status": "approved", "evidenceRef": "docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md#apollo-11-restored-moonwalk", "license": "NASA media usage guidelines; personal viewing in Albania from NASA's own server" }
     },
     {
       "providerRecordId": "the-apollo-11-mission",

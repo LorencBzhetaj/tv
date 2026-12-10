@@ -87,8 +87,17 @@ export function parseWork(w: unknown, image: ImageRule): { ok: true; entry: Cata
   return { ok: true, entry, extras };
 }
 
-export function parseTmdbPart(doc: unknown): { ok: true; part: TmdbPart } | { ok: false; reason: string } {
+/** The exact notice of the TMDB API Terms §3 (owner confirmed personal, non-commercial use 2026-12-10). */
+export const TMDB_NOTICE = 'This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.';
+/** API Terms §1.C: TMDB data may not be cached longer than 6 months. Kept below that in every calendar. */
+export const TMDB_MAX_AGE_MS = 180 * 86400000;
+/** `nowMs`: packaged data past the cache limit (or without a valid date) is refused, so an old package stops showing it. */
+export function parseTmdbPart(doc: unknown, nowMs?: number): { ok: true; part: TmdbPart } | { ok: false; reason: string } {
   if (!obj(doc) || doc.schema !== 1 || doc.source !== 'tmdb' || !Array.isArray(doc.works)) return { ok: false, reason: 'TMDB_DOC_INVALID' };
+  if (nowMs !== undefined) {
+    const at = typeof doc.generatedAt === 'string' ? Date.parse(doc.generatedAt) : NaN;
+    if (!Number.isFinite(at) || nowMs - at > TMDB_MAX_AGE_MS) return { ok: false, reason: 'TMDB_DATA_EXPIRED' };
+  }
   if (doc.works.length > TMDB_LIMITS.works) return { ok: false, reason: 'TMDB_DOC_TOO_LARGE' };
   const entries: CatalogEntry[] = [], extras = new Map<WorkKey, WorkExtras>(), report: string[] = [];
   for (const w of doc.works) {

@@ -160,10 +160,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   const netProfile = np > 0 ? await fs.readFile(path.resolve(process.argv[np + 1]), 'utf8') : null;
   const profile = netProfile ? packageableProfile(netProfile) : null;
   if (profile && sd < 0) throw new Error('A networked package needs its reviewed seed (--seed).');
-  if (profile && process.argv.includes('--tmdb')) throw new Error('A networked package must not carry TMDB data until P2-4 is confirmed.');
   if (!wgt) {
     const ti = process.argv.indexOf('--tmdb'), tn = process.argv[ti + 1];
-    await buildDevStage(profile ? { netProfile, seed: path.resolve(process.argv[sd + 1]) } : ti > 0 ? { tmdbDir: tn && !tn.startsWith('--') ? path.resolve(tn) : DEFAULT_TMDB_DIR } : {});
+    await buildDevStage({ ...(profile ? { netProfile, seed: path.resolve(process.argv[sd + 1]) } : {}), ...(ti > 0 ? { tmdbDir: tn && !tn.startsWith('--') ? path.resolve(tn) : DEFAULT_TMDB_DIR } : {}) });
     const s = process.argv.indexOf('--signer'), signer = s > 0 ? process.argv[s + 1] : 'cli';
     if (profile && signer !== 'cli') throw new Error('Networked packages are signed with the cli signer only.');
     if (signer === 'tz') {

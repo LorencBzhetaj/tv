@@ -17,7 +17,7 @@ export const DEFAULT_CACHE_DIR = path.join(os.homedir(), '.lori', 'cache', 'tmdb
 /** Required attribution (TMDB API terms). Shown in the TV's About/Settings and carried in the catalog. */
 export const TMDB_ATTRIBUTION = Object.freeze({
   provider: 'TMDB',
-  notice: 'This product uses the TMDB API but is not endorsed or certified by TMDB.',
+  notice: 'This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.',
   site: 'https://www.themoviedb.org/',
 });
 

@@ -50,6 +50,8 @@ const hhmm = (ms: number) => { const d = new Date(ms); return `${String(d.getHou
 
 export interface AppServices {
   build: 'production' | 'dev';
+  /** True only in a Dev package built from an approved network profile. */
+  online?: boolean;
   catalog: CatalogService;
   stores: Stores;
   recent: ReturnType<typeof createRecentSearches>;
@@ -231,7 +233,11 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     } else if (screen === 'search') { rows = kids ? [] : await renderSearch(mine); if (!kids && !nativeKeyboard) initial = 'osk-1-0'; }
     else if (screen === 'settings') {
       rows = f.settingsRows();
-      if (s.catalog.attributions.length) { const about = el('section', 'attribution'); about.append(el('h3', '', t('dataSources'))); for (const a of s.catalog.attributions) about.append(el('p', 'muted', a)); f.container.append(about); }
+      if (s.catalog.attributions.length) { const about = el('section', 'attribution'); about.append(el('h3', '', t('dataSources'))); for (const a of s.catalog.attributions) {
+        // TMDB API Terms §3: the approved logo next to the notice, less prominent than LORI's own name.
+        if (/\bTMDB\b/.test(a)) { const logo = el('img', 'tmdb-logo') as HTMLImageElement; logo.src = 'media/tmdb/logo.svg'; logo.alt = 'TMDB'; about.append(logo); }
+        about.append(el('p', 'muted', a));
+      } f.container.append(about); }
       if (s.sources) { const b = btn('settings-sources', t('manageSources')); b.addEventListener('click', () => { void go('sources'); }); f.container.append(b); rows = [['settings-sources'], ...rows]; }
       if (!kids) {
         // Phone mirroring (explicit mode): guidance plus Samsung's own receiver; LORI never captures the phone.

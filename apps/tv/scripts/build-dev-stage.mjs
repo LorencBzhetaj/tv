@@ -71,6 +71,8 @@ export function remoteRelayOrigin(value = process.env.LORI_REMOTE_RELAY ?? '') {
 
 /** Package-local TMDB artwork names (as written by the publisher). */
 export const TMDB_IMAGE = /^media\/tmdb\/w[0-9]{2,4}-[A-Za-z0-9_-]{1,80}\.(jpg|jpeg|png|webp)$/;
+/** Official TMDB logo (API Terms §3), packaged only together with TMDB data. */
+const TMDB_LOGO = 'media/tmdb/logo.svg';
 /** Record of the network profile used by the current stage (absent = offline Dev policy). */
 export const netProfileRecord = path.join(root, 'Build', 'dev-net-profile.json');
 const devNet = profile => devNetworkConfig(profile ? parseNetProfile(profile) : null, { csp: DEV_CSP, privileges: DEV_PRIVILEGES });
@@ -98,7 +100,7 @@ export async function buildDevStage(o = {}) {
   await fs.mkdir(path.join(next, 'assets'), { recursive: true }); await fs.mkdir(path.join(next, 'media'));
   await build({ entryPoints: [path.join(root, 'src', 'main-dev.ts')], outfile: path.join(next, 'app.js'), bundle: true, format: 'iife', platform: 'browser', target: 'chrome130', minify: true, sourcemap: false, legalComments: 'none',
     define: { __LORI_BUNDLED_CATALOG__: JSON.stringify(JSON.stringify(catalog)), __LORI_BUNDLED_LINEUP__: JSON.stringify(JSON.stringify(lineup)), __LORI_TMDB__: JSON.stringify(JSON.stringify(tmdb)), __LORI_REMOTE_RELAY__: JSON.stringify(remoteRelayOrigin()), __LORI_NETWORKED__: JSON.stringify(net.networked), __LORI_MEDIA_ORIGINS__: JSON.stringify(JSON.stringify(net.mediaOrigins)) } });
-  if (tmdbImages.length) { await fs.mkdir(path.join(next, 'media', 'tmdb')); for (const rel of tmdbImages) await fs.copyFile(path.join(o.tmdbDir, 'images', path.basename(rel)), path.join(next, rel)); }
+  if (tmdb) { await fs.mkdir(path.join(next, 'media', 'tmdb')); await fs.copyFile(path.join(root, 'assets/tmdb-logo.svg'), path.join(next, TMDB_LOGO)); for (const rel of tmdbImages) await fs.copyFile(path.join(o.tmdbDir, 'images', path.basename(rel)), path.join(next, rel)); }
   await fs.copyFile(path.join(root, 'src/boot.css'), path.join(next, 'boot.css'));
   await fs.copyFile(path.join(root, 'assets/icon.png'), path.join(next, 'assets/icon.png'));
   await fs.writeFile(path.join(next, 'media/lori-test-clip.mp4'), clip);
@@ -125,7 +127,7 @@ ${net.access.length ? accessXml(net.access) + '\n' : ''}${net.privileges.map(p =
 </widget>
 `);
   const hashes = {};
-  for (const name of [...devFiles, ...tmdbImages].sort()) hashes[name] = sha(await fs.readFile(path.join(next, name)));
+  for (const name of [...devFiles, ...tmdbImages, ...(tmdb ? [TMDB_LOGO] : [])].sort()) hashes[name] = sha(await fs.readFile(path.join(next, name)));
   await fs.rm(devStage, { recursive: true, force: true }); await fs.rename(next, devStage);
   await fs.writeFile(path.join(outputRoot, 'dev-inventory.json'), JSON.stringify(hashes, null, 2) + '\n');
   if (net.networked) await fs.writeFile(netProfileRecord, JSON.stringify(parseNetProfile(o.netProfile), null, 2) + '\n');
@@ -137,7 +139,7 @@ ${net.access.length ? accessXml(net.access) + '\n' : ''}${net.privileges.map(p =
 export async function stageFiles() {
   const record = JSON.parse(await fs.readFile(path.join(root, 'Build', 'dev-inventory.json'), 'utf8'));
   const extra = Object.keys(record).filter(n => !devFiles.includes(n));
-  if (extra.some(n => !TMDB_IMAGE.test(n))) throw new Error('Unexpected recorded dev files.');
+  if (extra.some(n => n !== TMDB_LOGO && !TMDB_IMAGE.test(n))) throw new Error('Unexpected recorded dev files.');
   return { record, files: [...devFiles, ...extra].sort() };
 }
 
@@ -163,7 +165,7 @@ export async function verifyDevStage() {
 }
 
 function serve(port = 4176) {
-  const types = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.mp4': 'video/mp4', '.txt': 'text/plain', '.xml': 'application/xml' };
+  const types = { '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.mp4': 'video/mp4', '.txt': 'text/plain', '.xml': 'application/xml' };
   http.createServer(async (req, res) => {
     try {
       const rel = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname).replace(/^\/+/, '') || 'index.html';

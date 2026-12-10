@@ -191,3 +191,6 @@ video.player-surface { background:#000; object-fit:contain; }
 .search-layout .osk { flex:none; margin-top:var(--space-24); }
 .search-layout .search-results { flex:1; min-width:0; }
 .search-layout .search-results h2:first-child { margin-top:var(--space-16); }
+
+/* TMDB logo beside its notice (API Terms: less prominent than the app name). */
+.attribution .tmdb-logo { display: block; width: 180px; height: auto; margin: 8px 0; }
