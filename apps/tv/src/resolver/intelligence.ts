@@ -131,8 +131,12 @@ export function intelligentRank(candidates: readonly Candidate[], base: RankingI
   const upgrade = (c: Candidate) => (better.includes(c) && heightOf(c) === top ? 0 : 1);
   const sticky = (c: Candidate) => (c === last && !better.length && !demoted(c) && !blocked(c) ? 0 : 1);
   const mismatch = (c: Candidate) => (labelMismatch(c, intel.observations.get(c.stableSourceId)) ? 1 : 0);
-  const ordered = [...baseOrder].sort((a, b) =>
-    demoted(a) - demoted(b) || blocked(a) - blocked(b) || overCap(a) - overCap(b) || upgrade(a) - upgrade(b) || sticky(a) - sticky(b) || pos.get(a.stableSourceId)! - pos.get(b.stableSourceId)!);
+  // "Up to 720p" also holds for fallback: files above the limit are left out, not tried last. Only a title with
+  // nothing inside the limit still plays, from its lowest file first (the setting chooses among several sources).
+  const inside = baseOrder.filter(c => !overCap(c)), allowed = inside.length ? inside : baseOrder;
+  const excess = (c: Candidate) => (inside.length ? 0 : heightOf(c));
+  const ordered = [...allowed].sort((a, b) =>
+    demoted(a) - demoted(b) || blocked(a) - blocked(b) || excess(a) - excess(b) || upgrade(a) - upgrade(b) || sticky(a) - sticky(b) || pos.get(a.stableSourceId)! - pos.get(b.stableSourceId)!);
   // A label that overstates quality is reported, not punished: the measured height already ranks it where it belongs.
   const kept = new Map<string, string>(), aliases = new Map<string, string[]>(), ranked: Candidate[] = [];
   for (const c of ordered) {

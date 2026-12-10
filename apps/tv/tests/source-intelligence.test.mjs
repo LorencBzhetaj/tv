@@ -41,7 +41,7 @@ test('declared vs measured: a "4K" that measured 720p ranks as 720p and is flagg
   assert.deepEqual(r.notes.get('fake'), ['LABEL_OVERSTATES_QUALITY', 'MEASURED_720p']);
   // A 4K label over a 720p cap would be demoted by the label; measured 720p is within the cap.
   const sd = cand('sd', { q: '480p' });
-  assert.deepEqual(ids(I.intelligentRank([fake4k, sd], base({ prefs: { qualityCap: 720 } }), intel())), ['sd', 'fake'], 'label 4K is over the 720p cap');
+  assert.deepEqual(ids(I.intelligentRank([fake4k, sd], base({ prefs: { qualityCap: 720 } }), intel())), ['sd'], 'label 4K is over the 720p cap');
   assert.deepEqual(ids(I.intelligentRank([fake4k, sd], base({ prefs: { qualityCap: 720 } }), intel({ obs }))), ['fake', 'sd'], 'measured 720p fits the cap and beats 480p');
   assert.equal(I.labelMismatch(real1080, { height: 1080 }), false);
 });
@@ -120,7 +120,7 @@ test('a transient failure does not keep a title on a lower rendition: the better
   const rank = (at, prefs) => ids(I.intelligentRank([a, b], base({ health: h(at), prefs }), intel({ lastGood: 'b' })));
   assert.deepEqual(rank('2026-12-05T11:30:00Z'), ['b', 'a'], 'failed half an hour ago: stay on the source that works');
   assert.deepEqual(rank('2026-12-05T10:30:00Z'), ['a', 'b'], 'healthy again: back to the better quality');
-  assert.deepEqual(rank('2026-12-05T10:30:00Z', { qualityCap: 720 }), ['b', 'a'], 'never above the viewer\'s cap');
+  assert.deepEqual(rank('2026-12-05T10:30:00Z', { qualityCap: 720 }), ['b'], 'never above the viewer\'s cap');
 });
 
 test('the quality setting decides on every start, also after a title has played (TV run 2026-12-10)', () => {
@@ -135,4 +135,16 @@ test('the quality setting decides on every start, also after a title has played 
   const failed = at => ['hi', { stableSourceId: 'hi', lastSuccessAt: null, lastFailureAt: at, lastFailureClass: 'NATIVE_ERROR', failures: [at] }];
   assert.equal(first([ok('mid'), failed('2026-12-05T10:00:00Z')], 'mid', 1080), 'mid', 'one failed try: back to the file that works, for a day');
   assert.equal(first([ok('mid'), failed('2026-12-04T10:00:00Z')], 'mid', 1080), 'hi', 'a day later it is tried again');
+});
+
+test('the quality limit also holds for fallback: files above it are never offered, unless the title has nothing else', () => {
+  const k4 = cand('k4', { q: '2160p' }), hi = cand('hi', { q: '1080p' }), mid = cand('mid', { q: '720p' }), low = cand('low', { q: '480p' }), unknown = cand('unknown');
+  const rank = (list, qualityCap, o = {}) => ids(I.intelligentRank(list, base({ prefs: { qualityCap }, health: o.health }), intel({ lastGood: o.lastGood })));
+  assert.deepEqual(rank([hi, low, k4, mid], 720), ['mid', 'low']);
+  assert.deepEqual(rank([hi, low, k4, mid], 1080), ['hi', 'mid', 'low']);
+  assert.deepEqual(rank([hi, low, k4, mid], null), ['k4', 'hi', 'mid', 'low']);
+  const bad = id => [id, { stableSourceId: id, lastSuccessAt: null, lastFailureAt: null, lastFailureClass: null, failures: Array(3).fill('2026-12-05T11:00:00Z') }];
+  assert.deepEqual(rank([hi, mid, low], 720, { lastGood: 'hi', health: new Map([bad('mid'), bad('low')]) }).sort(), ['low', 'mid'], 'also when everything inside the limit has failed');
+  assert.deepEqual(rank([k4, hi], 720), ['hi', 'k4'], 'nothing inside the limit: the lowest first');
+  assert.deepEqual(rank([unknown, hi], 720), ['unknown'], 'a file of unknown size may be inside the limit');
 });

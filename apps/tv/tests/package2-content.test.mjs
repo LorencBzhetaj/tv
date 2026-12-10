@@ -137,9 +137,9 @@ test('the quality setting on the real films, through the engine and its real sto
   const catalog = svc.createCatalogService([loaded.part]), stores = createStores(new MemoryStore());
   // Frame sizes as the TV reported them (2026-12-10); the controller is a stand-in, everything above it is the app's own code.
   const size = { '1080p': { 'Sprite Fright': 804, 'Tears of Steel': 800, 'Sintel': 818, 'Big Buck Bunny': 1080 }, '720p': { 'Sprite Fright': 720, 'Tears of Steel': 534, 'Sintel': 720, 'Big Buck Bunny': 720 } };
-  let nowMs = Date.parse('2026-12-10T05:00:00Z'), opens = [], track = [], broken = false, title = '';
+  let nowMs = Date.parse('2026-12-10T05:00:00Z'), opens = [], track = [], broken = [], title = '';
   const label = url => { const s = seed.items.find(i => i.title === title).sources.find(x => x.url === url); assert.ok(s, url); return s.quality; };
-  const controller = { start: async r => { const q = label(r.url); opens.push(q); if (broken && q === '1080p') return { ok: false, failure: 'NATIVE_ERROR', code: 'x' };
+  const controller = { start: async r => { const q = label(r.url); opens.push(q); if (broken.includes(q)) return { ok: false, failure: 'NATIVE_ERROR', code: 'x' };
       track = [{ type: 'VIDEO', index: 0, extra_info: JSON.stringify({ fourCC: 'H264', Width: '1920', Height: String(size[q][title]), Bit_rate: '3000000' }) }]; return { ok: true, generation: 1 }; },
     onEvent: () => () => {}, videoTrack: () => track, release: async () => 'released' };
   const engine = pb.createPlaybackEngine({ controller, catalog, stores, profileId: () => 'default', mediaOrigins: new Set(seed.mediaOrigins), preflight: { check: async url => ({ ok: true, url, kind: 'file', checkedUris: 1 }) }, nowMs: () => nowMs });
@@ -151,9 +151,17 @@ test('the quality setting on the real films, through the engine and its real sto
   for (title of ['Sprite Fright', 'Tears of Steel', 'Sintel', 'Big Buck Bunny']) {
     for (const [cap, want] of [[720, '720p'], [1080, '1080p'], [null, '1080p'], [720, '720p'], [720, '720p'], [1080, '1080p']]) assert.deepEqual(await play(cap), [want], `${title} at ${cap ?? 'automatic'}`);
   }
-  title = 'Sprite Fright'; broken = true;
+  title = 'Sprite Fright'; broken = ['1080p'];
   assert.deepEqual(await play(1080), ['1080p', '720p'], 'a failing 1080p file falls back');
   assert.deepEqual(await play(1080), ['720p'], 'and is not opened again straight away');
-  broken = false; nowMs += 2 * 3600000;
+  broken = []; nowMs += 2 * 3600000;
   assert.deepEqual(await play(1080), ['1080p'], 'it returns once healthy');
+  // Fallback inside the limit: 480p is the next step down; 1080p is never opened, even when nothing else is left.
+  title = 'Big Buck Bunny'; nowMs += 86400000 * 2; size['480p'] = { 'Big Buck Bunny': 480 };
+  broken = ['720p']; assert.deepEqual(await play(720), ['720p', '480p']);
+  assert.deepEqual(await play(1080), ['1080p'], 'the wider limit opens the better file again');
+  broken = ['720p', '480p']; nowMs += 86400000 * 2; opens = [];
+  await stores.ranking.put('default', { ...(await stores.ranking.get('default')), qualityCap: 720 });
+  const none = await engine.play(catalog.entries.find(e => e.title === title).workKey, 0);
+  assert.equal(none.kind, 'unavailable'); assert.equal(none.message, 'ALL_SOURCES_FAILED'); assert.deepEqual(opens.slice().sort(), ['480p', '720p']);
 });
