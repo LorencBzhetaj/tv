@@ -1,0 +1,182 @@
+--- quality 2026-12-10T23:27:17.636Z
+{
+ "runs": [
+  {
+   "title": "Tears of Steel",
+   "v": "720",
+   "value": "720",
+   "ok": true,
+   "ms": 4681,
+   "opens": [
+    "8533ea43-4271-4a57-9694-e9d0b35e1aa1-720.mp4"
+   ],
+   "size": "1728x720"
+  },
+  {
+   "title": "Tears of Steel",
+   "v": "1080",
+   "value": "1080",
+   "ok": true,
+   "ms": 2430,
+   "opens": [
+    "8533ea43-4271-4a57-9694-e9d0b35e1aa1-800.mp4"
+   ],
+   "size": "1920x800"
+  },
+  {
+   "title": "Tears of Steel",
+   "v": "720",
+   "value": "720",
+   "ok": true,
+   "ms": 3122,
+   "opens": [
+    "8533ea43-4271-4a57-9694-e9d0b35e1aa1-720.mp4"
+   ],
+   "size": "1728x720"
+  },
+  {
+   "title": "Tears of Steel",
+   "v": "auto",
+   "value": "auto",
+   "ok": true,
+   "ms": 2482,
+   "opens": [
+    "8533ea43-4271-4a57-9694-e9d0b35e1aa1-800.mp4"
+   ],
+   "size": "1920x800"
+  },
+  {
+   "title": "Sprite Fright",
+   "v": "720",
+   "value": "720",
+   "ok": true,
+   "ms": 1667,
+   "opens": [
+    "a69d68a5-a0e0-4a80-9d66-49f093c97aaf-720.mp4"
+   ],
+   "size": "1718x720"
+  },
+  {
+   "title": "Sprite Fright",
+   "v": "1080",
+   "value": "1080",
+   "ok": true,
+   "ms": 1892,
+   "opens": [
+    "a69d68a5-a0e0-4a80-9d66-49f093c97aaf-804.mp4"
+   ],
+   "size": "1920x804"
+  },
+  {
+   "title": "Sprite Fright",
+   "v": "720",
+   "value": "720",
+   "ok": true,
+   "ms": 1311,
+   "opens": [
+    "a69d68a5-a0e0-4a80-9d66-49f093c97aaf-720.mp4"
+   ],
+   "size": "1718x720"
+  },
+  {
+   "title": "Sprite Fright",
+   "v": "auto",
+   "value": "auto",
+   "ok": true,
+   "ms": 1823,
+   "opens": [
+    "a69d68a5-a0e0-4a80-9d66-49f093c97aaf-804.mp4"
+   ],
+   "size": "1920x804"
+  },
+  {
+   "title": "Sintel",
+   "v": "720",
+   "value": "720",
+   "ok": true,
+   "ms": 1636,
+   "opens": [
+    "0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-720.mp4"
+   ],
+   "size": "1688x720"
+  },
+  {
+   "title": "Sintel",
+   "v": "1080",
+   "value": "1080",
+   "ok": true,
+   "ms": 1449,
+   "opens": [
+    "0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-818.mp4"
+   ],
+   "size": "1920x818"
+  },
+  {
+   "title": "Sintel",
+   "v": "720",
+   "value": "720",
+   "ok": true,
+   "ms": 1435,
+   "opens": [
+    "0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-720.mp4"
+   ],
+   "size": "1688x720"
+  },
+  {
+   "title": "Sintel",
+   "v": "auto",
+   "value": "auto",
+   "ok": true,
+   "ms": 1617,
+   "opens": [
+    "0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-818.mp4"
+   ],
+   "size": "1920x818"
+  },
+  {
+   "title": "Big Buck Bunny",
+   "v": "720",
+   "value": "720",
+   "ok": true,
+   "ms": 1716,
+   "opens": [
+    "6402b77c-b61f-4a06-96ca-c8420a2becf4-720.mp4"
+   ],
+   "size": "1280x720"
+  },
+  {
+   "title": "Big Buck Bunny",
+   "v": "1080",
+   "value": "1080",
+   "ok": true,
+   "ms": 1688,
+   "opens": [
+    "6402b77c-b61f-4a06-96ca-c8420a2becf4-1080.mp4"
+   ],
+   "size": "1920x1080"
+  },
+  {
+   "title": "Big Buck Bunny",
+   "v": "720",
+   "value": "720",
+   "ok": true,
+   "ms": 1525,
+   "opens": [
+    "6402b77c-b61f-4a06-96ca-c8420a2becf4-720.mp4"
+   ],
+   "size": "1280x720"
+  },
+  {
+   "title": "Big Buck Bunny",
+   "v": "auto",
+   "value": "auto",
+   "ok": true,
+   "ms": 1633,
+   "opens": [
+    "6402b77c-b61f-4a06-96ca-c8420a2becf4-1080.mp4"
+   ],
+   "size": "1920x1080"
+  }
+ ],
+ "pass": true
+}

@@ -1,0 +1,128 @@
+--- limit 2026-12-10T23:29:39.137Z
+{
+ "runs": [
+  {
+   "title": "Big Buck Bunny",
+   "v": "720",
+   "real": [
+    "6402b77c-b61f-4a06-96ca-c8420a2becf4-720.mp4",
+    "6402b77c-b61f-4a06-96ca-c8420a2becf4-480.mp4"
+   ],
+   "state": "PLAYING",
+   "size": "852x480",
+   "status": "Trying source 2 of 2…"
+  },
+  {
+   "title": "Tears of Steel",
+   "v": "720",
+   "real": [
+    "8533ea43-4271-4a57-9694-e9d0b35e1aa1-720.mp4"
+   ],
+   "state": "PLAYING",
+   "size": "1728x720",
+   "status": "Preparing…"
+  },
+  {
+   "title": "Sprite Fright",
+   "v": "720",
+   "real": [
+    "a69d68a5-a0e0-4a80-9d66-49f093c97aaf-720.mp4"
+   ],
+   "state": "NONE",
+   "size": null,
+   "status": "No source could be played. Try again later."
+  },
+  {
+   "title": "Sintel",
+   "v": "1080",
+   "real": [
+    "0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-818.mp4",
+    "0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-720.mp4"
+   ],
+   "state": "PLAYING",
+   "size": "1688x720",
+   "status": "Trying source 2 of 3…"
+  },
+  {
+   "title": "Sintel",
+   "v": "1080",
+   "real": [
+    "0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-818.mp4"
+   ],
+   "state": "PLAYING",
+   "size": "1920x818",
+   "status": "Preparing…"
+  }
+ ],
+ "checks": {
+  "bbb480": true,
+  "tos720": true,
+  "spriteRefuses": true,
+  "sintelFallsBack": true,
+  "sintelStays": false
+ },
+ "pass": false
+}
+cdp socket closed before the reply
+node:internal/errors:985
+  const err = new Error(message);
+              ^
+
+Error: Command failed: node cdp.mjs 9301 (async () => { 
+const H = window.__p2 || (window.__p2 = (() => {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const $ = id => document.getElementById(id);
+  const nat = () => { try { const a = webapis.avplay; return { state: a.getState(), t: a.getCurrentTime() }; } catch (e) { return { state: 'ERR', err: e && e.name }; } };
+  const key = async (key, keyCode, wait = 300) => {
+    const target = document.activeElement || document.body;
+    for (const type of ['keydown', 'keyup']) { const ev = new KeyboardEvent(type, { key, bubbles: true, cancelable: true }); Object.defineProperty(ev, 'keyCode', { get: () => keyCode }); target.dispatchEvent(ev); }
+    await sleep(wait);
+  };
+  const K = { up: ['ArrowUp', 38], down: ['ArrowDown', 40], left: ['ArrowLeft', 37], right: ['ArrowRight', 39], ok: ['Enter', 13], back: ['XF86Back', 10009] };
+  const press = async (name, n = 1, wait = 300) => { for (let i = 0; i < n; i++) await key(K[name][0], K[name][1], wait); };
+  const waitFor = async (fn, ms = 20000, step = 100) => { const t0 = performance.now(); while (performance.now() - t0 < ms) { const v = fn(); if (v) return { ok: true, ms: Math.round(performance.now() - t0) }; await sleep(step); } return { ok: false, ms }; };
+  const focus = () => document.activeElement && document.activeElement.id;
+  const heading = () => { const h = document.querySelector('#frame-screen h1, #frame-screen h2'); return h && h.textContent; };
+  const cards = prefix => [...document.querySelectorAll('[id^="' + prefix + '"]')].map(n => n.id + ':' + (n.children[1] ? n.children[1].textContent : n.textContent));
+  const cardFor = (prefix, title) => [...document.querySelectorAll('[id^="' + prefix + '"]')].find(n => n.textContent.includes(title));
+  const go = async s => { $('frame-nav-' + s).click(); await sleep(400); await waitFor(() => document.querySelector('#frame-screen [id]'), 3000, 50); };
+  const playerOpen = () => !$('player').hidden;
+  const pstatus = () => { const s = document.querySelector('.player-status'); return s && s.textContent; };
+  const openDetails = async title => { await go('movies'); const c = cardFor('grid-movies-', title); if (!c) return false; c.focus(); await press('ok'); const w = await waitFor(() => $('details-primary') || $('details-watchlist'), 5000, 50); await sleep(150); return w.ok; };
+  const mem = () => (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null);
+  return { sleep, $, nat, key, press, waitFor, focus, heading, cards, cardFor, go, playerOpen, pstatus, openDetails, mem };
+})());
+ 
+const A = webapis.avplay;
+const N = window.__net || (window.__net = { opens: [], rewrite: null, open0: A.open });
+if (!N.hooked) { N.hooked = true; A.open = function (u) { const v = N.rewrite ? N.rewrite(u) : u; N.opens.push({ t: Math.round(performance.now()), u: String(v).split('/').pop(), host: String(v).split('/')[2] }); return N.open0.call(A, v); }; }
+const ED = 'Elephants Dream', TOS = 'Tears of Steel', NASA = 'Apollo 11 Restored Moonwalk', SPRITE = 'Sprite Fright', ALL = [ED, TOS, 'Big Buck Bunny', 'Sintel', SPRITE, NASA];
+const size = () => { const m = /"?Width"?\s*:\s*"?(\d+)[^]*?"?Height"?\s*:\s*"?(\d+)/i.exec(String(info())); return m ? m[1] + 'x' + m[2] : String(info()).slice(0, 200); };
+const setQuality = async v => { await H.go('settings'); H.$('frame-quality').focus(); await H.press('ok', 1, 400); const b = H.$('frame-dialog-quality-' + v); if (!b) throw new Error('no option ' + v); b.focus(); await H.press('ok', 1, 700); return H.$('frame-quality').value; };
+const playing = (ms = 40000, at = 500) => H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > at, ms, 50);
+const start = async title => { await H.openDetails(title); N.opens.length = 0; const b = H.$('details-primary'); b.focus(); const label = b.textContent; await H.press('ok', 1, 0); const r = await playing(); return { label, ...r, opens: N.opens.map(o => o.u), hosts: N.opens.map(o => o.host), status: H.pstatus() }; };
+const stop = async () => { await H.press('back', 1, 0); const r = await H.waitFor(() => !H.playerOpen(), 15000, 20); return { ...r, native: H.nat().state }; };
+const info = () => { try { return A.getCurrentStreamInfo().map(s => s.type + ' ' + s.extra_info); } catch (e) { return 'ERR ' + e.name; } };
+const ready = () => H.waitFor(() => H.$('player-forward10') && !H.$('player-forward10').disabled, 20000, 50);
+const btn = async (id, wait = 300) => { H.$(id).focus(); await H.press('ok', 1, wait); };
+ try { const r = { runs: [] }; for (const title of ALL) { const s = await start(title), x = { title, ok: s.ok, ms: s.ms, opens: s.opens, hosts: s.hosts }; if (s.ok) { await ready(); x.size = size(); const t = H.nat().t, p = performance.now(); await H.sleep(20000); x.rate = Math.round((H.nat().t - t) / (performance.now() - p) * 100) / 100; const a = H.nat().t; await btn('player-forward10', 0); x.seek = (await H.waitFor(() => H.nat().t - a > 5000, 20000, 50)).ok; x.audioTracks = A.getTotalTrackInfo().filter(t => t.type === 'AUDIO').length; } else x.status = s.status; if (H.playerOpen()) await stop(); r.runs.push(x); await H.sleep(500); }
+    r.pass = r.runs.every(x => x.ok && x.rate > 0.93 && x.rate < 1.07 && x.seek); return r; } catch (e) { return 'THROW ' + (e && (e.stack || e.message || e)); } })()
+cdp socket closed before the reply
+
+    at genericNodeError (node:internal/errors:985:15)
+    at wrappedFn (node:internal/errors:539:14)
+    at checkExecSyncError (node:child_process:925:11)
+    at execFileSync (node:child_process:961:15)
+    at file:///C:/Users/Public/tv/tools/tv-regression/net.mjs:85:59
+    at ModuleJob.run (node:internal/modules/esm/module_job:377:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:671:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  status: 2,
+  signal: null,
+  output: [ null, '', 'cdp socket closed before the reply\n' ],
+  pid: 16096,
+  stdout: '',
+  stderr: 'cdp socket closed before the reply\n'
+}
+
+Node.js v24.11.1

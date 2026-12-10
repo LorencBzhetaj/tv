@@ -1,0 +1,65 @@
+--- limit 2026-12-10T23:32:00.932Z
+{
+ "runs": [
+  {
+   "title": "Big Buck Bunny",
+   "v": "720",
+   "real": [
+    "0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-818.mp4"
+   ],
+   "state": "PLAYING",
+   "size": "1920x818",
+   "status": "Preparing…"
+  },
+  {
+   "title": "Tears of Steel",
+   "v": "720",
+   "real": [
+    "8533ea43-4271-4a57-9694-e9d0b35e1aa1-720.mp4"
+   ],
+   "state": "PLAYING",
+   "size": "1728x720",
+   "status": ""
+  },
+  {
+   "title": "Sprite Fright",
+   "v": "720",
+   "real": [
+    "a69d68a5-a0e0-4a80-9d66-49f093c97aaf-720.mp4"
+   ],
+   "state": "NONE",
+   "size": null,
+   "status": "No source could be played. Try again later."
+  },
+  {
+   "title": "Sintel",
+   "v": "1080",
+   "real": [
+    "0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-818.mp4",
+    "0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-720.mp4",
+    "a69d68a5-a0e0-4a80-9d66-49f093c97aaf-804.mp4"
+   ],
+   "state": "PLAYING",
+   "size": "1920x804",
+   "status": ""
+  },
+  {
+   "title": "Sintel",
+   "v": "1080",
+   "real": [
+    "0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-818.mp4"
+   ],
+   "state": "PLAYING",
+   "size": "1920x818",
+   "status": "Preparing…"
+  }
+ ],
+ "checks": {
+  "bbb480": false,
+  "tos720": true,
+  "spriteRefuses": true,
+  "sintelFallsBack": false,
+  "sintelStays": false
+ },
+ "pass": false
+}

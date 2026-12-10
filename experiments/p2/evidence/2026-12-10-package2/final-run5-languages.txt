@@ -1,0 +1,62 @@
+--- languages 2026-12-10T23:40:35.599Z
+{
+ "runs": [
+  {
+   "title": "Sprite Fright",
+   "ok": true,
+   "seen": {
+    "Subtitles: en": {
+     "text": "Can’t believe we got stuck with the tree hugger.",
+     "at": 28662,
+     "ok": true
+    },
+    "Subtitles: de": {
+     "text": "Ich kann nicht glauben, dass wir hier mit dem Baumfreak fest stecken.",
+     "at": 28973,
+     "ok": true
+    },
+    "Subtitles: it": {
+     "text": "No ci credo che dobbiamo portarci dietro la secchiona.",
+     "at": 29486,
+     "ok": true
+    },
+    "Subtitles: es": {
+     "text": "No puedo creer que estemos atrapados con la abraza-árboles.",
+     "at": 29997,
+     "ok": true
+    }
+   },
+   "off": "Subtitles: Off",
+   "caption": ""
+  },
+  {
+   "title": "Tears of Steel",
+   "ok": true,
+   "seen": {
+    "Subtitles: en": {
+     "text": "You broke my heart.",
+     "at": 384551,
+     "ok": true
+    },
+    "Subtitles: de": {
+     "text": "Du hast mir das Herz gebrochen!",
+     "at": 384862,
+     "ok": true
+    },
+    "Subtitles: it": {
+     "text": "Lo so.",
+     "at": 386379,
+     "ok": true
+    },
+    "Subtitles: es": {
+     "text": "Lo sé.",
+     "at": 386788,
+     "ok": true
+    }
+   },
+   "off": "Subtitles: Off",
+   "caption": ""
+  }
+ ],
+ "pass": true
+}

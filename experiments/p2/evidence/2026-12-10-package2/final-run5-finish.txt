@@ -1,0 +1,43 @@
+--- finish 2026-12-10T23:41:32.979Z
+{
+ "start": {
+  "label": "Continue 01:13",
+  "ok": true,
+  "ms": 2602,
+  "opens": [
+   "elephantsdream-1024-h264-st-aac.mov"
+  ],
+  "hosts": [
+   "download.blender.org"
+  ],
+  "status": "Preparing…"
+ },
+ "near": {
+  "state": "PLAYING",
+  "t": 646708
+ },
+ "ended": {
+  "ok": true,
+  "ms": 12000
+ },
+ "after": "Play",
+ "again": {
+  "label": "Play",
+  "ok": true,
+  "ms": 1729,
+  "opens": [
+   "elephantsdream-1024-h264-st-aac.mov"
+  ],
+  "hosts": [
+   "download.blender.org"
+  ],
+  "status": "Preparing…"
+ },
+ "at": 540,
+ "stop": {
+  "ok": true,
+  "ms": 0,
+  "native": "NONE"
+ },
+ "pass": true
+}
