@@ -1,0 +1,41 @@
+{
+ "startedAt": "2026-12-10T02:30:53.416Z",
+ "endedAt": "2026-12-10T04:31:08.199Z",
+ "minutes": 120,
+ "savedRows": 74,
+ "fails": 4,
+ "reconnects": 6,
+ "state": "done",
+ "lastBatchAt": "2026-12-10T04:31:08.198Z",
+ "errors": [
+  [
+   386,
+   0,
+   "stalled 41154",
+   "Stopping playback…",
+   "NONE"
+  ],
+  [
+   1820,
+   1,
+   "start",
+   "No source could be played. Try again later.",
+   "NONE"
+  ],
+  [
+   3319,
+   1,
+   "start",
+   "No source could be played. Try again later.",
+   "NONE"
+  ],
+  [
+   3572,
+   0,
+   "stalled 58345",
+   "Stopping playback…",
+   "NONE"
+  ]
+ ],
+ "pageRows": 74
+}

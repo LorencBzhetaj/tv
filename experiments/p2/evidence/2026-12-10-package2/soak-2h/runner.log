@@ -1,0 +1,129 @@
+2026-12-10T02:30:37.903Z launching LORI TV Dev (launch.sh)
+2026-12-10T02:30:45.162Z keep-awake helper pid 19828: awake:2147483648
+2026-12-10T02:30:53.415Z phaseCycles: "started"
+2026-12-10T02:31:54.141Z batch: +0 rows (saved 0/0), fails 0
+2026-12-10T02:32:54.287Z batch: +1 rows (saved 1/1), fails 0
+2026-12-10T02:33:54.649Z batch: +0 rows (saved 1/1), fails 0
+2026-12-10T02:34:54.836Z batch: +1 rows (saved 2/2), fails 0
+2026-12-10T02:35:55.006Z batch: +1 rows (saved 3/3), fails 0
+2026-12-10T02:36:55.304Z inspector read failed (1):       Error.captureStackTrace(err);
+2026-12-10T02:37:00.725Z reconnected (forward restored, app not relaunched)
+2026-12-10T02:38:09.438Z batch: +1 rows (saved 4/4), fails 0
+2026-12-10T02:39:11.188Z batch: +1 rows (saved 5/5), fails 1
+2026-12-10T02:40:11.369Z batch: +0 rows (saved 5/5), fails 1
+2026-12-10T02:41:11.576Z batch: +1 rows (saved 6/6), fails 1
+2026-12-10T02:42:11.929Z batch: +0 rows (saved 6/6), fails 1
+2026-12-10T02:43:12.077Z batch: +1 rows (saved 7/7), fails 1
+2026-12-10T02:44:12.917Z batch: +1 rows (saved 8/8), fails 1
+2026-12-10T02:45:13.636Z batch: +0 rows (saved 8/8), fails 1
+2026-12-10T02:46:13.803Z batch: +1 rows (saved 9/9), fails 1
+2026-12-10T02:47:13.986Z batch: +1 rows (saved 10/10), fails 1
+2026-12-10T02:48:14.196Z batch: +0 rows (saved 10/10), fails 1
+2026-12-10T02:49:14.363Z batch: +1 rows (saved 11/11), fails 1
+2026-12-10T02:50:14.551Z batch: +0 rows (saved 11/11), fails 1
+2026-12-10T02:51:20.778Z inspector read failed (1):       Error.captureStackTrace(err);
+2026-12-10T02:51:24.035Z reconnected (forward restored, app not relaunched)
+2026-12-10T02:52:24.216Z batch: +2 rows (saved 13/13), fails 1
+2026-12-10T02:53:24.577Z batch: +0 rows (saved 13/13), fails 1
+2026-12-10T02:54:24.969Z batch: +1 rows (saved 14/14), fails 1
+2026-12-10T02:55:25.369Z batch: +1 rows (saved 15/15), fails 1
+2026-12-10T02:56:26.130Z batch: +0 rows (saved 15/15), fails 1
+2026-12-10T02:57:26.526Z batch: +1 rows (saved 16/16), fails 1
+2026-12-10T02:58:27.030Z batch: +1 rows (saved 17/17), fails 1
+2026-12-10T02:59:27.348Z batch: +0 rows (saved 17/17), fails 1
+2026-12-10T03:00:27.570Z batch: +1 rows (saved 18/18), fails 1
+2026-12-10T03:01:27.685Z inspector read failed (1):       Error.captureStackTrace(err);
+2026-12-10T03:01:36.766Z reconnected (forward restored, app not relaunched)
+2026-12-10T03:02:36.971Z batch: +1 rows (saved 19/19), fails 2
+2026-12-10T03:03:37.420Z batch: +0 rows (saved 19/19), fails 2
+2026-12-10T03:04:37.631Z batch: +1 rows (saved 20/20), fails 2
+2026-12-10T03:05:37.790Z batch: +1 rows (saved 21/21), fails 2
+2026-12-10T03:06:38.148Z batch: +0 rows (saved 21/21), fails 2
+2026-12-10T03:07:38.489Z batch: +1 rows (saved 22/22), fails 2
+2026-12-10T03:08:38.741Z batch: +0 rows (saved 22/22), fails 2
+2026-12-10T03:09:39.457Z batch: +1 rows (saved 23/23), fails 2
+2026-12-10T03:10:39.648Z batch: +1 rows (saved 24/24), fails 2
+2026-12-10T03:11:39.852Z batch: +0 rows (saved 24/24), fails 2
+2026-12-10T03:12:40.007Z batch: +1 rows (saved 25/25), fails 2
+2026-12-10T03:13:40.187Z batch: +1 rows (saved 26/26), fails 2
+2026-12-10T03:14:40.369Z batch: +0 rows (saved 26/26), fails 2
+2026-12-10T03:15:40.525Z batch: +1 rows (saved 27/27), fails 2
+2026-12-10T03:16:41.724Z batch: +1 rows (saved 28/28), fails 2
+2026-12-10T03:17:41.891Z batch: +0 rows (saved 28/28), fails 2
+2026-12-10T03:18:42.261Z batch: +1 rows (saved 29/29), fails 2
+2026-12-10T03:19:42.443Z batch: +0 rows (saved 29/29), fails 2
+2026-12-10T03:20:42.778Z batch: +1 rows (saved 30/30), fails 2
+2026-12-10T03:21:43.144Z batch: +1 rows (saved 31/31), fails 2
+2026-12-10T03:22:43.643Z batch: +0 rows (saved 31/31), fails 2
+2026-12-10T03:23:43.824Z batch: +1 rows (saved 32/32), fails 2
+2026-12-10T03:24:43.965Z batch: +1 rows (saved 33/33), fails 2
+2026-12-10T03:25:44.139Z batch: +0 rows (saved 33/33), fails 2
+2026-12-10T03:26:44.292Z inspector read failed (1):       Error.captureStackTrace(err);
+2026-12-10T03:26:46.766Z reconnected (forward restored, app not relaunched)
+2026-12-10T03:27:46.921Z batch: +1 rows (saved 34/34), fails 3
+2026-12-10T03:28:47.267Z batch: +0 rows (saved 34/34), fails 3
+2026-12-10T03:29:47.414Z batch: +1 rows (saved 35/35), fails 3
+2026-12-10T03:30:47.655Z batch: +1 rows (saved 36/36), fails 3
+2026-12-10T03:31:47.750Z inspector read failed (1):       Error.captureStackTrace(err);
+2026-12-10T03:31:50.417Z reconnected (forward restored, app not relaunched)
+2026-12-10T03:32:50.565Z batch: +1 rows (saved 37/37), fails 4
+2026-12-10T03:33:50.712Z batch: +1 rows (saved 38/38), fails 4
+2026-12-10T03:34:50.878Z batch: +0 rows (saved 38/38), fails 4
+2026-12-10T03:35:51.029Z batch: +1 rows (saved 39/39), fails 4
+2026-12-10T03:36:51.171Z batch: +1 rows (saved 40/40), fails 4
+2026-12-10T03:37:51.324Z batch: +0 rows (saved 40/40), fails 4
+2026-12-10T03:38:51.458Z batch: +1 rows (saved 41/41), fails 4
+2026-12-10T03:39:51.637Z batch: +0 rows (saved 41/41), fails 4
+2026-12-10T03:40:51.771Z batch: +1 rows (saved 42/42), fails 4
+2026-12-10T03:41:51.900Z batch: +1 rows (saved 43/43), fails 4
+2026-12-10T03:42:52.079Z batch: +0 rows (saved 43/43), fails 4
+2026-12-10T03:43:52.250Z batch: +1 rows (saved 44/44), fails 4
+2026-12-10T03:44:52.401Z batch: +1 rows (saved 45/45), fails 4
+2026-12-10T03:45:52.553Z batch: +0 rows (saved 45/45), fails 4
+2026-12-10T03:46:52.711Z batch: +1 rows (saved 46/46), fails 4
+2026-12-10T03:47:52.894Z batch: +0 rows (saved 46/46), fails 4
+2026-12-10T03:48:53.036Z batch: +1 rows (saved 47/47), fails 4
+2026-12-10T03:49:53.652Z batch: +1 rows (saved 48/48), fails 4
+2026-12-10T03:50:53.797Z batch: +0 rows (saved 48/48), fails 4
+2026-12-10T03:51:53.970Z batch: +1 rows (saved 49/49), fails 4
+2026-12-10T03:52:54.377Z batch: +1 rows (saved 50/50), fails 4
+2026-12-10T03:53:54.861Z batch: +0 rows (saved 50/50), fails 4
+2026-12-10T03:54:55.068Z batch: +1 rows (saved 51/51), fails 4
+2026-12-10T03:55:55.292Z batch: +1 rows (saved 52/52), fails 4
+2026-12-10T03:56:55.485Z batch: +0 rows (saved 52/52), fails 4
+2026-12-10T03:57:55.702Z batch: +1 rows (saved 53/53), fails 4
+2026-12-10T03:58:55.870Z batch: +0 rows (saved 53/53), fails 4
+2026-12-10T03:59:56.278Z batch: +1 rows (saved 54/54), fails 4
+2026-12-10T04:00:57.296Z batch: +1 rows (saved 55/55), fails 4
+2026-12-10T04:01:57.506Z batch: +0 rows (saved 55/55), fails 4
+2026-12-10T04:02:57.726Z batch: +1 rows (saved 56/56), fails 4
+2026-12-10T04:03:57.968Z batch: +1 rows (saved 57/57), fails 4
+2026-12-10T04:04:58.187Z batch: +0 rows (saved 57/57), fails 4
+2026-12-10T04:05:58.399Z batch: +1 rows (saved 58/58), fails 4
+2026-12-10T04:06:58.898Z batch: +1 rows (saved 59/59), fails 4
+2026-12-10T04:07:59.087Z batch: +0 rows (saved 59/59), fails 4
+2026-12-10T04:08:59.301Z batch: +1 rows (saved 60/60), fails 4
+2026-12-10T04:09:59.481Z batch: +0 rows (saved 60/60), fails 4
+2026-12-10T04:10:59.661Z batch: +1 rows (saved 61/61), fails 4
+2026-12-10T04:12:00.046Z batch: +1 rows (saved 62/62), fails 4
+2026-12-10T04:13:00.218Z batch: +0 rows (saved 62/62), fails 4
+2026-12-10T04:14:00.381Z batch: +1 rows (saved 63/63), fails 4
+2026-12-10T04:15:01.883Z batch: +1 rows (saved 64/64), fails 4
+2026-12-10T04:16:02.094Z batch: +0 rows (saved 64/64), fails 4
+2026-12-10T04:17:02.233Z inspector read failed (1):       Error.captureStackTrace(err);
+2026-12-10T04:17:04.817Z reconnected (forward restored, app not relaunched)
+2026-12-10T04:18:05.023Z batch: +1 rows (saved 65/65), fails 4
+2026-12-10T04:19:05.210Z batch: +1 rows (saved 66/66), fails 4
+2026-12-10T04:20:05.853Z batch: +1 rows (saved 67/67), fails 4
+2026-12-10T04:21:06.048Z batch: +0 rows (saved 67/67), fails 4
+2026-12-10T04:22:06.249Z batch: +1 rows (saved 68/68), fails 4
+2026-12-10T04:23:06.406Z batch: +1 rows (saved 69/69), fails 4
+2026-12-10T04:24:06.600Z batch: +0 rows (saved 69/69), fails 4
+2026-12-10T04:25:06.784Z batch: +1 rows (saved 70/70), fails 4
+2026-12-10T04:26:07.085Z batch: +1 rows (saved 71/71), fails 4
+2026-12-10T04:27:07.279Z batch: +0 rows (saved 71/71), fails 4
+2026-12-10T04:28:07.483Z batch: +1 rows (saved 72/72), fails 4
+2026-12-10T04:29:07.833Z batch: +0 rows (saved 72/72), fails 4
+2026-12-10T04:30:08.000Z batch: +1 rows (saved 73/73), fails 4
+2026-12-10T04:31:08.198Z batch: +1 rows (saved 74/74), fails 4
+2026-12-10T04:31:08.199Z run complete
