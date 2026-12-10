@@ -9,10 +9,12 @@ const prelude = src.slice(src.indexOf('const prelude = `') + 17, src.indexOf('`;
 const extra = `
 const A = webapis.avplay;
 const N = window.__net || (window.__net = { opens: [], rewrite: null, open0: A.open });
-if (!N.hooked) { N.hooked = true; A.open = function (u) { const v = N.rewrite ? N.rewrite(u) : u; N.opens.push({ t: Math.round(performance.now()), u: String(v).split('/').pop() }); return N.open0.call(A, v); }; }
-const ED = 'Elephants Dream', TOS = 'Tears of Steel', NASA = 'Apollo 11 Restored Moonwalk';
+if (!N.hooked) { N.hooked = true; A.open = function (u) { const v = N.rewrite ? N.rewrite(u) : u; N.opens.push({ t: Math.round(performance.now()), u: String(v).split('/').pop(), host: String(v).split('/')[2] }); return N.open0.call(A, v); }; }
+const ED = 'Elephants Dream', TOS = 'Tears of Steel', NASA = 'Apollo 11 Restored Moonwalk', SPRITE = 'Sprite Fright', ALL = [ED, TOS, 'Big Buck Bunny', 'Sintel', SPRITE, NASA];
+const size = () => { const m = /"?Width"?\\s*:\\s*"?(\\d+)[^]*?"?Height"?\\s*:\\s*"?(\\d+)/i.exec(String(info())); return m ? m[1] + 'x' + m[2] : String(info()).slice(0, 200); };
+const setQuality = async v => { await H.go('settings'); H.$('frame-quality').focus(); await H.press('ok', 1, 400); const b = H.$('frame-dialog-quality-' + v); if (!b) throw new Error('no option ' + v); b.focus(); await H.press('ok', 1, 700); return H.$('frame-quality').value; };
 const playing = (ms = 40000, at = 500) => H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > at, ms, 50);
-const start = async title => { await H.openDetails(title); N.opens.length = 0; const b = H.$('details-primary'); b.focus(); const label = b.textContent; await H.press('ok', 1, 0); const r = await playing(); return { label, ...r, opens: N.opens.map(o => o.u), status: H.pstatus() }; };
+const start = async title => { await H.openDetails(title); N.opens.length = 0; const b = H.$('details-primary'); b.focus(); const label = b.textContent; await H.press('ok', 1, 0); const r = await playing(); return { label, ...r, opens: N.opens.map(o => o.u), hosts: N.opens.map(o => o.host), status: H.pstatus() }; };
 const stop = async () => { await H.press('back', 1, 0); const r = await H.waitFor(() => !H.playerOpen(), 15000, 20); return { ...r, native: H.nat().state }; };
 const info = () => { try { return A.getCurrentStreamInfo().map(s => s.type + ' ' + s.extra_info); } catch (e) { return 'ERR ' + e.name; } };
 const ready = () => H.waitFor(() => H.$('player-forward10') && !H.$('player-forward10').disabled, 20000, 50);
@@ -35,12 +37,24 @@ const T = {
   cancel: `const r = { runs: [] }; for (const d of [0, 100, 400, 900, 1500, 3000]) { await H.openDetails(ED); H.$('details-primary').focus(); await H.press('ok', 1, 0); await H.sleep(d); const s = H.nat().state, c = await stop(); await H.sleep(2500); r.runs.push({ d, s, closed: c.ok, ms: c.ms, after: H.nat().state, open: H.playerOpen() }); }
     r.pass = r.runs.every(x => x.closed && x.after === 'NONE' && !x.open); return r;`,
   fallback: `const r = {}; let first = null; N.rewrite = u => { first = first || u; return u === first ? u.replace(/[^/]+$/, 'lori-missing-file.mov') : u; };
-    try { await H.openDetails(ED); N.opens.length = 0; H.$('details-primary').focus(); await H.press('ok', 1, 0); const st = []; const w = setInterval(() => { const s = H.pstatus(); if (s && st.at(-1) !== s) st.push(s); }, 50); r.start = await playing(60000); clearInterval(w); r.statuses = st; r.opens = N.opens.map(o => o.u); await H.sleep(5000); r.at = H.nat(); r.info = info(); r.stop = await stop(); } finally { N.rewrite = null; }
-    r.pass = r.start.ok && /missing/.test(r.opens[0]) && r.opens.length === 2 && r.at.state === 'PLAYING'; return r;`,
-  // The picker is a button-like select: OK opens a dialog, so the choice is made the way a viewer makes it.
-  quality: `const r = { runs: [] }; const set = async v => { await H.go('settings'); H.$('frame-quality').focus(); await H.press('ok', 1, 400); const b = H.$('frame-dialog-quality-' + v); if (!b) throw new Error('no option ' + v); b.focus(); await H.press('ok', 1, 700); return H.$('frame-quality').value; };
-    for (const v of ['720', '1080', 'auto']) { const value = await set(v); const s = await start(NASA); r.runs.push({ v, value, ok: s.ok, ms: s.ms, opens: s.opens, info: info() }); await stop(); await H.sleep(500); }
-    r.pass = r.runs.every(x => x.ok && x.value === x.v); return r;`,
+    try { await H.openDetails(ED); N.opens.length = 0; H.$('details-primary').focus(); await H.press('ok', 1, 0); const st = []; const w = setInterval(() => { const s = H.pstatus(); if (s && st.at(-1) !== s) st.push(s); }, 50); r.start = await playing(60000); clearInterval(w); r.statuses = st; r.opens = N.opens.map(o => o.u); r.hosts = N.opens.map(o => o.host); await H.sleep(5000); r.at = H.nat(); r.info = info(); r.stop = await stop(); } finally { N.rewrite = null; }
+    r.pass = r.start.ok && /missing/.test(r.opens[0]) && r.opens.length === 2 && r.hosts[0] !== r.hosts[1] && r.at.state === 'PLAYING'; return r;`,
+  // The picker opens a dialog on OK, so the choice is made the way a viewer makes it. Width and height come from AVPlay.
+  quality: `const r = { runs: [] }; for (const title of [TOS, SPRITE]) for (const v of ['720', '1080', 'auto']) { const value = await setQuality(v); const s = await start(title); await ready(); r.runs.push({ title, v, value, ok: s.ok, ms: s.ms, opens: s.opens, size: size() }); await stop(); await H.sleep(500); }
+    const h = x => Number((/x(\\d+)/.exec(x.size) || [])[1]), w = x => Number((/(\\d+)x/.exec(x.size) || [])[1]);
+    r.pass = r.runs.every(x => x.ok && x.value === x.v && (x.v === '720' ? h(x) <= 720 && w(x) < 1900 : w(x) === 1920)); return r;`,
+  // Every approved film once: it starts, moves at normal speed for 20 s, and seeks.
+  films: `const r = { runs: [] }; for (const title of ALL) { const s = await start(title), x = { title, ok: s.ok, ms: s.ms, opens: s.opens, hosts: s.hosts }; if (s.ok) { await ready(); x.size = size(); const t = H.nat().t, p = performance.now(); await H.sleep(20000); x.rate = Math.round((H.nat().t - t) / (performance.now() - p) * 100) / 100; const a = H.nat().t; await btn('player-forward10', 0); x.seek = (await H.waitFor(() => H.nat().t - a > 5000, 20000, 50)).ok; x.audioTracks = A.getTotalTrackInfo().filter(t => t.type === 'AUDIO').length; } else x.status = s.status; if (H.playerOpen()) await stop(); r.runs.push(x); await H.sleep(500); }
+    r.pass = r.runs.every(x => x.ok && x.rate > 0.93 && x.rate < 1.07 && x.seek); return r;`,
+  // SIMULATED outage of one real server: the app's check for that host is refused; the film then really plays from the other server.
+  serverDown: `const r = { runs: [] }, real = window.fetch; window.fetch = (u, i) => (String(u).includes('//video.blender.org/') ? Promise.reject(new TypeError('simulated outage')) : real(u, i));
+    try { for (const title of [ED, TOS]) { const s = await start(title); await ready(); r.runs.push({ title, ok: s.ok, ms: s.ms, opens: s.opens, hosts: s.hosts }); await stop(); await H.sleep(500); } } finally { window.fetch = real; }
+    r.pass = r.runs.every(x => x.ok && x.hosts.every(h => h === 'download.blender.org')); return r;`,
+  // Subtitle languages of Sprite Fright (WebVTT) and Tears of Steel (SRT): each language shows text, Off clears it.
+  languages: `const r = { runs: [] }; for (const title of [SPRITE, TOS]) { const s = await start(title); await ready(); if (title === SPRITE) { await btn('player-forward10', 1500); } else { await btn('player-forward10', 1500); await btn('player-forward10', 1500); }
+      const b = H.$('player-subtitles'), seen = {}; for (let i = 0; i < 4; i++) { await btn('player-subtitles', 300); const label = b.textContent; const w = await H.waitFor(() => H.$('player-caption').textContent, 25000, 100); seen[label] = { text: H.$('player-caption').textContent, at: H.nat().t, ok: w.ok }; }
+      await btn('player-subtitles', 500); r.runs.push({ title, ok: s.ok, seen, off: b.textContent, caption: H.$('player-caption').textContent }); await stop(); await H.sleep(500); }
+    r.pass = r.runs.every(x => x.ok && Object.keys(x.seen).length === 4 && Object.values(x.seen).every(y => y.ok) && /Off/.test(x.off) && x.caption === ''); return r;`,
   nasa: `const r = { start: await start(NASA), info: info() }; r.ready = await ready(); const t = H.nat().t; await H.sleep(5000); r.advanced = H.nat().t - t; const a = H.nat().t; await btn('player-forward10', 0); r.seek = await H.waitFor(() => H.nat().t - a > 5000, 20000, 50); r.stop = await stop();
     r.pass = r.start.ok && r.advanced > 4000 && r.seek.ok && r.stop.native === 'NONE'; return r;`,
   // TMDB terms on screen (notice, logo) and packaged posters.
