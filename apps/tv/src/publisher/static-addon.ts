@@ -2,7 +2,7 @@
 // add-on files from a reviewed seed list. Streams are emitted ONLY for items whose rights review is
 // 'approved'; metadata never implies playability. Signatures: 'test-only' (dev builds) or
 // 'ecdsa-p256-sha256' (DEC-10 candidate; the private key never enters the repository).
-export interface SeedSource { url: string; quality: string | null }
+export interface SeedSource { url: string; quality: string | null; /** Sidecar subtitles on an approved media origin (https, .srt/.vtt). */ subtitles?: Array<{ url: string; lang: string }> }
 export interface SeedEpisode { season: number; episode: number; title: string; sources: SeedSource[] }
 export interface SeedItem {
   providerRecordId: string; tmdb: number | null; imdb: string | null; type: 'movie' | 'series';
@@ -52,8 +52,9 @@ export function buildStaticAddon(seed: Seed, o: PublishOptions): PublishResult {
       try { u = new URL(s.url); } catch { reasons.push('URL_INVALID'); continue; }
       if (u.protocol !== 'https:' || u.username || u.password || !origins.has(u.origin)) { reasons.push('ORIGIN'); continue; }
       const path = u.pathname.toLowerCase();
-      if (!(path.endsWith('.mp4') || path.endsWith('.m3u8'))) { reasons.push('FORMAT_NOT_PROFILED'); continue; }
-      streams.push({ url: u.href, name: `${seed.name}${s.quality ? ' ' + s.quality : ''}`, behaviorHints: { bingeGroup: `${seed.addonId}-${s.quality ?? 'default'}` } });
+      if (!(path.endsWith('.mp4') || path.endsWith('.mov') || path.endsWith('.m3u8'))) { reasons.push('FORMAT_NOT_PROFILED'); continue; }
+      const subs = (s.subtitles ?? []).slice(0, 16).flatMap(x => { try { const su = new URL(x.url); return su.protocol === 'https:' && origins.has(su.origin) && /\.(srt|vtt)$/i.test(su.pathname) && /^[a-z]{2,3}$/.test(x.lang) ? [{ id: `${x.lang}`, url: su.href, lang: x.lang }] : []; } catch { return []; } });
+      streams.push({ url: u.href, name: `${seed.name}${s.quality ? ' ' + s.quality : ''}`, ...(subs.length ? { subtitles: subs } : {}), behaviorHints: { bingeGroup: `${seed.addonId}-${s.quality ?? 'default'}` } });
     }
     return { streams, reasons };
   };

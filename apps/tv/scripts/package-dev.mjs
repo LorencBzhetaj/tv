@@ -7,6 +7,8 @@
 // Both sign with the same registered LORI_TV_Development profile; passwords stay in the SDK's
 // encrypted .pwd files and are never read here.
 // Usage: node scripts/package-dev.mjs [--signer cli|tz] [--tmdb [dir]] [--check-only <wgt>]
+//   Networked Dev (owner-approved profile only): --net-profile <file> --seed <file> [--check-only <wgt>]. The WGT must match
+//   that exact profile; it is written to Build/dev-net-signed so the offline rollback WGT is never overwritten.
 import fs from 'node:fs/promises';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
@@ -14,6 +16,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { tz } from './lib.mjs';
 import os from 'node:os';
+import { parseNetProfile, devNetworkConfig, accessXml } from './net-profile.mjs';
 import { buildDevStage, devStage, devFiles, stageFiles, DEFAULT_TMDB_DIR, DEV_ID, DEV_CSP, DEV_PRIVILEGES } from './build-dev-stage.mjs';
 
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
@@ -89,13 +92,33 @@ export const FORBIDDEN_CONTENT = Object.freeze([
   ['lan-address-192', '192.168.'], ['lan-address-10', '//10.'], ['relay-path', '/remote-relay'], ['websocket-url', 'ws://'], ['websocket-tls-url', 'wss://'],
   ['websocket', 'new WebSocket'], ['webrtc', 'RTCPeerConnection'], ['xhr', 'XMLHttpRequest'], ['fetch', 'fetch('], ['send-beacon', 'sendBeacon'],
 ]);
-export function contentProblems(entries) {
+/** `networked` lifts only `fetch(`: media preflight and sidecar subtitles need it. Every other rule stays. */
+export function contentProblems(entries, networked = false) {
   const out = [];
-  for (const { name, text } of entries) for (const [id, needle] of FORBIDDEN_CONTENT) if (text.includes(needle)) out.push(`forbidden ${id} in ${name}`);
+  for (const { name, text } of entries) for (const [id, needle] of FORBIDDEN_CONTENT) if (!(networked && id === 'fetch') && text.includes(needle)) out.push(`forbidden ${id} in ${name}`);
   return out;
 }
 
-export async function checkDevWgt(wgt) {
+/** Network rules of a Dev config.xml: the offline policy, or exactly one owner-approved profile. */
+export function networkProblems(xml, profile = null) {
+  const net = devNetworkConfig(profile, { csp: DEV_CSP, privileges: DEV_PRIVILEGES }), problems = [];
+  const access = [...xml.matchAll(/<access\b[^>]*>/g)].map(m => m[0].replace(/\s*\/?>$/, ''));
+  const wanted = [...accessXml(net.access).matchAll(/<access\b[^>]*>/g)].map(m => m[0].replace(/\s*\/?>$/, ''));
+  if (JSON.stringify(access) !== JSON.stringify(wanted)) problems.push(net.networked ? `access ${access}` : 'network opened');
+  const privileges = [...xml.matchAll(/<tizen:privilege name="([^"]+)"/g)].map(m => m[1]);
+  if (JSON.stringify(privileges) !== JSON.stringify(net.privileges)) problems.push(`privileges ${privileges}`);
+  const csp = [...xml.matchAll(/<tizen:content-security-policy>([^<]*)</g)].map(m => m[1].trim());
+  if (csp.length !== 1 || csp[0] !== net.csp) problems.push('CSP');
+  return problems;
+}
+/** A profile may be packaged only when it records the owner's approval. */
+export function packageableProfile(text) {
+  const profile = parseNetProfile(text);
+  if (!/^OWNER-APPROVED \d{4}-\d{2}-\d{2}/.test(profile.decision ?? '')) throw new Error('The network profile does not record an owner approval.');
+  return profile;
+}
+
+export async function checkDevWgt(wgt, profile = null) {
   const { hashes, sha512 } = wgtHashes(wgt), problems = [];
   const { files } = await stageFiles();
   const expected = new Set([...files, 'author-signature.xml', 'signature1.xml']);
@@ -108,21 +131,18 @@ export async function checkDevWgt(wgt) {
   problems.push(...signatureProblems(wgt, sha512, undefined, files));
   const xml = readEntry(wgt, 'config.xml');
   if (!xml.includes(`id="${DEV_ID}"`) || xml.includes('O12p0Tvvrb')) problems.push('identity');
-  if (/<access\b/.test(xml) || /privilege\/internet/.test(xml)) problems.push('network opened');
-  const privileges = [...xml.matchAll(/<tizen:privilege name="([^"]+)"/g)].map(m => m[1]);
-  if (JSON.stringify(privileges) !== JSON.stringify(DEV_PRIVILEGES)) problems.push(`privileges ${privileges}`);
-  if (!xml.includes(DEV_CSP)) problems.push('CSP');
+  problems.push(...networkProblems(xml, profile));
   const text = Object.keys(hashes).filter(n => TEXT_ENTRY.test(n) && !n.endsWith('signature1.xml') && !n.endsWith('author-signature.xml')).map(name => ({ name, text: readEntry(wgt, name) }));
-  problems.push(...contentProblems(text));
+  problems.push(...contentProblems(text, !!profile));
   return { problems, sha256: sha(await fs.readFile(wgt)), entries: Object.keys(hashes).length };
 }
 
 export const tizenCli = process.env.TIZEN_CLI ?? 'C:\\tizen-studio\\tools\\ide\\bin\\tizen.bat';
 /** Copies exactly the audited files to a clean directory (the CLI signs every file it finds) and
  *  signs it with the standalone CLI and the registered LORI_TV_Development profile. */
-async function signWithCli() {
+async function signWithCli(folder = 'dev-signed') {
   if (!existsSync(tizenCli)) throw new Error(`Tizen Studio CLI not found at ${tizenCli}`);
-  const work = path.join(path.dirname(devStage), 'dev-signed'), app = path.join(work, 'app'), out = path.join(work, 'out');
+  const work = path.join(path.dirname(devStage), folder), app = path.join(work, 'app'), out = path.join(work, 'out');
   await fs.rm(work, { recursive: true, force: true });
   for (const f of (await stageFiles()).files) { await fs.mkdir(path.dirname(path.join(app, f)), { recursive: true }); await fs.copyFile(path.join(devStage, f), path.join(app, f)); }
   await fs.mkdir(out, { recursive: true });
@@ -136,19 +156,25 @@ async function signWithCli() {
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))) {
   const i = process.argv.indexOf('--check-only');
   let wgt = i > 0 ? process.argv[i + 1] : null;
+  const np = process.argv.indexOf('--net-profile'), sd = process.argv.indexOf('--seed');
+  const netProfile = np > 0 ? await fs.readFile(path.resolve(process.argv[np + 1]), 'utf8') : null;
+  const profile = netProfile ? packageableProfile(netProfile) : null;
+  if (profile && sd < 0) throw new Error('A networked package needs its reviewed seed (--seed).');
+  if (profile && process.argv.includes('--tmdb')) throw new Error('A networked package must not carry TMDB data until P2-4 is confirmed.');
   if (!wgt) {
     const ti = process.argv.indexOf('--tmdb'), tn = process.argv[ti + 1];
-    await buildDevStage(ti > 0 ? { tmdbDir: tn && !tn.startsWith('--') ? path.resolve(tn) : DEFAULT_TMDB_DIR } : {});
+    await buildDevStage(profile ? { netProfile, seed: path.resolve(process.argv[sd + 1]) } : ti > 0 ? { tmdbDir: tn && !tn.startsWith('--') ? path.resolve(tn) : DEFAULT_TMDB_DIR } : {});
     const s = process.argv.indexOf('--signer'), signer = s > 0 ? process.argv[s + 1] : 'cli';
+    if (profile && signer !== 'cli') throw new Error('Networked packages are signed with the cli signer only.');
     if (signer === 'tz') {
       await fs.writeFile(path.join(devStage, 'tizen_web_project.yaml'), YAML);
       execFileSync(tz, ['pack-chain', `--proj-dir=${devStage}`], { stdio: 'inherit' });
       const out = path.join(devStage, 'Debug');
       wgt = path.join(out, (await fs.readdir(out)).find(f => f.endsWith('.wgt')));
-    } else if (signer === 'cli') wgt = await signWithCli();
+    } else if (signer === 'cli') wgt = await signWithCli(profile ? 'dev-net-signed' : 'dev-signed');
     else throw new Error(`unknown signer ${signer}`);
   }
-  const result = await checkDevWgt(wgt);
+  const result = await checkDevWgt(wgt, profile);
   console.log(JSON.stringify({ wgt, ...result }, null, 1));
   if (result.problems.length) process.exit(1);
 }

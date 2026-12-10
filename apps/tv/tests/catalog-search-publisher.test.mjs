@@ -40,6 +40,6 @@ test('publisher: streams only for rights-approved items; control hashes verify e
   for (const [path, body] of out.files) if (path !== 'control.json') assert.equal(c.verifyAddonFile(control, path, body, sha), true, path);
   assert.equal(c.verifyAddonFile(control, 'stream/movie/tt0063350.json', '{"streams":[]}', sha), false, 'tampered file rejected');
   const pending = c.buildStaticAddon(approved, { ...opts, includePending: true });
-  assert.equal(pending.report.metadataOnly.find(m => m.id === 'lori:tears-of-steel').reason, 'FORMAT_NOT_PROFILED', 'MOV waits for HW-F1');
+  assert.ok(pending.report.published.includes('lori:tears-of-steel'), 'MOV is a progressive file; the device decides playability (HW-F1)');
   assert.match(JSON.parse(pending.files.get('manifest.json')).name, /TEST/);
 });

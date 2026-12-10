@@ -9,6 +9,7 @@ import type { SessionController } from '../player/session-controller';
 import type { CatalogEntry } from '../catalog/unified';
 import type { WorkKey } from '../identity/work-key';
 import { createPlaybackEngine } from './playback';
+import type { ResolveOutcome } from '../resolver/resolver';
 import { createSleepTimer, SLEEP_OPTIONS_MIN, type SleepOption } from '../live/sleep-timer';
 import { realScheduler } from '../player/session-controller';
 import type { AppServices } from './screens';
@@ -18,6 +19,7 @@ import type { QualityCap } from '../live/channel-merge';
 import { playWithFallback } from '../live/variant-fallback';
 import { createStreamHealth, type HealthStatus } from '../live/stream-health';
 import { backoffDelayMs, waitForOnline, type NetworkSignal } from '../net/backoff';
+import type { MediaPreflight } from '../net/media-preflight';
 
 export interface PlayerHost {
   controller: SessionController;
@@ -25,6 +27,8 @@ export interface PlayerHost {
   surface: HTMLElement;
   /** Network signal for offline recovery; absent = an offline result is final (Back closes). */
   network?: NetworkSignal;
+  /** Remote media preflight (entry, final URL after redirects, HLS children); absent = remote URLs are refused. */
+  preflight?: MediaPreflight | null;
 }
 
 /** Offline recovery (DEC-24 N8b): at most this many re-resolves per play, each after the network is back and a backoff. */
@@ -78,10 +82,36 @@ export function createPlayerView(o: {
   const health = createStreamHealth(h => { if (!live || !open || closing) return; const k = healthKey[h.status]; if (k) say(k); else if (h.status === 'playing') say(null); });
   let open = false, closing = false, current: CatalogEntry | null = null, audio = 0, text: number | 'off' = 'off', statusKey: MessageKey | null = null, statusArgs: Array<string | number> = [];
   let offlineWait: AbortController | null = null;
+  /** True once play() has reported a playing title: later 'unavailable' results are midstream. */
+  let started = false;
+  // Offline recovery: wait for the network (bounded, cancelled by Back), back off, re-resolve; never a tight loop.
+  async function settle(outcome: ResolveOutcome, workKey: WorkKey | null, startMs: number): Promise<void> {
+    for (let retry = 0; workKey && outcome.kind === 'unavailable' && outcome.message === 'OFFLINE' && o.host.network && retry < OFFLINE_RETRIES && open && !closing; retry++) {
+      say('waitingNetwork'); o.focus.focus('player-close');
+      const ctl = new AbortController(); offlineWait = ctl;
+      const back = await waitForOnline(o.host.network, { timeoutMs: OFFLINE_WAIT_MS, signal: ctl.signal });
+      if (back === 'online') await abortableDelay(backoffDelayMs(retry, { baseMs: 2000, maxMs: 15000 }), ctl.signal);
+      if (offlineWait === ctl) offlineWait = null;
+      if (back !== 'online' || ctl.signal.aborted || !open || closing) break;
+      say('preparing');
+      outcome = await engine.play(workKey, startMs);
+    }
+    if (!open || closing) return;
+    started = outcome.kind === 'playing';
+    if (outcome.kind === 'unavailable') { say(outcome.message === 'NO_ELIGIBLE_SOURCE' ? 'noSource' : outcome.message === 'OFFLINE' ? 'offline' : outcome.message === 'PLAYER_STUCK' ? 'playerStuck' : 'allFailed'); o.focus.focus('player-close'); }
+    labels();
+  }
   const say = (key: MessageKey | null, ...args: Array<string | number>) => { statusKey = key; statusArgs = args; status.textContent = key ? format(o.locale(), key, ...args) : ''; };
   const engine = createPlaybackEngine({
-    controller: o.host.controller, catalog: o.services.catalog, stores: o.services.stores, profileId: o.services.profileId, mediaOrigins: o.services.mediaApproved,
-    onStatus: s => { if (!open || closing) return; if (s.type === 'trying') say('trying', s.attempt, s.of); if (s.type === 'playing') say(null); },
+    controller: o.host.controller, catalog: o.services.catalog, stores: o.services.stores, profileId: o.services.profileId, mediaOrigins: o.services.mediaApproved, preflight: o.host.preflight ?? null,
+    ...(o.host.network ? { isOnline: () => o.host.network!.isOnline() } : {}),
+    onStatus: s => {
+      if (!open || closing) return;
+      if (s.type === 'trying') say('trying', s.attempt, s.of);
+      if (s.type === 'playing') say(null);
+      // Midstream result (play() already returned): an outage waits for the network, anything else is final.
+      if (s.type === 'unavailable' && started && s.message !== 'CANCELLED') { started = false; const key = engine.playing(); void settle({ kind: 'unavailable', message: s.message, reasons: s.reasons, offers: s.offers }, key, Math.max(0, engine.positionMs() - 10000)); }
+    },
     onEvent: e => {
       if (!open) return;
       if (live) health.observe(e);
@@ -175,7 +205,7 @@ export function createPlayerView(o: {
   async function close(): Promise<boolean> {
     if (!open) return false;
     if (closing) return true;
-    closing = true; offlineWait?.abort(); offlineWait = null; say('stopping');
+    closing = true; started = false; offlineWait?.abort(); offlineWait = null; say('stopping');
     const result = await engine.stop();
     closing = false;
     if (result !== 'released') { say('playerStuck'); return true; }
@@ -193,21 +223,8 @@ export function createPlayerView(o: {
       open = true; current = entry; audio = 0; text = 'off'; time.textContent = ''; fill.style.width = '0%';
       overlay.hidden = false; o.covering(true); say('preparing'); labels();
       if (!o.focus.push('player')) { open = false; overlay.hidden = true; o.covering(false); return; }
-      let outcome = await engine.play(workKey, startMs);
-      // Offline recovery: wait for the network (bounded, cancelled by Back), back off, re-resolve; never a tight loop.
-      for (let retry = 0; outcome.kind === 'unavailable' && outcome.message === 'OFFLINE' && o.host.network && retry < OFFLINE_RETRIES && open && !closing; retry++) {
-        say('waitingNetwork'); o.focus.focus('player-close');
-        const ctl = new AbortController(); offlineWait = ctl;
-        const back = await waitForOnline(o.host.network, { timeoutMs: OFFLINE_WAIT_MS, signal: ctl.signal });
-        if (back === 'online') await abortableDelay(backoffDelayMs(retry, { baseMs: 2000, maxMs: 15000 }), ctl.signal);
-        if (offlineWait === ctl) offlineWait = null;
-        if (back !== 'online' || ctl.signal.aborted || !open || closing) break;
-        say('preparing');
-        outcome = await engine.play(workKey, startMs);
-      }
-      if (!open || closing) return;
-      if (outcome.kind === 'unavailable') { say(outcome.message === 'NO_ELIGIBLE_SOURCE' ? 'noSource' : outcome.message === 'OFFLINE' ? 'offline' : outcome.message === 'PLAYER_STUCK' ? 'playerStuck' : 'allFailed'); o.focus.focus('player-close'); }
-      labels();
+      started = false;
+      await settle(await engine.play(workKey, startMs), workKey, startMs);
     },
     /** Live TV: open the overlay on a channel; CH± zaps within the service's channel list, or only within `ring` (Multi-Watch pinned channels). */
     async playLive(service: LiveService, channelId: string, ring?: readonly string[] | null): Promise<void> {

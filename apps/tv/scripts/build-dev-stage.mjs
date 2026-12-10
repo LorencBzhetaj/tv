@@ -29,13 +29,15 @@ const CLIP_SHA = 'c32fcd38d73e657a11c7192b3964633e8fe6ce1e1fc09aa00e176550544eaa
 /** Fixed so the bundled catalog (and app.js) is reproducible. */
 const GENERATED_AT = '2026-12-03T00:00:00.000Z';
 
-async function bundledCatalog() {
+/** Default Dev seed: metadata-only archive items. A networked build names its reviewed seed (--seed). */
+export const DEFAULT_SEED = path.join(root, 'publisher/seeds/lori-archive.seed.json');
+async function bundledCatalog(seedFile = DEFAULT_SEED) {
   const lib = await build({ entryPoints: [path.join(root, 'src/publisher/static-addon.ts')], bundle: true, platform: 'node', format: 'esm', target: 'node24', write: false });
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'lori-dev-publisher-'));
   try {
     const file = path.join(tmp, 'p.mjs'); await fs.writeFile(file, lib.outputFiles[0].contents);
     const { buildStaticAddon } = await import(pathToFileURL(file).href);
-    const seed = JSON.parse(await fs.readFile(path.join(root, 'publisher/seeds/lori-archive.seed.json'), 'utf8'));
+    const seed = JSON.parse(await fs.readFile(seedFile, 'utf8'));
     const hash = text => crypto.createHash('sha256').update(text, 'utf8').digest('hex');
     // TEST-ONLY signature: accepted by the development identity only; production trust rejects it.
     const result = buildStaticAddon(seed, { policySequence: 1, generatedAt: GENERATED_AT, userAddonsAllowed: false, includePending: false, sha256: hash,
@@ -82,7 +84,7 @@ export async function buildDevStage(o = {}) {
   const clip = await fs.readFile(path.resolve(root, '../../LORITVDiagnostic/media/video-test.mp4'));
   if (sha(clip) !== CLIP_SHA) throw new Error('Unexpected test clip SHA-256');
   const net = devNet(o.netProfile ?? null);
-  const catalog = await bundledCatalog();
+  const catalog = await bundledCatalog(o.seed ?? DEFAULT_SEED);
   const lineup = await bundledLineup();
   let tmdb = null, tmdbImages = [];
   if (o.tmdbDir) {
@@ -95,7 +97,7 @@ export async function buildDevStage(o = {}) {
   await fs.rm(next, { recursive: true, force: true });
   await fs.mkdir(path.join(next, 'assets'), { recursive: true }); await fs.mkdir(path.join(next, 'media'));
   await build({ entryPoints: [path.join(root, 'src', 'main-dev.ts')], outfile: path.join(next, 'app.js'), bundle: true, format: 'iife', platform: 'browser', target: 'chrome130', minify: true, sourcemap: false, legalComments: 'none',
-    define: { __LORI_BUNDLED_CATALOG__: JSON.stringify(JSON.stringify(catalog)), __LORI_BUNDLED_LINEUP__: JSON.stringify(JSON.stringify(lineup)), __LORI_TMDB__: JSON.stringify(JSON.stringify(tmdb)), __LORI_REMOTE_RELAY__: JSON.stringify(remoteRelayOrigin()), __LORI_MEDIA_ORIGINS__: JSON.stringify(JSON.stringify(net.mediaOrigins)) } });
+    define: { __LORI_BUNDLED_CATALOG__: JSON.stringify(JSON.stringify(catalog)), __LORI_BUNDLED_LINEUP__: JSON.stringify(JSON.stringify(lineup)), __LORI_TMDB__: JSON.stringify(JSON.stringify(tmdb)), __LORI_REMOTE_RELAY__: JSON.stringify(remoteRelayOrigin()), __LORI_NETWORKED__: JSON.stringify(net.networked), __LORI_MEDIA_ORIGINS__: JSON.stringify(JSON.stringify(net.mediaOrigins)) } });
   if (tmdbImages.length) { await fs.mkdir(path.join(next, 'media', 'tmdb')); for (const rel of tmdbImages) await fs.copyFile(path.join(o.tmdbDir, 'images', path.basename(rel)), path.join(next, rel)); }
   await fs.copyFile(path.join(root, 'src/boot.css'), path.join(next, 'boot.css'));
   await fs.copyFile(path.join(root, 'assets/icon.png'), path.join(next, 'assets/icon.png'));
@@ -181,10 +183,11 @@ function serve(port = 4176) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const i = process.argv.indexOf('--tmdb'), next = process.argv[i + 1], n = process.argv.indexOf('--net-profile');
   const options = i > 0 ? { tmdbDir: next && !next.startsWith('--') ? path.resolve(next) : DEFAULT_TMDB_DIR } : {};
-  // Only an OWNER-APPROVED origin list (net-profile.mjs). package-dev.mjs still refuses a networked stage.
+  // Only an OWNER-APPROVED origin list (net-profile.mjs); package-dev.mjs checks the WGT against that exact profile.
   if (n > 0) options.netProfile = await fs.readFile(path.resolve(process.argv[n + 1]), 'utf8');
+  const sd = process.argv.indexOf('--seed'); if (sd > 0) options.seed = path.resolve(process.argv[sd + 1]);
   const files = await buildDevStage(options);
-  const net = options.netProfile ? `NETWORKED from the profile (${parseNetProfile(options.netProfile).origins.length} origins; not packageable)` : "connect-src 'none', media-src 'self'";
+  const net = options.netProfile ? `NETWORKED from the profile (${parseNetProfile(options.netProfile).origins.length} origins)` : "connect-src 'none', media-src 'self'";
   console.log(`PASS: LORI TV Dev stage (${files.length} files, ${DEV_ID}, ${net}). No package/sign/install.`);
   if (process.argv.includes('--serve')) serve();
 }

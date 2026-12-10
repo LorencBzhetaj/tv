@@ -81,7 +81,7 @@ export async function loadBundledCatalog(bundle: BundledCatalog, trust: CatalogT
     const list: Candidate[] = [];
     if (!(await client.supports('stream', type, id))) return list;
     for (const s of await client.streams(type, id).catch(() => [])) {
-      const r = filterStream(s, { addonId: verified.addonId, lane: 'catalog', workKey, kind: 'vod', approvedMediaOrigins: trust.approvedMediaOrigins, approvedSubtitleOrigins: new Set(), allowPrivateHttp: false });
+      const r = filterStream(s, { addonId: verified.addonId, lane: 'catalog', workKey, kind: 'vod', approvedMediaOrigins: trust.approvedMediaOrigins, approvedSubtitleOrigins: trust.approvedMediaOrigins, allowPrivateHttp: false });
       if ('accept' in r && r.accept && revoked.has(r.candidate.stableSourceId)) report.push(`${id}: REVOKED`);
       else if ('accept' in r && r.accept) list.push({ ...r.candidate, catalogSourceId: r.candidate.stableSourceId });
       else if ('accept' in r) report.push(`${id}: ${r.reason}`);

@@ -3,7 +3,6 @@
 // that the controller's recovery ladder could not fix fall back to the next source.
 import type { Candidate, HandoffOffer } from '../providers/contracts';
 import type { FailureClass, PlaybackRequest, SessionEvent, StartResult } from '../player/session-controller';
-import { isNetworkError } from '../player/errors';
 import type { GateResult } from './gate';
 
 export const RESOLVER_BUDGET = Object.freeze({ maxAttempts: 3, totalMs: 45000, midstreamMax: 2, verified: false as const });
@@ -37,6 +36,7 @@ export interface ResolverDeps {
 
 export function createResolver(deps: ResolverDeps) {
   const budget = deps.budget ?? RESOLVER_BUDGET;
+  const offline = (c: Candidate) => /^https?:/i.test(c.url) && !!deps.isOnline && !deps.isOnline();
   const status = (s: ResolveStatus) => { try { deps.onStatus?.(s); } catch { /* UI faults never break playback. */ } };
   let session: { workKey: string; kind: 'vod' | 'live'; ranked: Candidate[]; tried: Set<string>; midstream: number; current: Candidate | null } | null = null;
   let busy = false;
@@ -51,13 +51,14 @@ export function createResolver(deps: ResolverDeps) {
   async function attempt(workKey: string, kind: 'vod' | 'live', ranked: Candidate[], startPositionMs: number | null, reasons: AttemptReason[]): Promise<ResolveOutcome> {
     const started = deps.now();
     let attempts = 0;
-    const openFailOrigins = new Set<string>();
+    let waiting = false;
     const skippedProviders = new Set<string>();
     const pending = ranked.filter(c => !session?.tried.has(c.stableSourceId));
     for (const original of pending) {
       if (attempts >= budget.maxAttempts || deps.now() - started >= budget.totalMs) break;
       if (skippedProviders.has(original.providerId)) { reasons.push({ stableSourceId: original.stableSourceId, name: original.name, code: 'SKIPPED_AUTH' }); continue; }
-      if (deps.isOnline && !deps.isOnline()) return unavailable(workKey, 'OFFLINE', reasons);
+      // Offline: remote sources wait for the network (they stay untried); packaged sources still play.
+      if (offline(original)) { waiting = true; continue; }
       let candidate: Candidate | null = original;
       let gated = deps.gate(candidate);
       if (gated.ok && candidate.refresh === 'resolve-again' && deps.refresh) {
@@ -82,14 +83,13 @@ export function createResolver(deps: ResolverDeps) {
       const failure: FailureClass = result.failure;
       reasons.push({ stableSourceId: candidate.stableSourceId, name: candidate.name, code: `${failure}${result.code && result.code !== 'unknown' ? ':' + result.code : ''}` });
       if (failure === 'CANCELLED') return unavailable(workKey, 'CANCELLED', reasons);
+      // Network loss is not the source's fault: no health penalty, no walk through the remaining sources.
+      if (failure !== 'RELEASE_FAILED' && failure !== 'PLAYER_STUCK' && failure !== 'BUSY' && offline(candidate)) { waiting = true; continue; }
       await deps.health.failure(candidate.stableSourceId, failure, at).catch(() => undefined);
       if (failure === 'RELEASE_FAILED' || failure === 'PLAYER_STUCK' || failure === 'BUSY') return unavailable(workKey, 'PLAYER_STUCK', reasons);
       if (candidate.lane === 'user' && /AUTH|401|403|UNAUTHORIZED/i.test(result.code)) skippedProviders.add(candidate.providerId);
-      if (failure === 'OPEN_FAILED' || (failure === 'NATIVE_ERROR' && isNetworkError(result.code))) {
-        try { openFailOrigins.add(new URL(candidate.url).origin); } catch { /* Ignored. */ }
-        if (openFailOrigins.size >= 2 && deps.isOnline && !deps.isOnline()) return unavailable(workKey, 'OFFLINE', reasons);
-      } else openFailOrigins.clear();
     }
+    if (waiting) return unavailable(workKey, 'OFFLINE', reasons);
     return unavailable(workKey, attempts === 0 && reasons.every(r => r.code.startsWith('INELIGIBLE')) ? 'NO_ELIGIBLE_SOURCE' : 'ALL_SOURCES_FAILED', reasons);
   }
 

@@ -36,7 +36,8 @@ export function mediaUrlAllowed(url: string, policy: Pick<FilterPolicy, 'approve
 export function detectFormat(url: string): MediaFormat | null {
   const path = new URL(url).pathname.toLowerCase();
   if (path.endsWith('.m3u8')) return 'hls';
-  if (path.endsWith('.mp4') || path.endsWith('.m4v')) return 'mp4';
+  // QuickTime .mov is the same progressive ISO-BMFF family; playability is decided on the device (HW-F1), not here.
+  if (path.endsWith('.mp4') || path.endsWith('.m4v') || path.endsWith('.mov')) return 'mp4';
   return null;
 }
 

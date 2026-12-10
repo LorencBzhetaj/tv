@@ -13,6 +13,8 @@ import { mediaOriginApproved } from './app/playback';
 import type { PlayerHost } from './app/player-view';
 import { createSessionController, platformAvPlay } from './player/index';
 import { browserNetwork } from './net/backoff';
+import { createMediaPreflight } from './net/media-preflight';
+import { fetchSidecar } from './player/sidecar-subtitles';
 import { S1_POLICY } from './player/config';
 import { IndexedDbStore, MemoryStore, type KeyValueStore } from './storage/kv';
 import { createStores } from './storage/stores';
@@ -48,6 +50,8 @@ const CLIP = 'media/lori-test-clip.mp4', TRACKS = 'media/lori-tracks-test.mp4', 
 /** Media origins of the build's network profile (scripts/net-profile.mjs): the same list as the CSP and <access>.
  *  Empty in the default offline Dev build; set only from an owner-approved profile (DEC-24 option 1, DEC-29). */
 declare const __LORI_MEDIA_ORIGINS__: string;
+/** True only for a stage built from an owner-approved network profile; false removes every network call from the bundle. */
+declare const __LORI_NETWORKED__: boolean;
 const APPROVED_MEDIA_ORIGINS = new Set<string>(JSON.parse(__LORI_MEDIA_ORIGINS__) as string[]);
 
 async function probe(kv: KeyValueStore): Promise<boolean> {
@@ -83,10 +87,17 @@ async function start(): Promise<void> {
   if (native) { const object = document.createElement('object'); object.type = 'application/avplayer'; surface = object; port = native; }
   else { const video = document.createElement('video'); video.playsInline = true; video.preload = 'none'; surface = video; port = html5AvPlay(video); }
   // Dual-engine integration point: the router picks the engine per start. Shaka is not bundled and the flag is off (DEC-24), so every start goes to AVPlay.
-  const avplay = createSessionController(port, { rect: () => [0, 0, 1920, 1080], policy: S1_POLICY, allowUrl: url => mediaOriginApproved(url, mediaApproved) });
+  // Networked Dev (package 2): every remote URL is preflighted (entry, final URL after redirects, HLS children) because
+  // AVPlay ignores CSP and <access>; sidecar subtitles are fetched without credentials and refuse redirects.
+  const remoteOnly = (url: string) => { try { const u = new URL(url); return u.protocol === 'https:' && !u.username && !u.password && APPROVED_MEDIA_ORIGINS.has(u.origin); } catch { return false; } };
+  const networked = __LORI_NETWORKED__ && APPROVED_MEDIA_ORIGINS.size > 0 ? {
+    preflight: createMediaPreflight({ fetch: (u, init) => fetch(u, init), gateOpen: () => true, allowed: remoteOnly, revoked: () => false }),
+    loadSidecar: (url: string) => (remoteOnly(url) ? fetchSidecar(url, (u, init) => fetch(u, init)) : Promise.resolve(null)),
+  } : null;
+  const avplay = createSessionController(port, { rect: () => [0, 0, 1920, 1080], policy: S1_POLICY, allowUrl: url => mediaOriginApproved(url, mediaApproved), ...(networked ? { loadSidecar: networked.loadSidecar } : {}) });
   const engineLearning = createStores(kv).learning;
   const player: PlayerHost = { controller: createEngineRouter({ avplay, shaka: null, capabilities: () => ({ shakaEnabled: false, mse: typeof MediaSource !== 'undefined', codecs: {}, tsTransmuxOk: false }),
-    stats: { get: () => engineLearning.engines(), put: s => engineLearning.putEngines(s) } }), surface, network: browserNetwork(window) };
+    stats: { get: () => engineLearning.engines(), put: s => engineLearning.putEngines(s) } }), surface, network: browserNetwork(window), preflight: networked?.preflight ?? null };
   // R3 network changes reach the controller (bounded by NETWORK_REOPENS); offline results recover in the player view.
   window.addEventListener('offline', () => player.controller.notifyNetwork(false));
   window.addEventListener('online', () => player.controller.notifyNetwork(true));

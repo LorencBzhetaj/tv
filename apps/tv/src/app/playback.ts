@@ -40,6 +40,8 @@ export function createPlaybackEngine(o: {
   preflight?: MediaPreflight | null;
   /** A live stream broke policy after it started (watchdog); the player has been released. */
   onPolicyStop?: (reason: PreflightReason) => void;
+  /** Network state; without it an outage looks like failed sources and offline recovery never starts. */
+  isOnline?: () => boolean;
   nowMs?: () => number; onStatus?: (s: ResolveStatus) => void; onEvent?: (e: SessionEvent) => void;
 }) {
   const mediaOrigins = o.mediaOrigins ?? new Set<string>();
@@ -68,7 +70,7 @@ export function createPlaybackEngine(o: {
       return r.ranked;
     },
     observe: (c, result) => { void learn(c, result); },
-    controller: opener, health: o.stores.health, now: nowMs,
+    controller: opener, health: o.stores.health, now: nowMs, ...(o.isOnline ? { isOnline: o.isOnline } : {}),
     onStatus: s => { if (s.type === 'playing' && current) current.sourceId = s.stableSourceId; o.onStatus?.(s); },
   });
 
@@ -158,6 +160,8 @@ export function createPlaybackEngine(o: {
     selectSubtitle: (i: number | 'off') => o.controller.selectSubtitle(i),
     state: () => o.controller.state(),
     playing: () => current?.workKey ?? null,
+    /** Last known position of the current title (offline recovery resumes near it). */
+    positionMs: () => current?.positionMs ?? 0,
     /** Upstream aliases folded in the last ranking (diagnostics). */
     aliases: () => lastAliases,
   };

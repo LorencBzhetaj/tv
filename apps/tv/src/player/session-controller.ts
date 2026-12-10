@@ -6,6 +6,7 @@ import type { AvPlayPort, AvPlayTrack } from './avplay-port';
 import { avPlayErrorCode } from './errors';
 import { PROPOSED_POLICY, type PlaybackPolicy } from './config';
 import { backoffDelayMs, createWindowBudget } from '../net/backoff';
+import { cueIndexAt, type Cue } from './sidecar-subtitles';
 
 /** Network-change reopens (R3) keep their own cap so a flapping connection cannot reopen without limit (DEC-24 N8b). */
 export const NETWORK_REOPENS = Object.freeze({ max: 4, windowMs: 600000 });
@@ -64,6 +65,8 @@ export function createSessionController(port: AvPlayPort, options: {
   allowUrl?: (url: string) => boolean;
   /** Jitter source for the reopen backoff; injected in tests. */
   random?: () => number;
+  /** Remote https sidecar (SRT/VTT) loader; cues are rendered from the media clock (AVPlay needs a local path). */
+  loadSidecar?: (url: string) => Promise<Cue[] | null>;
 } = {}) {
   const policy = options.policy ?? PROPOSED_POLICY;
   const clock = options.scheduler ?? realScheduler;
@@ -123,6 +126,10 @@ export function createSessionController(port: AvPlayPort, options: {
       void midstream(gen, 'FORWARD_JUMP', 'position-jump'); return;
     }
     if (ms !== lastTime) { lastTime = ms; lastChangeAt = clock.now(); }
+    if (external?.remote && externalOn && sidecar?.cues) {
+      const i = cueIndexAt(sidecar.cues, ms);
+      if (i !== lastCue) { lastCue = i; const c = i >= 0 ? sidecar.cues[i]! : null; emit({ type: 'subtitle', text: c ? c.text : '', durationMs: c ? Math.max(500, c.endMs - ms) : 0, generation: gen }); }
+    }
     if (verifying) {
       if (firstTime === null) firstTime = ms;
       else if (ms - firstTime >= policy.verifyAdvanceMs && !buffering) { const v = verifying; verifying = null; v.done('ok'); }
@@ -202,7 +209,9 @@ export function createSessionController(port: AvPlayPort, options: {
     return { ok: false, failure, code };
   }
 
-  let external: { label: string } | null = null, externalOn = false;
+  let external: { label: string; remote: boolean } | null = null, externalOn = false;
+  // Remote sidecar cues, cached by URL across recovery reopens; lastCue avoids re-emitting the same cue.
+  let sidecar: { url: string; cues: Cue[] | null } | null = null, lastCue = -1;
   async function openAndVerify(request: PlaybackRequest, positionMs: number | null): Promise<StartResult> {
     if (options.allowUrl && !options.allowUrl(request.url)) return { ok: false, failure: 'OPEN_FAILED', code: 'url-not-approved' };
     let native = 'UNKNOWN';
@@ -221,7 +230,13 @@ export function createSessionController(port: AvPlayPort, options: {
     external = null;
     const sub = request.externalSubtitle, path = sub ? subtitlePath(sub.url) : null;
     if (sub && path && port.setExternalSubtitlePath && (!options.allowUrl || options.allowUrl(sub.url))) {
-      try { port.setExternalSubtitlePath(path); external = { label: sub.language.slice(0, 16) || 'sub' }; } catch { external = null; }
+      try { port.setExternalSubtitlePath(path); external = { label: sub.language.slice(0, 16) || 'sub', remote: false }; } catch { external = null; }
+    } else if (sub && !path && sub.url.toLowerCase().startsWith("https://") && options.loadSidecar && (!options.allowUrl || options.allowUrl(sub.url))) {
+      external = { label: sub.language.slice(0, 16) || 'sub', remote: true }; lastCue = -1;
+      if (sidecar?.url !== sub.url) {
+        const entry: { url: string; cues: Cue[] | null } = { url: sub.url, cues: null }; sidecar = entry;
+        void options.loadSidecar(sub.url).then(c => { entry.cues = c; }, () => undefined);
+      }
     }
     setState('preparing');
     let prepareError = 'unknown';
@@ -400,6 +415,7 @@ export function createSessionController(port: AvPlayPort, options: {
     selectSubtitle(index: number | 'off'): boolean {
       if (state !== 'playing' && state !== 'paused') return false;
       try {
+        if (external?.remote && (index === 'off' || index === EXTERNAL_TEXT)) { externalOn = index !== 'off'; lastCue = -1; if (!externalOn) emit({ type: 'subtitle', text: '', durationMs: 0, generation }); return true; }
         if (index === 'off') { if (!port.setSilentSubtitle) return false; port.setSilentSubtitle(true); externalOn = false; return true; }
         if (index === EXTERNAL_TEXT) { if (!external || !port.setSilentSubtitle) return false; port.setSilentSubtitle(false); externalOn = true; return true; }
         if (!port.setSelectTrack) return false;

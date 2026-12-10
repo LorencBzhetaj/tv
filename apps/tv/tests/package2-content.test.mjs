@@ -1,0 +1,102 @@
+// Package 2 (owner-approved 2026-12-09): the reviewed open seed, remote sidecar subtitles and the networked
+// Dev build. Host evidence only: online playback on the UE50M70HAUXXH is recorded separately (TV runs).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import { loadTs, fakeClock } from './ts-load.mjs';
+import { strictAvPlay, run } from './avplay-mock.mjs';
+
+const svc = await loadTs('src/app/catalog-service.ts');
+const { sha256Text } = await loadTs('src/util/sha256.ts');
+const { buildStaticAddon } = await loadTs('src/publisher/static-addon.ts');
+const sub = await loadTs('src/player/sidecar-subtitles.ts');
+const player = await loadTs('src/player/index.ts');
+const nodeSha = t => crypto.createHash('sha256').update(t, 'utf8').digest('hex');
+const seed = JSON.parse(fs.readFileSync(new URL('../publisher/seeds/lori-open.seed.json', import.meta.url), 'utf8'));
+const profile = JSON.parse(fs.readFileSync(new URL('../net-profiles/package2.json', import.meta.url), 'utf8'));
+const publish = s => buildStaticAddon(s, { policySequence: 1, generatedAt: '2026-12-09T00:00:00Z', userAddonsAllowed: false, includePending: false, sha256: nodeSha,
+  sign: p => ({ scheme: 'test-only', keyId: 'test:unsigned-stub', value: 'TEST-NOT-A-SIGNATURE:' + nodeSha(p) }) });
+
+test('package-2 profile: only Blender; archive.org, NASA (rights pending) and the lab origin stay closed', () => {
+  assert.deepEqual(profile.origins.map(o => o.origin).sort(), ['https://download.blender.org']);
+  assert.deepEqual(seed.mediaOrigins.slice().sort(), profile.origins.map(o => o.origin).sort(), 'seed origins == profile origins');
+  for (const i of seed.items) for (const s of i.sources) assert.ok(!/archive\.org/.test(s.url), i.title);
+});
+
+test('open seed: approved items stream, every rendition is a source, unverified soundtrack stays metadata only', () => {
+  const out = publish(seed);
+  assert.deepEqual(out.report.published.sort(), ['lori:elephants-dream', 'lori:tears-of-steel']);
+  assert.equal(out.report.metadataOnly.find(m => m.id === 'lori:the-apollo-11-mission').reason, 'RIGHTS_PENDING_REVIEW');
+  assert.equal(out.report.metadataOnly.find(m => m.id === 'lori:apollo-11-restored-moonwalk').reason, 'RIGHTS_PENDING_REVIEW');
+  const ed = JSON.parse(out.files.get('stream/movie/lori%3Aelephants-dream.json')).streams;
+  assert.equal(ed.length, 3);
+  const tos = JSON.parse(out.files.get('stream/movie/lori%3Atears-of-steel.json')).streams;
+  assert.deepEqual(tos[0].subtitles, [{ id: 'en', url: 'https://download.blender.org/demo/movies/ToS/subtitles/TOS-en.srt', lang: 'en' }]);
+  const bad = structuredClone(seed); bad.items[1].sources[0].subtitles = [{ url: 'https://evil.example/x.srt', lang: 'en' }, { url: 'https://download.blender.org/x.ass', lang: 'en' }];
+  assert.equal(JSON.parse(publish(bad).files.get('stream/movie/lori%3Atears-of-steel.json')).streams[0].subtitles, undefined, 'off-origin or unknown sidecars are dropped');
+});
+
+test('catalog: multi-source titles become independent candidates; subtitles carried only from approved origins', async () => {
+  const files = Object.fromEntries(publish(seed).files);
+  const loaded = await svc.loadBundledCatalog({ files }, { allowTestSignature: true, approvedMediaOrigins: new Set(seed.mediaOrigins), sha256: sha256Text });
+  assert.equal(loaded.ok, true);
+  const byTitle = Object.fromEntries(loaded.part.entries.map(e => [e.title, e]));
+  assert.equal(byTitle['Elephants Dream'].availability, 'playable');
+  assert.equal(byTitle['The Apollo 11 Mission'].availability, 'unavailable');
+  const service = svc.createCatalogService([loaded.part]);
+  const ed = service.candidates(byTitle['Elephants Dream'].workKey);
+  assert.equal(new Set(ed.map(c => c.stableSourceId)).size, 3, 'three distinct stable sources (fallback and quality)');
+  assert.ok(ed.every(c => c.format === 'mp4'));
+  assert.equal(byTitle['Apollo 11 Restored Moonwalk'].availability, 'unavailable');
+  const tos = service.candidates(byTitle['Tears of Steel'].workKey);
+  assert.deepEqual(tos[0].subtitles.map(s => [s.language, s.format]), [['en', 'srt']]);
+  const closed = await svc.loadBundledCatalog({ files }, { allowTestSignature: true, approvedMediaOrigins: new Set(), sha256: sha256Text });
+  assert.ok(closed.part.entries.every(e => e.availability === 'unavailable'), 'offline build: nothing playable');
+});
+
+test('sidecar parser: SRT and VTT, CRLF, markup stripped, bounds enforced, binary search', () => {
+  const srt = '﻿1\r\n00:00:23,000 --> 00:00:24,500\r\nYou\'re a <i>jerk</i>, Thom.\r\n\r\n2\r\n00:00:25,000 --> 00:00:27,000\r\nLook {\\an8}Celia\r\n';
+  assert.deepEqual(sub.parseSidecar(srt), [{ startMs: 23000, endMs: 24500, text: "You're a jerk, Thom." }, { startMs: 25000, endMs: 27000, text: 'Look Celia' }]);
+  const vtt = 'WEBVTT\n\n00:01.000 --> 00:02.500 align:start\n<v Bob>Hi</v>\n\nNOTE x\n\n01:00:00.000 --> 01:00:01.000\nLate';
+  assert.deepEqual(sub.parseSidecar(vtt).map(c => [c.startMs, c.text]), [[1000, 'Hi'], [3600000, 'Late']]);
+  assert.equal(sub.parseSidecar('x'.repeat(sub.SIDECAR_LIMITS.maxChars + 1)), null);
+  assert.equal(sub.parseSidecar('00:00:05,000 --> 00:00:04,000\nbackwards'), null);
+  assert.equal(sub.parseSidecar('00:00:01,000 --> 00:10:00,000\nlong')[0].endMs, 1000 + sub.SIDECAR_LIMITS.maxCueMs);
+  const many = Array.from({ length: 6000 }, (_, i) => `${i}\n00:00:${String(i % 60).padStart(2, '0')},000 --> 00:00:${String(i % 60).padStart(2, '0')},500\nx`).join('\n\n');
+  assert.equal(sub.parseSidecar(many).length, sub.SIDECAR_LIMITS.maxCues);
+  const cues = sub.parseSidecar(srt);
+  assert.deepEqual([0, 23000, 24000, 24600, 25500, 30000].map(t => sub.cueIndexAt(cues, t)), [-1, 0, 0, -1, 1, -1]);
+});
+
+test('fetchSidecar: credentials omitted, redirects refused, size bounded, failures are null', async () => {
+  let init = null;
+  const ok = async (_u, i) => { init = i; return { ok: true, headers: { get: () => null }, text: async () => '1\n00:00:01,000 --> 00:00:02,000\nhi' }; };
+  assert.equal((await sub.fetchSidecar('https://download.blender.org/a.srt', ok)).length, 1);
+  assert.equal(init.credentials, 'omit'); assert.equal(init.redirect, 'error');
+  assert.equal(await sub.fetchSidecar('u', async () => ({ ok: false, headers: { get: () => null }, text: async () => '' })), null);
+  assert.equal(await sub.fetchSidecar('u', async () => ({ ok: true, headers: { get: () => String(1e7) }, text: async () => '' })), null);
+  assert.equal(await sub.fetchSidecar('u', async () => { throw new TypeError('redirect'); }), null);
+});
+
+test('controller: a remote SRT is listed as a track, hidden until chosen, rendered from the media clock, gated by allowUrl', async () => {
+  const clock = fakeClock(); const mock = strictAvPlay(clock, {});
+  const loads = [];
+  const cues = sub.parseSidecar('1\n00:00:12,000 --> 00:00:14,000\nHello\n\n2\n00:00:16,000 --> 00:00:17,000\nWorld');
+  const c = player.createSessionController(mock.av, { policy: { ...player.PROPOSED_POLICY }, scheduler: clock,
+    allowUrl: u => u.startsWith('https://download.blender.org/'), loadSidecar: async u => { loads.push(u); return cues; } });
+  const events = []; c.onEvent(e => { if (e.type === 'subtitle') events.push(e.text); });
+  const p = c.start({ stableSourceId: 's', url: 'https://download.blender.org/v.mov', kind: 'vod', startPositionMs: null, externalSubtitle: { url: 'https://download.blender.org/s.srt', language: 'en' } });
+  await run(clock, mock, 5000); assert.equal((await p).ok, true);
+  const t = c.tracks().text; assert.equal(t.length, 1); assert.equal(t[0].label, 'en');
+  assert.deepEqual(events, [], 'hidden until the viewer turns it on');
+  assert.equal(c.selectSubtitle(t[0].index), true);
+  await run(clock, mock, 14000);
+  assert.ok(events.includes('Hello') && events.includes('World'), JSON.stringify(events));
+  assert.equal(c.selectSubtitle('off'), true); assert.equal(events.at(-1), '');
+  assert.deepEqual(loads, ['https://download.blender.org/s.srt'], 'fetched once');
+  const blocked = player.createSessionController(strictAvPlay(clock, {}).av, { scheduler: clock, allowUrl: u => u.includes('blender'), loadSidecar: async u => { loads.push(u); return cues; } });
+  void blocked.start({ stableSourceId: 's', url: 'https://download.blender.org/v.mov', kind: 'vod', startPositionMs: null, externalSubtitle: { url: 'https://evil.example/s.srt', language: 'en' } });
+  await clock.advance(10);
+  assert.equal(loads.length, 1, 'an unapproved sidecar is never fetched');
+});

@@ -1,0 +1,56 @@
+{
+  "addonId": "lori-open",
+  "name": "LORI Open",
+  "version": "0.1.0",
+  "description": "Package 2 (owner-approved 2026-12-09, group A): openly licensed films, each file verified individually; NASA titles stay metadata only until the owner decides on rights outside the US. See docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md.",
+  "mediaOrigins": ["https://download.blender.org"],
+  "items": [
+    {
+      "providerRecordId": "elephants-dream",
+      "tmdb": null, "imdb": null, "type": "movie",
+      "title": "Elephants Dream", "year": 2006,
+      "description": "Blender Foundation / Netherlands Media Art Institute open movie. Licence: Creative Commons Attribution 2.5 (creativecommons.org/licenses/by/2.5). (c) copyright 2006, Blender Foundation / Netherlands Media Art Institute / www.elephantsdream.org.",
+      "genres": ["Animation", "Science Fiction"], "poster": null,
+      "sources": [
+        { "url": "https://download.blender.org/ED/elephantsdream-1024-h264-st-aac.mov", "quality": "576p" },
+        { "url": "https://download.blender.org/ED/elephantsdream-720-h264-st-aac.mov", "quality": "360p" },
+        { "url": "https://download.blender.org/ED/elephantsdream-480-h264-st-aac.mov", "quality": null }
+      ],
+      "rights": { "status": "approved", "evidenceRef": "docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md#elephants-dream", "license": "CC-BY 2.5 (Blender Foundation / Netherlands Media Art Institute)" }
+    },
+    {
+      "providerRecordId": "tears-of-steel",
+      "tmdb": null, "imdb": null, "type": "movie",
+      "title": "Tears of Steel", "year": 2012,
+      "description": "Blender Foundation open movie (Project Mango). Film: Creative Commons Attribution 3.0, (CC) Blender Foundation | mango.blender.org. Soundtrack: CC-BY-ND 3.0, (C) Joram Letwory - www.tearsofsteel.org. English subtitles from the Blender release.",
+      "genres": ["Science Fiction"], "poster": null,
+      "sources": [
+        { "url": "https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov", "quality": "720p",
+          "subtitles": [{ "url": "https://download.blender.org/demo/movies/ToS/subtitles/TOS-en.srt", "lang": "en" }] }
+      ],
+      "rights": { "status": "approved", "evidenceRef": "docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md#tears-of-steel", "license": "CC-BY 3.0 (film); soundtrack CC-BY-ND 3.0, Joram Letwory" }
+    },
+    {
+      "providerRecordId": "apollo-11-restored-moonwalk",
+      "tmdb": null, "imdb": null, "type": "movie",
+      "title": "Apollo 11 Restored Moonwalk", "year": 2009,
+      "description": "NASA restoration of the Apollo 11 lunar surface broadcast (NASA ID KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795). US government work; NASA media usage guidelines apply (no endorsement implied). Courtesy NASA.",
+      "genres": ["Documentary"], "poster": null,
+      "sources": [
+        { "url": "https://images-assets.nasa.gov/video/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795~large.mp4", "quality": "720p" },
+        { "url": "https://images-assets.nasa.gov/video/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795~medium.mp4", "quality": "720p" },
+        { "url": "https://images-assets.nasa.gov/video/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795/KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795~orig.mp4", "quality": "720p" }
+      ],
+      "rights": { "status": "pending-review", "evidenceRef": null, "license": "US government work (NASA); rights outside the US not stated by NASA" }
+    },
+    {
+      "providerRecordId": "the-apollo-11-mission",
+      "tmdb": null, "imdb": null, "type": "movie",
+      "title": "The Apollo 11 Mission", "year": 1999,
+      "description": "NASA KSC programme (NASA ID KSC-19990712-MH-NAS01-0001-The_Apollo_11_Mission-B_3351). Metadata only: the soundtrack (music) rights are not verified.",
+      "genres": ["Documentary"], "poster": null,
+      "sources": [],
+      "rights": { "status": "pending-review", "evidenceRef": null, "license": "US government work (NASA); soundtrack unverified" }
+    }
+  ]
+}
