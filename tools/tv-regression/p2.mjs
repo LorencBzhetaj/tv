@@ -224,18 +224,19 @@ const T = {
     const A = webapis.avplay, P = window.__psoak = { running: true, started: Date.now(), rows: [], fails: 0, errors: [], opens: 0 };
     if (!A.__count) { const o = A.open; A.open = function (...x) { window.__psoak.opens++; return o.apply(A, x); }; A.__count = 1; }
     (async () => {
-      const until = Date.now() + Number(window.__soakMs || 1200000), titles = ['Elephants Dream', 'Tears of Steel'];
+      const until = Date.now() + Number(window.__soakMs || 1200000), titles = ['Elephants Dream', 'Tears of Steel', 'Big Buck Bunny', 'Sprite Fright']; /* Sintel stays out: its 1080p recovery is checked after the soak */
+      for (const e of ['offline', 'online']) window.addEventListener(e, () => P.errors.push([Math.round((Date.now() - P.started) / 1000), e]));
       for (let i = 0; Date.now() < until && P.running; i++) {
-        const at = Math.round((Date.now() - P.started) / 1000), err = why => { P.fails++; P.errors.push([at, i % 2, why, H.pstatus(), H.nat().state]); };
+        const at = Math.round((Date.now() - P.started) / 1000), err = why => { P.fails++; P.errors.push([at, i % titles.length, why, H.pstatus(), H.nat().state]); };
         try {
-          await H.openDetails(titles[i % 2]); H.$('details-primary').focus(); P.opens = 0;
+          await H.openDetails(titles[i % titles.length]); H.$('details-primary').focus(); P.opens = 0;
           const t0 = performance.now(); await H.press('ok', 1, 0);
           const s = await H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > 500, 60000, 50), startMs = Math.round(performance.now() - t0);
           if (!s.ok) err('start'); else {
             await H.waitFor(() => !H.$('player-forward10').disabled, 20000, 50); await H.sleep(12000); H.$('player-forward10').focus(); await H.press('ok', 1, 5000);
             let adv = 0, last = H.nat().t; const p0 = performance.now(); while (performance.now() - p0 < 70000 && H.playerOpen()) { await H.sleep(1000); const t = H.nat().t; if (t > last && t - last < 3000) adv += t - last; last = t; }
             const ended = !H.playerOpen(), c0 = performance.now(); if (!ended) await H.press('back', 1, 0); const c = await H.waitFor(() => !H.playerOpen(), 15000, 10);
-            if (!c.ok) err('close'); else P.rows.push([at, i % 2, startMs, Math.round(adv), Math.round(performance.now() - c0), H.mem(), P.opens, ended ? 1 : 0]);
+            if (!c.ok) err('close'); else P.rows.push([at, i % titles.length, startMs, Math.round(adv), Math.round(performance.now() - c0), H.mem(), P.opens, ended ? 1 : 0]);
             if (!ended && adv < 60000) err('stalled ' + Math.round(adv));
           }
           if (H.playerOpen()) { await H.press('back', 1, 0); await H.waitFor(() => !H.playerOpen(), 15000, 50); }

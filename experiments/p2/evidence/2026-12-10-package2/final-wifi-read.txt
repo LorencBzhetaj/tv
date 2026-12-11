@@ -1,0 +1,174 @@
+--- wifiRead 2026-12-11T00:00:21.744Z
+{
+ "since": "2026-12-10T23:44:53.298Z",
+ "now": {
+  "state": "PLAYING",
+  "t": 199191
+ },
+ "online": true,
+ "log": [
+  [
+   505,
+   "online",
+   "PLAYING",
+   11625,
+   "moving",
+   "",
+   "opens 1"
+  ],
+  [
+   647503,
+   "online",
+   "NONE",
+   0,
+   "moving",
+   "Stopping playback…",
+   "opens 1"
+  ],
+  [
+   648003,
+   "online",
+   "NONE",
+   0,
+   "still",
+   "Stopping playback…",
+   "opens 1"
+  ],
+  [
+   651502,
+   "online",
+   "NONE",
+   0,
+   "still",
+   "Preparing…",
+   "opens 0"
+  ],
+  [
+   652002,
+   "online",
+   "IDLE",
+   0,
+   "still",
+   "Preparing…",
+   "opens 1"
+  ],
+  [
+   653003,
+   "online",
+   "PLAYING",
+   95,
+   "moving",
+   "Preparing…",
+   "opens 1"
+  ],
+  [
+   656502,
+   "online",
+   "PLAYING",
+   3595,
+   "moving",
+   "",
+   "opens 1"
+  ],
+  [
+   825005,
+   "OFFLINE",
+   "PLAYING",
+   172097,
+   "moving",
+   "",
+   "opens 1"
+  ],
+  [
+   835145,
+   "OFFLINE",
+   "NONE",
+   0,
+   "moving",
+   "Reconnecting…",
+   "opens 1"
+  ],
+  [
+   835505,
+   "OFFLINE",
+   "NONE",
+   0,
+   "still",
+   "Reconnecting…",
+   "opens 1"
+  ],
+  [
+   836005,
+   "OFFLINE",
+   "IDLE",
+   0,
+   "still",
+   "Reconnecting…",
+   "opens 2"
+  ],
+  [
+   851002,
+   "OFFLINE",
+   "NONE",
+   0,
+   "still",
+   "The network is unavailable. Playback will retry when it is back.",
+   "opens 2"
+  ],
+  [
+   894503,
+   "online",
+   "NONE",
+   0,
+   "still",
+   "The network is unavailable. Playback will retry when it is back.",
+   "opens 2"
+  ],
+  [
+   896519,
+   "online",
+   "NONE",
+   0,
+   "still",
+   "Preparing…",
+   "opens 2"
+  ],
+  [
+   897002,
+   "online",
+   "IDLE",
+   0,
+   "still",
+   "Preparing…",
+   "opens 3"
+  ],
+  [
+   898881,
+   "online",
+   "READY",
+   171958,
+   "moving",
+   "Preparing…",
+   "opens 3"
+  ],
+  [
+   899504,
+   "online",
+   "PLAYING",
+   172897,
+   "moving",
+   "Preparing…",
+   "opens 3"
+  ],
+  [
+   902526,
+   "online",
+   "PLAYING",
+   175909,
+   "moving",
+   "",
+   "opens 3"
+  ]
+ ],
+ "pass": true
+}
