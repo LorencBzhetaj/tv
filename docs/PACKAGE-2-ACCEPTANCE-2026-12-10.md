@@ -1,6 +1,6 @@
 # Package 2 acceptance on the TV, 2026-12-10 and 2026-12-11
 
-**Status: OPEN.** The two-hour soak on the final build and two checks after it are pending.
+**Status: COMPLETE. Every testable check passed on the final build.** One item could not be tested: switching audio tracks online. Package 3 waits for the owner's decision.
 
 Final build: `fdd4cf8`, package sha256 `2150d630…e4b2`, signed and installed once with the owner's approval. TV: UE50M70HAUXXH. Three approved origins: `download.blender.org`, `video.blender.org`, `images-assets.nasa.gov`. All films are real online files unless a row says otherwise. Raw output: `experiments/p2/evidence/2026-12-10-package2/` (`final-*` for this build, `accept-run*` for the build before it, `025dab2`).
 
@@ -13,16 +13,17 @@ Final build: `fdd4cf8`, package sha256 `2150d630…e4b2`, signed and installed o
 | 720p chosen, 720p file missing (Big Buck Bunny) | PASS: 480p plays, 1080p is never opened |
 | 720p chosen, nothing left inside the limit (Sprite Fright) | PASS: "No source could be played", 1080p is never opened |
 | 1080p chosen, 1080p file missing (Sintel) | PASS: 720p plays, and stays chosen on the next start |
-| Return to 1080p more than an hour after that failure | PENDING (after the soak) |
+| Return to 1080p more than an hour after that failure | PASS: 1080p and Automatic play 1080p again, 720p stays 720p |
 | Fallback to another server; one server down (SIMULATED) | PASS |
 | Cancel, resume, finish and watch again, four subtitle languages and Off | PASS |
 | Physical Wi-Fi loss and recovery | PASS, below |
-| Every film at normal speed for 20 s, with a seek | PENDING: the run on this build was void, see below |
-| Two-hour soak | RUNNING |
+| Every film at normal speed for 20 s, with a seek | PASS 6/6, rate 1.00 for every film |
+| Pause and seek buttons; NASA film on its own; TMDB notice, logo and 106 of 106 posters | PASS |
+| Two-hour soak | PASS: 76 plays, no failed start, no failed play, memory flat at 10 MB |
 
 Missing files were made by changing the address to one that does not exist on the same real server, so AVPlay received a real 404.
 
-Passed on `025dab2` and not repeated: pause and seek buttons, NASA film on its own, TMDB notice, logo and 106 posters. The code for these did not change.
+Soak details, including one 18 s start and five plays that reached the end of the film: `SOAK-2H-FINAL.md` in the evidence folder.
 
 ## Wi-Fi loss (the owner disconnected the TV, 2026-12-11)
 

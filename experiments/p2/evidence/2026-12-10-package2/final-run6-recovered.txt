@@ -1,0 +1,31 @@
+Fri Dec 11 02:03:32 UTC 2026
+--- recovered 2026-12-11T02:03:32.388Z
+{
+ "runs": [
+  {
+   "v": "720",
+   "ok": true,
+   "opens": [
+    "0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-720.mp4"
+   ],
+   "size": "1688x720"
+  },
+  {
+   "v": "1080",
+   "ok": true,
+   "opens": [
+    "0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-818.mp4"
+   ],
+   "size": "1920x818"
+  },
+  {
+   "v": "auto",
+   "ok": true,
+   "opens": [
+    "0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-818.mp4"
+   ],
+   "size": "1920x818"
+  }
+ ],
+ "pass": true
+}

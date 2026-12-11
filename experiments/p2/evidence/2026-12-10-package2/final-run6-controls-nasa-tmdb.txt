@@ -1,0 +1,105 @@
+Fri Dec 11 02:07:02 UTC 2026
+--- controls 2026-12-11T02:07:02.109Z
+{
+ "start": {
+  "label": "Continue 00:23",
+  "ok": true,
+  "ms": 1607,
+  "opens": [
+   "cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5-720.mp4"
+  ],
+  "hosts": [
+   "video.blender.org"
+  ],
+  "status": "Preparing…"
+ },
+ "fwd": [
+  {
+   "from": 28848,
+   "to": 41563,
+   "ms": 5,
+   "ok": true
+  },
+  {
+   "from": 41563,
+   "to": 55077,
+   "ms": 2,
+   "ok": true
+  }
+ ],
+ "back": {
+  "from": 56378,
+  "to": 50039,
+  "ms": 6,
+  "ok": true
+ },
+ "pause": {
+  "p": {
+   "state": "PAUSED",
+   "t": 51434
+  },
+  "q": {
+   "state": "PAUSED",
+   "t": 51434
+  }
+ },
+ "resumed": {
+  "state": "PLAYING",
+  "t": 54283
+ },
+ "audioDisabled": true,
+ "at": 54284,
+ "stop": {
+  "ok": true,
+  "ms": 214,
+  "native": "NONE"
+ },
+ "pass": true
+}
+--- nasa 2026-12-11T02:07:19.346Z
+{
+ "start": {
+  "label": "Play",
+  "ok": true,
+  "ms": 7763,
+  "opens": [
+   "KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795~orig.mp4"
+  ],
+  "hosts": [
+   "images-assets.nasa.gov"
+  ],
+  "status": "Preparing…"
+ },
+ "info": [
+  "AUDIO {\"language\":\"eng\",\"channels\":\"2\",\"sample_rate\":\"48000\",\"bit_rate\":\"317375\",\"fourCC\":\"audio/mpeg\"}",
+  "VIDEO {\"fourCC\":\"video/x-h264\",\"Width\":\"1280\",\"Height\":\"720\",\"Bit_rate\":\"10804546\"}"
+ ],
+ "ready": {
+  "ok": true,
+  "ms": 2542
+ },
+ "advanced": 5002,
+ "seek": {
+  "ok": true,
+  "ms": 2
+ },
+ "stop": {
+  "ok": true,
+  "ms": 0,
+  "native": "NONE"
+ },
+ "pass": true
+}
+--- tmdb 2026-12-11T02:07:38.233Z
+{
+ "text": "Data sources\n\nThis application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.\n\nWhere to Watch test data (fictional, LORI Dev only).",
+ "logo": [
+  true,
+  300,
+  180
+ ],
+ "posters": 106,
+ "loaded": 106,
+ "footer": "LORI TV Dev · Approved online titles and test content",
+ "pass": true
+}
