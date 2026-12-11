@@ -1,30 +1,53 @@
-# Package 2 acceptance on the TV, 2026-12-10
+# Package 2 acceptance on the TV, 2026-12-10 and 2026-12-11
 
-Build on the TV: `025dab2`, package sha256 `a9d3084f…8b16`, installed once on 2026-12-10 (owner approved). All films are real online files unless a row says otherwise. Raw output: `experiments/p2/evidence/2026-12-10-package2/accept-run1.txt` to `accept-run5.txt`.
+**Status: OPEN.** The two-hour soak on the final build and two checks after it are pending.
+
+Final build: `fdd4cf8`, package sha256 `2150d630…e4b2`, signed and installed once with the owner's approval. TV: UE50M70HAUXXH. Three approved origins: `download.blender.org`, `video.blender.org`, `images-assets.nasa.gov`. All films are real online files unless a row says otherwise. Raw output: `experiments/p2/evidence/2026-12-10-package2/` (`final-*` for this build, `accept-run*` for the build before it, `025dab2`).
+
+## Results on the final build
 
 | Check | Result |
 |---|---|
-| Start, 5 s of playback, stop | PASS, 4.0 s start |
-| Forward, back, pause, continue | PASS |
-| Resume and Continue Watching | PASS |
-| Cancel at 0, 100, 400, 900, 1500 and 3000 ms | PASS (100 ms failed on the previous build) |
-| Fallback to another server after a missing file | PASS, `download.blender.org` to `video.blender.org` in 8.2 s. The first address was changed to a missing file on the real server |
-| One server down | PASS for both two-server films. SIMULATED: the app's own check for that server was refused; the film then really played from the other one |
-| All six films: normal speed for 20 s and one seek | PASS, starts 1.7 to 7.4 s |
-| 1080p playback | PASS: Big Buck Bunny 1920x1080, Sintel 1920x818. Tears of Steel and Sprite Fright in 1080p: not opened yet, see the next row |
-| **Quality setting** | **FAIL**: after a film has played once, 720p, 1080p and Automatic all open the same file |
-| Subtitles en, de, it, es and Off, two films | PASS |
-| NASA film | PASS, 1280x720, 10.8 Mbit/s |
-| TMDB notice, logo, posters | PASS, 106 of 106 posters loaded. The first run failed because the test looked at Home, which shows no TMDB titles |
-| Finish and watch again | PASS |
-| Two-hour soak (previous build) | Memory stable, 4 interruptions in 76 attempts: see `SOAK-2H.md` in the evidence folder |
-| Wi-Fi loss | PENDING |
-| Switching audio tracks online | NOT TESTED: no approved film has two audio tracks |
+| Automatic, 720p, 1080p on Tears of Steel, Sprite Fright, Sintel, Big Buck Bunny | PASS 16/16; the frame size reported by the TV matches the setting |
+| The same again after an app restart, all files played before | PASS 16/16 |
+| 720p chosen, 720p file missing (Big Buck Bunny) | PASS: 480p plays, 1080p is never opened |
+| 720p chosen, nothing left inside the limit (Sprite Fright) | PASS: "No source could be played", 1080p is never opened |
+| 1080p chosen, 1080p file missing (Sintel) | PASS: 720p plays, and stays chosen on the next start |
+| Return to 1080p more than an hour after that failure | PENDING (after the soak) |
+| Fallback to another server; one server down (SIMULATED) | PASS |
+| Cancel, resume, finish and watch again, four subtitle languages and Off | PASS |
+| Physical Wi-Fi loss and recovery | PASS, below |
+| Every film at normal speed for 20 s, with a seek | PENDING: the run on this build was void, see below |
+| Two-hour soak | RUNNING |
 
-## The quality defect
+Missing files were made by changing the address to one that does not exist on the same real server, so AVPlay received a real 404.
 
-- Cause: ranking put "played here before" ahead of both the setting and the file's quality.
-- Fix (`c6e6c9a`, **not installed**): the setting comes first. A better file inside it that has not failed in the last day is tried once; if it fails, the film goes back to the file that works.
-- Host evidence only: the four films with both qualities, through the app's engine and stores. The same test fails on the installed ranking.
-- This narrows AC-RES-4: past success now decides only between files of equal quality.
-- Still needed on the TV: one more signing and installation, then `quality` and `qualityProven` again.
+Passed on `025dab2` and not repeated: pause and seek buttons, NASA film on its own, TMDB notice, logo and 106 posters. The code for these did not change.
+
+## Wi-Fi loss (the owner disconnected the TV, 2026-12-11)
+
+| Time | What happened |
+|---|---|
+| 0 s | Network lost. The film kept playing from its buffer |
+| 10 s | Playback stopped, "Reconnecting…", one attempt |
+| 26 s | "The network is unavailable. Playback will retry when it is back." No further attempts while offline |
+| 69.5 s | Network back |
+| 74.5 s | Playing again by itself, 10 s before the point where it stopped |
+
+Three opens in total: the original, one while offline, one after the return.
+
+## Defects found and fixed during acceptance
+
+1. **The quality setting had no effect after the first play** (`025dab2` on the TV). Past success ranked above the setting. Fixed in `c6e6c9a`. This narrows AC-RES-4: past success now decides only between files of equal quality.
+2. **Fallback could go above the limit** when every file inside it failed. Found by reading the code before signing, fixed in `fdd4cf8`. A title with no file inside the limit still plays, from its lowest file.
+
+## Void runs, kept as evidence
+
+- `final-run2-limit-early-back.txt`: the test pressed Back before playback was verified, so the app had not yet recorded the fallback as good.
+- `final-run3-*-VOID-overlap.txt`: the inspector dropped, and an unfinished test ran at the same time as the next one.
+
+## Limits of this acceptance
+
+- Switching audio tracks online is NOT TESTED: no approved film has two audio tracks.
+- The first soak (`SOAK-2H.md`) ran on build `9102cfc`: stable memory, 4 interruptions in 76 attempts.
+- DEC-24, the production gate, stays BLOCKED. Nothing was pushed or deployed.
