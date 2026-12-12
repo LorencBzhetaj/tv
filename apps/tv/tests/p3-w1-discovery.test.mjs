@@ -44,7 +44,7 @@ test('W1: untrusted answers are checked: wrong title, provider, lane, format or 
   assert.deepEqual([r.reports[0].kept, r.reports[0].dropped], [1, 7]);
 });
 
-test('W1: Play starts the better source; when it fails to open, the other provider's source plays', async () => {
+test('W1: Play starts the better source; when it fails to open, the other provider source plays', async () => {
   const clock = fakeClock(); const mock = strictAvPlay(clock, { openThrows: u => u.includes('broken') });
   const controller = player.createSessionController(mock.av, { scheduler: clock });
   const catalog = svc.createCatalogService([]);
