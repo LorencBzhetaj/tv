@@ -2,6 +2,7 @@
 // rendered into the frame's content area on the frame's FocusManager and NavigationStack. Promoted
 // from the B5 preview; data comes from the CatalogService and stores, never from fixtures. Metadata
 // never makes a title playable: Play exists only when the catalog verified a Lane A source.
+import type { TitleLinkStore } from '../catalog/title-match';
 import type { FocusManager, FocusNode } from '../focus/focus-manager';
 import type { NavigationEntry, NavigationStack } from '../navigation/navigation-stack';
 import { format, translate, type Locale, type MessageKey } from '../locales';
@@ -77,6 +78,8 @@ export interface AppServices {
   apps?: AppsService | null;
   /** Dynamic catalog metadata (catalog-feed). Null while the network gate is closed (DEC-24). */
   feed?: CatalogFeed | null;
+  /** W2: the owner's "Not the same title" decisions. Null: titles are linked automatically only. */
+  titleLinks?: TitleLinkStore | null;
 }
 export interface ScreenFrame {
   container: HTMLElement;
@@ -589,6 +592,15 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     const health = await Promise.all(candidates.map(c => s.stores.health.get(c.stableSourceId)));
     const sources = sourcesPanel(e, candidates.map((c, i) => ({ stableSourceId: c.stableSourceId, label: c.name, quality: c.qualityLabel, lane: c.lane === 'user' ? 'user' as const : 'catalog' as const, lastFailureClass: health[i]?.lastFailureClass ?? null })));
     if (sources.length) { const b = btn('details-sources', `${t('sources')} (${sources.length})`); b.addEventListener('click', () => openSources(sources)); actions.append(b); row.push(b.id); }
+    // W2: a source linked by title and year can be separated again; the decision is stored and survives refreshes.
+    if (s.titleLinks) s.catalog.linkedTo(e.workKey).slice(0, 4).forEach((l, i) => {
+      const b = btn(`details-split-${i}`, format(f.locale(), 'notSameTitle', l.title || l.workKey), 'quiet');
+      b.addEventListener('click', async () => {
+        try { s.catalog.setLinks(await s.titleLinks!.split(l.workKey, e.workKey)); f.status(format(f.locale(), 'titleSplit', l.title || l.workKey)); void render('details-primary', true); }
+        catch { f.status(t('storageError')); }
+      });
+      actions.append(b); row.push(b.id);
+    });
     body.append(actions);
     const rows = [row];
     // Where to watch (JustWatch via TMDB): information and an app launch only; never makes the title playable here.

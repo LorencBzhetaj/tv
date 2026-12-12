@@ -14,6 +14,8 @@ export interface CatalogEntry {
   rating: { value: number; votes: number } | null;
   availability: Availability; sourceCount: number; lanes: Array<'catalog' | 'user'>; offers: HandoffOffer[];
   series: { seriesKey: WorkKey; season: number; episode: number } | null;
+  /** Length in minutes when a source states it (W2 title matching); absent when unknown. */
+  runtimeMin?: number | null;
 }
 export interface UserLibraryItem { workKey: WorkKey; kind: CatalogEntry['kind']; title: string; year: number | null; posterUrl: string | null; genres: string[]; candidateCount: number }
 export interface MetadataOnlyRecord { workKey: WorkKey; kind: 'movie' | 'series'; titles: Record<string, string>; aliases: string[]; description: string; year: number | null; genres: string[]; people: string[]; posterUrl: string | null; rating: { value: number; votes: number } | null }

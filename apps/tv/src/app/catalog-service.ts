@@ -14,6 +14,7 @@ import { movieKey, seriesKey, episodeKey, providerWorkKey, type WorkKey } from '
 import { createSearchIndex } from '../search/index';
 import { verifyPublication } from '../content/catalog-trust';
 import type { DiscoveryRow, WorkExtras } from '../content/tmdb-part';
+import { createTitleIndex, NO_LINKS, type MatchInfo, type TitleLinks } from '../catalog/title-match';
 
 export interface BundledCatalog { files: Readonly<Record<string, string>> }
 export interface CatalogTrust {
@@ -33,7 +34,9 @@ export interface CatalogPart { id: string; entries: CatalogEntry[]; candidates: 
   /** Series episodes (keys of playable ones have candidates). */
   episodes?: EpisodeInfo[];
   /** Metadata-only discovery rows and extra details (TMDB). Never affect availability. */
-  rows?: DiscoveryRow[]; extras?: Map<WorkKey, WorkExtras> }
+  rows?: DiscoveryRow[]; extras?: Map<WorkKey, WorkExtras>;
+  /** IMDb id → WorkKey from a verified publication (W2: add-on items with only an IMDb id join the same title). */
+  imdb?: Map<string, WorkKey> }
 export type LoadResult = { ok: true; part: CatalogPart } | { ok: false; reason: string };
 
 const BASE = 'https://bundled.lori.invalid';
@@ -76,6 +79,7 @@ export async function loadBundledCatalog(bundle: BundledCatalog, trust: CatalogT
   const entries: CatalogEntry[] = [];
   const candidates = new Map<WorkKey, Candidate[]>();
   const episodes: EpisodeInfo[] = [];
+  const imdb = new Map<string, WorkKey>();
   /** Verified, approved-origin, unrevoked streams for one movie or episode. */
   const streamsOf = async (type: 'movie' | 'series', id: string, workKey: WorkKey): Promise<Candidate[]> => {
     const list: Candidate[] = [];
@@ -98,6 +102,7 @@ export async function loadBundledCatalog(bundle: BundledCatalog, trust: CatalogT
         const workKey = Number.isSafeInteger(tmdb) && tmdb > 0 ? movieKey(tmdb) : providerWorkKey('movie', verified.addonId, preview.id.replace(/:/g, '~'));
         const list = await streamsOf('movie', preview.id, workKey);
         if (list.length) candidates.set(workKey, list);
+        if (/^tt\d{5,10}$/.test(preview.id) && workKey.startsWith('m:tmdb:')) imdb.set(preview.id, workKey);
         const year = Number((preview.releaseInfo ?? '').slice(0, 4));
         entries.push({ workKey, kind: 'movie', title: preview.name, titles: { en: preview.name }, aliases: [], description: detail?.description ?? '',
           year: Number.isInteger(year) && year > 1800 ? year : null, genres: detail?.genres ?? preview.genres, people: detail?.cast ?? [],
@@ -130,7 +135,7 @@ export async function loadBundledCatalog(bundle: BundledCatalog, trust: CatalogT
       }
     }
   } catch (error) { return { ok: false, reason: `PARSE:${String((error as Error).message ?? error)}` }; }
-  return { ok: true, part: { id: verified.addonId, entries, candidates, report, attribution: verified.attribution, episodes } };
+  return { ok: true, part: { id: verified.addonId, entries, candidates, report, attribution: verified.attribution, episodes, imdb } };
 }
 
 export interface LocalClip { id: string; title: string; description: string; year: number; genres: string[]; uri: string;
@@ -169,7 +174,10 @@ export function localSeries(list: readonly LocalSeries[]): CatalogPart {
   return { id: 'lori-local-series', entries, candidates, report: [], episodes };
 }
 
-export function createCatalogService(parts: readonly CatalogPart[], offers: readonly HandoffOffer[] = []) {
+export function createCatalogService(parts: readonly CatalogPart[], offers: readonly HandoffOffer[] = [], options: { links?: TitleLinks } = {}) {
+  let links: TitleLinks = options.links ?? NO_LINKS;
+  const imdb = new Map<string, WorkKey>();
+  for (const p of parts) for (const [id, k] of p.imdb ?? []) if (!imdb.has(id)) imdb.set(id, k);
   const byKey = new Map<WorkKey, CatalogEntry>();
   const candidates = new Map<WorkKey, Candidate[]>();
   /** Metadata fills gaps only; it never changes availability, sources or the title a source part set. */
@@ -204,7 +212,12 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
   for (const p of parts) for (const e of p.episodes ?? []) if (!allEpisodes.some(x => x.workKey === e.workKey)) allEpisodes.push(e);
   const laneA = new Set([...candidates.values()].flat().map(c => c.catalogSourceId).filter((x): x is string => !!x));
   // Lane B: libraries the user connected. Their candidates are asked for at Play time (the URL may carry a credential).
-  const userLibs = new Map<string, { keys: Map<WorkKey, number>; candidates: (k: WorkKey) => Candidate[]; episodes: EpisodeInfo[] }>(), userOnly = new Set<WorkKey>();
+  const userLibs = new Map<string, { keys: Map<WorkKey, number>; candidates: (k: WorkKey) => Candidate[]; episodes: EpisodeInfo[]; part: CatalogPart;
+    /** W2: this library's own key → the existing title it was linked to (title + year, or the owner's join). */
+    aliases: Map<WorkKey, WorkKey>; aliasTitles: Map<WorkKey, string> }>(), userOnly = new Set<WorkKey>();
+  const matchInfo = (e: CatalogEntry): MatchInfo => ({ workKey: e.workKey, kind: e.kind, titles: [e.title, ...Object.values(e.titles), ...e.aliases], year: e.year,
+    runtimeMin: e.runtimeMin ?? extras.get(e.workKey)?.runtimeMin ?? null });
+  const retarget = (k: WorkKey) => (c: Candidate): Candidate => (c.workKey === k ? c : { ...c, workKey: k });
   const changed = () => { entries = sorted(); index = createSearchIndex(entries); version++; };
   /** Lane A first; an episode both lanes have stays one episode, playable if either lane can play it. */
   const mergedEpisodes = (): EpisodeInfo[] => {
@@ -229,23 +242,41 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
     /** Connects a user library: a title LORI already knows gains a source, a new one is added. One tile per WorkKey. */
     attachUser(id: string, part: CatalogPart, userCandidates: (k: WorkKey) => Candidate[]): void {
       detachUser(id);
-      const keys = new Map<WorkKey, number>();
+      const keys = new Map<WorkKey, number>(), aliases = new Map<WorkKey, WorkKey>(), aliasTitles = new Map<WorkKey, string>();
+      const index = createTitleIndex([...byKey.values()].filter(e => e.kind === 'movie' || e.kind === 'series').map(matchInfo));
       for (const e of part.entries) {
-        if (keys.has(e.workKey)) continue;
-        keys.set(e.workKey, e.sourceCount);
-        const prev = byKey.get(e.workKey);
-        if (!prev) { byKey.set(e.workKey, { ...e }); userOnly.add(e.workKey); continue; }
+        // W2: a title LORI already knows by this key joins it; a provider-scoped one may link to an existing title.
+        const joined = links.joins.get(e.workKey);
+        const target = joined && byKey.has(joined) ? joined : byKey.has(e.workKey) ? e.workKey : index.match(matchInfo(e), links) ?? e.workKey;
+        if (target !== e.workKey) { aliases.set(e.workKey, target); aliasTitles.set(e.workKey, e.title); }
+        if (keys.has(target)) { keys.set(target, keys.get(target)! + e.sourceCount); const p = byKey.get(target); if (p) p.sourceCount += e.sourceCount; continue; }
+        keys.set(target, e.sourceCount);
+        const prev = byKey.get(target);
+        if (!prev) { byKey.set(target, { ...e }); userOnly.add(target); if (e.kind === 'movie' || e.kind === 'series') index.add(matchInfo(e)); continue; }
         fill(prev, e);
         prev.sourceCount += e.sourceCount;
         if (e.availability === 'playable') { prev.availability = 'playable'; prev.lanes = [...new Set([...prev.lanes, 'user' as const])]; }
       }
-      userLibs.set(id, { keys, candidates: userCandidates, episodes: [] }); changed();
+      userLibs.set(id, { keys, candidates: userCandidates, episodes: [], part, aliases, aliasTitles }); changed();
     },
+    /** The owner's split/join decisions changed: every attached library is linked again with them. */
+    setLinks(next: TitleLinks): void {
+      links = next;
+      const libs = [...userLibs.entries()];
+      for (const [id] of libs) detachUser(id);
+      for (const [id, l] of libs) { this.attachUser(id, l.part, l.candidates); const again = userLibs.get(id); if (again) again.episodes = l.episodes; }
+    },
+    /** W2: the provider titles shown as this title (for "Not the same title"). */
+    linkedTo: (k: WorkKey): Array<{ sourceId: string; workKey: WorkKey; title: string }> =>
+      [...userLibs.entries()].flatMap(([sourceId, l]) => [...l.aliases].filter(([, t]) => t === k).map(([a]) => ({ sourceId, workKey: a, title: l.aliasTitles.get(a) ?? '' }))),
+    /** IMDb id → WorkKey from verified publications (add-on items join the same title). */
+    byImdb: (id: string): WorkKey | null => imdb.get(id) ?? null,
     detachUser,
     /** Episodes a user library loaded when the series was opened. */
     addUserEpisodes(id: string, list: readonly EpisodeInfo[]): void {
       const lib = userLibs.get(id); if (!lib) return;
-      lib.episodes = [...lib.episodes.filter(e => !list.some(x => x.workKey === e.workKey)), ...list]; version++;
+      const moved = list.map(e => (lib.aliases.has(e.seriesKey) ? { ...e, seriesKey: lib.aliases.get(e.seriesKey)! } : e));
+      lib.episodes = [...lib.episodes.filter(e => !moved.some(x => x.workKey === e.workKey)), ...moved]; version++;
     },
     get entries() { return entries; },
     /** Every known episode (Continue Watching, next episode, series primary action). */
@@ -254,7 +285,8 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
     episodesOf: (k: WorkKey): EpisodeInfo[] => mergedEpisodes().filter(e => e.seriesKey === k).sort((a, b) => a.season - b.season || a.number - b.number),
     get index() { return index; },
     get: (k: WorkKey) => byKey.get(k),
-    candidates: (k: WorkKey) => [...(candidates.get(k) ?? []), ...[...userLibs.values()].flatMap(l => l.candidates(k)).filter(c => c.lane === 'user')],
+    candidates: (k: WorkKey) => [...(candidates.get(k) ?? []), ...[...userLibs.values()].flatMap(l => [k, ...[...l.aliases].filter(([, t]) => t === k).map(([a]) => a)]
+      .flatMap(x => l.candidates(x)).filter(c => c.lane === 'user').map(retarget(k)))],
     /** Lane A play-time decision: only sources that arrived through a verified catalog part. */
     laneA: (catalogSourceId: string) => (laneA.has(catalogSourceId) ? { eligible: true, reasons: [] } : { eligible: false, reasons: ['NOT_IN_VERIFIED_CATALOG'] }),
     reports: parts.flatMap(p => p.report),
