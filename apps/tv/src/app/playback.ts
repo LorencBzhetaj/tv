@@ -15,6 +15,14 @@ import { withPreflight, createLiveWatchdog, type MediaPreflight, type PreflightR
 /** Formats with Samsung playback evidence from the 09B (MP4) and 10A (HLS) pilots; TS waits for H10. */
 export const PLAYABLE_FORMATS: ReadonlySet<MediaFormat> = new Set<MediaFormat>(['mp4', 'hls']);
 export const PROGRESS_SAVE_MS = 30000;
+/** W8 (Competitive-03 §08): a file reporting less than this share of the title's known length is a placeholder, not the film. */
+export const SHORT_MEDIA_RATIO = 0.5;
+
+/** Reason code when the player's length is far below the known runtime; null when fine or unknown. */
+export function shortMedia(actualMs: number, expectedMs: number, kind: 'vod' | 'live'): string | null {
+  if (kind !== 'vod' || !(expectedMs > 0) || !(actualMs > 0)) return null;
+  return actualMs < expectedMs * SHORT_MEDIA_RATIO ? 'short-media' : null;
+}
 
 /**
  * Last check before a URL reaches AVPlay. S1 (2026-12-03, H1/H3) showed that AVPlay on Tizen 10
@@ -74,6 +82,7 @@ export function createPlaybackEngine(o: {
       return r.ranked;
     },
     observe: (c, result) => { void learn(c, result); },
+    verifyStarted: c => shortMedia(o.controller.durationMs?.() ?? 0, (o.catalog.extras?.(c.workKey)?.runtimeMin ?? 0) * 60000, c.kind),
     controller: opener, health: o.stores.health, now: nowMs, ...(o.isOnline ? { isOnline: o.isOnline } : {}),
     onStatus: s => { if (s.type === 'playing' && current) current.sourceId = s.stableSourceId; o.onStatus?.(s); },
   });

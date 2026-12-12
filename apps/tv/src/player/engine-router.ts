@@ -70,6 +70,7 @@ export function createEngineRouter(o: EngineRouterOptions): SessionController & 
     notifyNetwork: (online: boolean) => ctl().notifyNetwork(online),
     onEvent(listener: (e: SessionEvent) => void): () => void { listeners.add(listener); return () => listeners.delete(listener); },
     state: () => ctl().state(),
+    durationMs: () => ctl().durationMs(),
     generationLog: () => ctl().generationLog(),
     get policy() { return ctl().policy; },
     activeEngine: () => active,

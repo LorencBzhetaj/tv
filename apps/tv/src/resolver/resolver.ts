@@ -23,7 +23,12 @@ export interface ResolverDeps {
   gate(candidate: Candidate): GateResult;
   rank(candidates: Candidate[]): Candidate[];
   refresh?(candidate: Candidate): Promise<Candidate | null>;
-  controller: { start(r: PlaybackRequest): Promise<StartResult>; onEvent(l: (e: SessionEvent) => void): () => void };
+  controller: { start(r: PlaybackRequest): Promise<StartResult>; onEvent(l: (e: SessionEvent) => void): () => void; release?(): Promise<'released' | 'stuck'> };
+  /**
+   * Checked right after a verified start (W8): a reason code refuses this source although it plays, for example a
+   * placeholder clip far shorter than the title. The player is released and the next source is tried.
+   */
+  verifyStarted?(candidate: Candidate): string | null;
   health: { success(id: string, at: string): Promise<void>; failure(id: string, failure: string, at: string): Promise<void> };
   offers?(workKey: string): Promise<HandoffOffer[]>;
   now(): number;
@@ -81,7 +86,15 @@ export function createResolver(deps: ResolverDeps) {
       session?.tried.add(candidate.stableSourceId);
       if (session) session.current = candidate;
       const subs = candidate.subtitles.filter(s => s.format === 'srt' || s.format === 'webvtt'), sub = subs[0] ?? null;
-      const result = await deps.controller.start({ stableSourceId: candidate.stableSourceId, url: candidate.url, kind, startPositionMs, externalSubtitle: sub ? { url: sub.url, language: sub.language } : null, ...(subs.length > 1 ? { moreSubtitles: subs.slice(1).map(s => ({ url: s.url, language: s.language })) } : {}) });
+      let result = await deps.controller.start({ stableSourceId: candidate.stableSourceId, url: candidate.url, kind, startPositionMs, externalSubtitle: sub ? { url: sub.url, language: sub.language } : null, ...(subs.length > 1 ? { moreSubtitles: subs.slice(1).map(s => ({ url: s.url, language: s.language })) } : {}) });
+      if (result.ok && deps.verifyStarted && deps.controller.release) {
+        let refused: string | null = null;
+        try { refused = deps.verifyStarted(candidate); } catch { refused = null; }
+        if (refused) {
+          const released = await deps.controller.release();
+          result = released === 'stuck' ? { ok: false, failure: 'RELEASE_FAILED', code: 'release-not-none' } : { ok: false, failure: 'OPEN_FAILED', code: refused };
+        }
+      }
       try { deps.observe?.(candidate, result); } catch { /* Learning never breaks playback. */ }
       const at = new Date(deps.now()).toISOString();
       if (result.ok) {

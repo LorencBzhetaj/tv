@@ -170,6 +170,7 @@ export function createShakaSession(o: { shaka: ShakaLike; video: VideoLike; guar
     notifyNetwork(_online: boolean): void { /* no-op on MSE */ },
     onEvent(listener: (e: SessionEvent) => void): () => void { listeners.add(listener); return () => listeners.delete(listener); },
     state: () => state,
+    durationMs: () => { const d = Number((v as { duration?: unknown }).duration ?? 0); return (state === 'playing' || state === 'paused') && Number.isFinite(d) && d > 0 ? Math.round(d * 1000) : 0; },
     generationLog: () => log.slice(),
     policy,
   };

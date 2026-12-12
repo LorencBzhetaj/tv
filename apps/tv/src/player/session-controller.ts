@@ -85,6 +85,8 @@ export function createSessionController(port: AvPlayPort, options: {
   let waiters: Array<Waiter<'cancelled'>> = [];
   let prepPending: Promise<unknown> | null = null;
   let buffering = false;
+  // Repeated short stalls (W8): start of the current buffering pause, and the ends of recent long-enough pauses.
+  let bufferingSince: number | null = null, stallTimes: number[] = [];
   let bufferingTimer: number | null = null;
   let firstTime: number | null = null;
   let lastTime = 0;
@@ -149,6 +151,7 @@ export function createSessionController(port: AvPlayPort, options: {
       onbufferingstart: () => {
         if (gen !== generation) return;
         buffering = true;
+        if (state === 'playing' && current && bufferingSince === null) bufferingSince = clock.now();
         if (state === 'playing' && current) {
           const limit = current.kind === 'live' ? policy.bufferingLiveMs : policy.bufferingVodMs;
           if (bufferingTimer !== null) clock.clear(bufferingTimer);
@@ -160,6 +163,13 @@ export function createSessionController(port: AvPlayPort, options: {
         buffering = false;
         lastChangeAt = clock.now();
         if (bufferingTimer !== null) { clock.clear(bufferingTimer); bufferingTimer = null; }
+        const since = bufferingSince; bufferingSince = null;
+        const rule = policy.repeatedStall;
+        if (rule && since !== null && state === 'playing' && clock.now() - since >= rule.minMs) {
+          const now = clock.now();
+          stallTimes = [...stallTimes.filter(t => now - t < rule.windowMs), now];
+          if (stallTimes.length >= rule.count) { stallTimes = []; void midstream(gen, 'STALL', 'repeated-stalls', false, true); }
+        }
       },
       onerror: (error: unknown) => {
         if (gen !== generation) return;
@@ -229,7 +239,7 @@ export function createSessionController(port: AvPlayPort, options: {
     if (native !== 'NONE' && await releaseNative() === 'stuck') { setState('stuck'); return { ok: false, failure: 'PLAYER_STUCK', code: 'not-none-before-open' }; }
     const gen = ++generation;
     logGeneration({ generation: gen, event: 'open' });
-    buffering = false; firstTime = null; lastTime = 0; lastChangeAt = clock.now();
+    buffering = false; bufferingSince = null; firstTime = null; lastTime = 0; lastChangeAt = clock.now();
     setState('opening');
     try { port.open(request.url); } catch (error) { return failWith('OPEN_FAILED', avPlayErrorCode(error)); }
     try {
@@ -318,14 +328,15 @@ export function createSessionController(port: AvPlayPort, options: {
     return true;
   }
 
-  async function midstream(gen: number, reason: FailureClass, code: string, force = false): Promise<void> {
+  /** `nextVersion`: the source itself keeps failing (repeated stalls), so no same-source reopen: hand over at once. */
+  async function midstream(gen: number, reason: FailureClass, code: string, force = false, nextVersion = false): Promise<void> {
     if (gen !== generation || recovering || !current) return;
     recovering = true;
     const request = current;
     const positionMs = request.kind === 'vod' ? lastTime : 0;
     clearTimers();
     verifying = null;
-    if (!budgetAllows(force)) {
+    if (nextVersion || !budgetAllows(force)) {
       const released = await releaseNative();
       recovering = false;
       setState(released === 'stuck' ? 'stuck' : 'idle');
@@ -367,7 +378,7 @@ export function createSessionController(port: AvPlayPort, options: {
     async start(request: PlaybackRequest): Promise<StartResult> {
       if (state === 'stuck') return { ok: false, failure: 'PLAYER_STUCK', code: 'stuck' };
       if (state !== 'idle' && state !== 'ended') return { ok: false, failure: 'BUSY', code: state };
-      current = request; reopenTimes = []; vodReopensUsed = 0; jumpsUndone = 0; recoveryAttempt = 0; networkBudget.reset(); externalOn = false; chosen = 0;
+      current = request; stallTimes = []; reopenTimes = []; vodReopensUsed = 0; jumpsUndone = 0; recoveryAttempt = 0; networkBudget.reset(); externalOn = false; chosen = 0;
       return openAndVerify(request, request.startPositionMs);
     },
     release,
@@ -443,6 +454,11 @@ export function createSessionController(port: AvPlayPort, options: {
     },
     onEvent(listener: (event: SessionEvent) => void): () => void { listeners.add(listener); return () => listeners.delete(listener); },
     state: () => state,
+    /** Length reported by the player for the current session; 0 when unknown. */
+    durationMs(): number {
+      if (state !== 'playing' && state !== 'paused') return 0;
+      try { const d = port.getDuration(); return Number.isFinite(d) && d > 0 ? d : 0; } catch { return 0; }
+    },
     generationLog: () => generationLog.slice(),
     policy,
   };

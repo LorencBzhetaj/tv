@@ -22,6 +22,12 @@ export interface PlaybackPolicy {
   readonly watchdogTickMs: number;
   /** VOD forward-jump guard (roadmap row 4): a position jump larger than this without a seek is undone once, then recovered. Default 120 s. */
   readonly forwardJumpMs?: number;
+  /**
+   * Repeated short stalls (package 3, W8; IPTV Deck's rule, Competitive-03 §01): the `count`-th buffering pause of at
+   * least `minMs` within `windowMs` hands playback to the next version of the same title or channel at once, without a
+   * same-source reopen. Pauses shorter than minMs are ignored; one long stall still follows the buffering limits above.
+   */
+  readonly repeatedStall?: { readonly count: number; readonly minMs: number; readonly windowMs: number };
 }
 
 export const PROPOSED_POLICY: PlaybackPolicy = Object.freeze({
@@ -38,6 +44,7 @@ export const PROPOSED_POLICY: PlaybackPolicy = Object.freeze({
   vodReopens: 1,
   reopenDelayMs: 500,
   watchdogTickMs: 1000,
+  repeatedStall: Object.freeze({ count: 3, minMs: 3000, windowMs: 300000 }),
 });
 
 /**
