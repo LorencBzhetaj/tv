@@ -1,12 +1,13 @@
 // Playback engine for the integrated app (plan M2): Resolver → Session Controller, with progress
-// persistence. DOM-free so it is host-testable with the strict AVPlay mock. Gate decisions come from
-// the verified catalog (Lane A) only; there are no user sources in this build yet.
+// persistence. DOM-free so it is host-testable with the strict AVPlay mock. Candidates come from discovery
+// (package 3, W1: Lane A, attached user libraries and registered providers, asked at once) or, without it, from
+// the catalog alone. Every candidate still passes the gate and the media check before AVPlay.
 import { createResolver, type ResolveOutcome, type ResolveStatus } from '../resolver/resolver';
 import { gateCandidate, type GateContext } from '../resolver/gate';
 import { intelligentRank, measureVideo, codecHints, isDecodeFailure, recordCodecOutcome, type Intelligence, type SourceObservation } from '../resolver/intelligence';
 import type { SessionController, SessionEvent } from '../player/session-controller';
 import { DEFAULT_RANKING, type Stores, type SourceHealth, type RankingPrefs } from '../storage/stores';
-import type { MediaFormat } from '../providers/contracts';
+import type { Candidate, MediaFormat } from '../providers/contracts';
 import { mergeProgress, nextProgress } from '../progress/policy';
 import type { WorkKey } from '../identity/work-key';
 import type { CatalogService } from './catalog-service';
@@ -52,6 +53,8 @@ export function createPlaybackEngine(o: {
   isOnline?: () => boolean;
   /** Lane B (the user's own sources): state per source id. Absent: every user source is refused. */
   userSource?: GateContext['userSource']; credentialAvailable?: GateContext['credentialAvailable'];
+  /** W1: every source at once, within a time limit. Absent: the catalog's candidates only. */
+  discover?: (k: WorkKey) => Promise<Candidate[]>;
   nowMs?: () => number; onStatus?: (s: ResolveStatus) => void; onEvent?: (e: SessionEvent) => void;
 }) {
   const mediaOrigins = o.mediaOrigins ?? new Set<string>();
@@ -71,7 +74,16 @@ export function createPlaybackEngine(o: {
   let intel: Intelligence = { observations: new Map(), codecs: {}, lastGood: null };
   let lastAliases = new Map<string, string[]>();
   const resolver = createResolver({
-    collect: async workKey => o.catalog.candidates(workKey as WorkKey),
+    // Health and learning are loaded for exactly the candidates found, before ranking.
+    collect: async workKey => {
+      const k = workKey as WorkKey;
+      let list: Candidate[];
+      try { list = o.discover ? await o.discover(k) : o.catalog.candidates(k); } catch { list = o.catalog.candidates(k); }
+      const ids = list.map(c => c.stableSourceId);
+      healthCache = new Map(await Promise.all(ids.map(async id => [id, await o.stores.health.get(id).catch(() => undefined)] as const)).then(xs => xs.filter((x): x is readonly [string, SourceHealth] => !!x[1])));
+      intel = await loadIntel(k, ids);
+      return list;
+    },
     // Lane A needs the build's origin list; Lane B needs the user's own approval of that source (in gateCandidate).
     gate: c => (c.lane === 'user' || mediaOriginApproved(c.url, mediaOrigins) ? gateCandidate(c, gateCtx) : { ok: false, reason: 'MEDIA_ORIGIN_NOT_APPROVED' }),
     // Only the per-profile quality cap is user-settable so far (M7); source order and labels stay neutral.
@@ -136,10 +148,7 @@ export function createPlaybackEngine(o: {
   return {
     async play(workKey: WorkKey, startMs: number): Promise<ResolveOutcome> {
       const my = ++epoch;
-      const ids = o.catalog.candidates(workKey).map(c => c.stableSourceId);
-      healthCache = new Map(await Promise.all(ids.map(async id => [id, await o.stores.health.get(id)] as const)));
       rankingPrefs = await o.stores.ranking.get(o.profileId()).catch(() => DEFAULT_RANKING);
-      intel = await loadIntel(workKey, ids);
       if (my !== epoch) return cancelled();
       current = { workKey, sourceId: null, positionMs: startMs, durationMs: 0, savedAt: nowMs() };
       const outcome = await resolver.resolve({ workKey, kind: 'vod', startPositionMs: startMs > 0 ? startMs : null });

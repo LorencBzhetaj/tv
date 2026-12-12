@@ -20,6 +20,7 @@ import { playWithFallback } from '../live/variant-fallback';
 import { createStreamHealth, type HealthStatus } from '../live/stream-health';
 import { backoffDelayMs, waitForOnline, type NetworkSignal } from '../net/backoff';
 import type { MediaPreflight } from '../net/media-preflight';
+import type { Candidate } from '../providers/contracts';
 
 export interface PlayerHost {
   controller: SessionController;
@@ -29,6 +30,8 @@ export interface PlayerHost {
   network?: NetworkSignal;
   /** Remote media preflight (entry, final URL after redirects, HLS children); absent = remote URLs are refused. */
   preflight?: MediaPreflight | null;
+  /** Package 3, W1: every source for a title at once (catalog, attached libraries, registered providers). */
+  discover?: (k: WorkKey) => Promise<Candidate[]>;
 }
 
 /** Offline recovery (DEC-24 N8b): at most this many re-resolves per play, each after the network is back and a backoff. */
@@ -113,6 +116,7 @@ export function createPlayerView(o: {
   const engine = createPlaybackEngine({
     controller: o.host.controller, catalog: o.services.catalog, stores: o.services.stores, profileId: o.services.profileId, mediaOrigins: o.services.mediaApproved, preflight: o.host.preflight ?? null,
     ...(o.host.network ? { isOnline: () => o.host.network!.isOnline() } : {}),
+    ...(o.host.discover ? { discover: o.host.discover } : {}),
     onStatus: s => {
       if (!open || closing) return;
       if (s.type === 'trying') say('trying', s.attempt, s.of);

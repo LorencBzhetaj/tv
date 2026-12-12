@@ -1,0 +1,78 @@
+// Package 3, W1: Play asks every source at once. Fake providers and the strict AVPlay mock: SIMULATED evidence only.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadTs, fakeClock } from './ts-load.mjs';
+import { strictAvPlay, run } from './avplay-mock.mjs';
+
+const D = await loadTs('src/providers/discovery.ts');
+const C = await loadTs('src/providers/contracts.ts');
+const m = await loadTs('src/app/playback.ts');
+const svc = await loadTs('src/app/catalog-service.ts');
+const player = await loadTs('src/player/index.ts');
+const { createStores } = await loadTs('src/storage/stores.ts');
+const { MemoryStore } = await loadTs('src/storage/kv.ts');
+
+const KEY = 'm:tmdb:10378';
+const desc = (id, over = {}) => ({ id, lane: 'user', kind: 'native', contentTypes: ['movie'], capabilities: ['resolve'], formats: ['mp4', 'hls'], auth: 'none', idTriggers: ['tmdb'],
+  origins: { api: [], media: ['https://user.example'], artwork: [], subtitles: [] }, ...over });
+const cand = (id, providerId, over = {}) => ({ stableSourceId: id, workKey: KEY, providerId, lane: 'user', name: id, url: `https://user.example/${id}.mp4`, format: 'mp4', kind: 'vod',
+  qualityLabel: null, groupLabel: null, audioLanguages: [], subtitles: [], refresh: 'static', credentialRef: null, countryWhitelist: null, catalogSourceId: null, ...over });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function engineWith(list) { const e = new C.ProviderEngine(); for (const [d, a] of list) e.register(d, a, d); return e; }
+
+test('W1: all providers are asked at once; a slow one is left out at the limit and reported', async () => {
+  const asked = [];
+  const e = engineWith([
+    [desc('fast'), { resolve: async k => { asked.push('fast'); await sleep(10); return [cand('f1', 'fast')]; } }],
+    [desc('slow'), { resolve: async (k, ctx) => { asked.push('slow'); await sleep(400); return ctx.signal.aborted ? [] : [cand('s1', 'slow')]; } }],
+    [desc('broken'), { resolve: async () => { asked.push('broken'); throw new Error('500'); } }],
+  ]);
+  const d = D.createDiscovery({ engine: e, local: () => [cand('a1', 'lori', { lane: 'catalog', catalogSourceId: 'a1' })], limitMs: 80 });
+  const t0 = Date.now(); const r = await d.discover(KEY); const ms = Date.now() - t0;
+  assert.deepEqual(asked.sort(), ['broken', 'fast', 'slow'], 'every provider was asked');
+  assert.ok(ms < 300, `Play was not delayed beyond the limit (${ms} ms)`);
+  assert.deepEqual(r.candidates.map(c => c.stableSourceId), ['a1', 'f1'], 'Lane A first, then the providers that answered');
+  assert.deepEqual(r.reports.map(x => [x.providerId, x.outcome]), [['broken', 'error'], ['fast', 'ok'], ['slow', 'timeout']]);
+});
+
+test('W1: untrusted answers are checked: wrong title, provider, lane, format or origin are dropped', async () => {
+  const e = engineWith([[desc('p'), { resolve: async () => [
+    cand('ok', 'p'), cand('other-title', 'p', { workKey: 'm:tmdb:1' }), cand('spoof', 'q'), cand('lane', 'p', { lane: 'catalog' }),
+    cand('ts', 'p', { format: 'ts' }), cand('origin', 'p', { url: 'https://evil.example/x.mp4' }), cand('userinfo', 'p', { url: 'https://a:b@user.example/x.mp4' }), null] }]]);
+  const r = await D.createDiscovery({ engine: e, local: () => [], limitMs: 200 }).discover(KEY);
+  assert.deepEqual(r.candidates.map(c => c.stableSourceId), ['ok']);
+  assert.deepEqual([r.reports[0].kept, r.reports[0].dropped], [1, 7]);
+});
+
+test('W1: Play starts the better source; when it fails to open, the other provider's source plays', async () => {
+  const clock = fakeClock(); const mock = strictAvPlay(clock, { openThrows: u => u.includes('broken') });
+  const controller = player.createSessionController(mock.av, { scheduler: clock });
+  const catalog = svc.createCatalogService([]);
+  const stores = createStores(new MemoryStore());
+  const user = { enabled: true, approvedOrigins: new Set(['https://user.example']), allowPrivateHttp: false };
+  const e = engineWith([[desc('xtream-1'), { resolve: async () => [cand('broken-1080', 'xtream-1', { qualityLabel: '1080p' })] }], [desc('jellyfin-1'), { resolve: async () => [cand('good-720', 'jellyfin-1', { qualityLabel: '720p' })] }]]);
+  const d = D.createDiscovery({ engine: e, local: k => catalog.candidates(k), timer: { now: clock.now, set: (fn, ms) => setTimeout(fn, 5000), clear: id => clearTimeout(id) } });
+  const engine = m.createPlaybackEngine({ controller, catalog, stores, profileId: () => 'default', nowMs: clock.now, mediaOrigins: new Set(),
+    preflight: { check: async url => ({ ok: true, url, kind: "file", checkedUris: 1 }) }, /* SIMULATED media check */
+    userSource: id => (id === "xtream-1" || id === "jellyfin-1" ? user : null), discover: async k => (await d.discover(k)).candidates });
+  const p = engine.play(KEY, 0); await run(clock, mock, 8000);
+  const out = await p;
+  assert.deepEqual([out.kind, out.stableSourceId], ["playing", "good-720"], 'the 1080p source ranked first, failed, and the 720p one plays');
+  assert.deepEqual(mock.calls.filter(c => c.startsWith('open')).map(c => c.split('/').pop()), ['broken-1080.mp4', 'good-720.mp4']);
+});
+
+test('W1: with no provider registered Play behaves as in package 2 (AC-LANE-4)', async () => {
+  const clock = fakeClock(); const mock = strictAvPlay(clock, {});
+  const controller = player.createSessionController(mock.av, { scheduler: clock });
+  const catalog = svc.createCatalogService([svc.localClips([{ id: 'clip', title: 'Clip', description: '', year: 2026, genres: [], uri: 'media/clip.mp4' }])]);
+  const d = D.createDiscovery({ engine: new C.ProviderEngine(), local: k => catalog.candidates(k) });
+  const engine = m.createPlaybackEngine({ controller, catalog, stores: createStores(new MemoryStore()), profileId: () => 'default', nowMs: clock.now, discover: async k => (await d.discover(k)).candidates });
+  const p = engine.play(catalog.entries[0].workKey, 0); await run(clock, mock, 5000);
+  assert.equal((await p).kind, 'playing'); assert.equal(mock.url(), 'media/clip.mp4');
+});
+
+test('W1: an adapter that differs from its configured record is rejected (AC-PRV-1)', () => {
+  const e = new C.ProviderEngine();
+  assert.throws(() => e.register(desc('p'), { resolve: async () => [] }, desc('p', { formats: ['mp4'] })), /DESCRIPTOR_MISMATCH/);
+  assert.throws(() => e.register(desc('p', { capabilities: ['resolve', 'search'] }), { resolve: async () => [] }, desc('p', { capabilities: ['resolve', 'search'] })), /CAPABILITY_NOT_IMPLEMENTED/);
+});

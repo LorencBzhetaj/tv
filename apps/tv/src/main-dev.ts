@@ -36,6 +36,8 @@ import { selectCredentialStore } from './storage/credentials';
 import { readPreferences } from './preferences';
 import { mountRelayBridge } from './remote/relay-dom';
 import type { RelaySaved } from './remote/relay-client';
+import { ProviderEngine } from './providers/contracts';
+import { createDiscovery } from './providers/discovery';
 
 declare const __LORI_BUNDLED_CATALOG__: string;
 /** Signed dev lineup publication (test-only signature), or null. */
@@ -127,6 +129,11 @@ async function start(): Promise<void> {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { apps?.refresh(); handoff.refresh(); } });
   { const wf = watchFixture(); if (wf) parts.push(wf); } // labelled Where to Watch test data (Dev only)
   const catalog = createCatalogService(parts);
+  // Package 3, W1: Play asks every source at once. Lane A and attached libraries come from the catalog; providers
+  // registered in the engine (user add-ons, W6) answer within the discovery limit or are left out.
+  const providerEngine = new ProviderEngine();
+  const discovery = createDiscovery({ engine: providerEngine, local: k => catalog.candidates(k) });
+  player.discover = async k => (await discovery.discover(k)).candidates;
   let frameApi: FrameApi | null = null;
   mountFrame(host, { build: 'dev', online: __LORI_NETWORKED__, live, lineup: { status: lineup.status, sequence: lineup.sequence, channels: lineup.status === 'applied' ? lineup.channels.length : 0, scheme: lineup.scheme }, sports: () => sportsFixture(Date.now()), sources, profiles, apps, handoff, catalog, stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
     profileId: () => profiles.activeId(), now: () => new Date().toISOString() }, { storage, player, optionalKeys: ['ChannelUp', 'ChannelDown', 'MediaPlayPause', 'MediaPlay', 'MediaPause', ...(__LORI_REMOTE_RELAY__ ? ['ColorF2Yellow'] : [])], expose: api => { frameApi = api; } });
