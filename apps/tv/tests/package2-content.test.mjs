@@ -28,7 +28,7 @@ test('package-2 profile: only the two Blender servers and NASA; archive.org and 
 
 test('open seed: approved items stream, every rendition is a source, unverified soundtrack stays metadata only', () => {
   const out = publish(seed);
-  assert.deepEqual(out.report.published.sort(), ['lori:apollo-11-restored-moonwalk', 'lori:big-buck-bunny', 'lori:elephants-dream', 'lori:sintel', 'lori:sprite-fright', 'lori:tears-of-steel']);
+  assert.deepEqual(out.report.published.sort(), ['lori:apollo-11-restored-moonwalk', 'lori:big-buck-bunny', 'lori:caminandes-llamigos', 'lori:charge', 'lori:cosmos-laundromat', 'lori:elephants-dream', 'lori:glass-half', 'lori:sintel', 'lori:spring', 'lori:sprite-fright', 'lori:tears-of-steel', 'lori:wing-it'], 'package 2 films plus the six shorts approved 2026-12-12 (A2)');
   assert.equal(out.report.metadataOnly.find(m => m.id === 'lori:the-apollo-11-mission').reason, 'RIGHTS_PENDING_REVIEW');
   const ed = JSON.parse(out.files.get('stream/movie/lori%3Aelephants-dream.json')).streams;
   assert.equal(ed.length, 4);

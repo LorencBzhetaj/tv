@@ -389,6 +389,8 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   let pendingRemove: string | null = null;
   /** A Jellyfin Quick Connect wait in progress; leaving the Sources screen or starting another cancels it. */
   let signInAbort: AbortController | null = null;
+  /** A4: the add-on disclosure was acknowledged once on this screen visit (the next press turns add-ons on). */
+  let addonDisclosureShown = false;
   const sportsState: { tab: SportsTab; sport: string | null } = { tab: 'live', sport: null };
   const connectKey: Record<ConnectStatus, MessageKey> = { disabled: 'srcDisabled', 'credential-missing': 'srcCredentialMissing', 'not-in-build': 'srcNotInBuild', 'needs-approval': 'srcNeedsApproval', 'needs-sign-in': 'srcNeedsSignIn', ready: 'srcReady', connected: 'srcConnected', failed: 'srcFailed' };
   const statusKey: Record<SourceStatus, MessageKey> = { 'waiting-network': 'srcWaitingNetwork', disabled: 'srcDisabled', 'credential-missing': 'srcCredentialMissing', ready: 'srcReady' };
@@ -496,8 +498,14 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     const rows: string[][] = [], items = await ad.list(), st = await Promise.all(items.map(a => ad.status(a)));
     const sec = el('section', 'source-form'); sec.append(el('h3', '', t('addons')), el('p', 'muted', t('addonsNote')));
     const blocked = !ad.allowed() && st.some(x => x === 'blocked-by-control') || (!items.length && !ad.allowed() && ad.switchedOn);
-    const sw = btn('addons-switch', t(ad.switchedOn ? 'addonsOn' : 'addonsOff'), 'source-toggle'); sw.setAttribute('aria-pressed', String(ad.switchedOn));
-    sw.addEventListener('click', async () => { await ad.setSwitch(!ad.switchedOn); if (ad.switchedOn) await ad.sync(); await render(sw.id, true); });
+    // A4: what turning add-ons on discloses is shown first; a second, explicit press turns them on.
+    const confirming = addonDisclosureShown && !ad.switchedOn;
+    if (!ad.switchedOn) sec.append(el('p', 'muted addon-disclosure', t('addonsDisclosure')));
+    const sw = btn('addons-switch', t(ad.switchedOn ? 'addonsOn' : confirming ? 'addonsConfirm' : 'addonsOff'), confirming ? 'primary' : 'source-toggle'); sw.setAttribute('aria-pressed', String(ad.switchedOn));
+    sw.addEventListener('click', async () => {
+      if (!ad.switchedOn && !addonDisclosureShown) { addonDisclosureShown = true; await render(sw.id, true); return; }
+      addonDisclosureShown = false; await ad.setSwitch(!ad.switchedOn); if (ad.switchedOn) await ad.sync(); await render(sw.id, true);
+    });
     sec.append(sw); rows.push([sw.id]);
     if (blocked) sec.append(el('p', 'muted', t('addonsBlocked')));
     items.forEach((a, i) => {
@@ -915,7 +923,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       if (!f.navigation.push({ screen: next, focus: null, state: { workKey: key, from } }, { screen, focus: f.focus.capture(), state: { workKey: detailsKey, from: navOf(screen) } })) return;
       detailsKey = key; detailsSeason = null; pendingRemove = null; gate = null;
     } else { f.navigation.resetTo({ screen: next, focus: null, state: {} }); detailsKey = null; gate = null; pendingRemove = null; appsState.editing = false; appsState.selected = null; }
-    if (next !== 'sources') { signInAbort?.abort(); signInAbort = null; }
+    if (next !== 'sources') { signInAbort?.abort(); signInAbort = null; addonDisclosureShown = false; }
     screen = next;
     // Dynamic details (bounded by the feed timeout) before the first render, so the screen is built once.
     if (next === 'details' && key && s.feed) { const mine = seq; await s.feed.details(key); if (mine !== seq || detailsKey !== key) return; }

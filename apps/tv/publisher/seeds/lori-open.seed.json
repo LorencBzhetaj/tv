@@ -2,7 +2,7 @@
   "addonId": "lori-open",
   "name": "LORI Open",
   "version": "0.2.0",
-  "description": "Package 2 (owner-approved 2026-12-09, group A): openly licensed films, each file verified individually; video.blender.org added (owner decision 2026-12-10); NASA titles for personal viewing in Albania (owner decision 2026-12-10). See docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md.",
+  "description": "Package 2 (owner-approved 2026-12-09, group A): openly licensed films, each file verified individually; video.blender.org added (owner decision 2026-12-10); NASA titles for personal viewing in Albania (owner decision 2026-12-10). See docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md; six Blender shorts on video.blender.org approved 2026-12-12 (package 3, A2, docs/PACKAGE-3-W9-RIGHTS-CANDIDATES.md).",
   "mediaOrigins": [
     "https://download.blender.org",
     "https://video.blender.org",
@@ -348,9 +348,9 @@
         }
       ],
       "rights": {
-        "status": "pending-review",
+        "status": "approved",
         "evidenceRef": "docs/PACKAGE-3-W9-RIGHTS-CANDIDATES.md#cosmos-laundromat",
-        "license": "CC-BY 4.0 (stated in the end credits)"
+        "license": "CC-BY 4.0 (stated in the end credits; owner-approved 2026-12-12, A2)"
       },
       "imdbRef": "tt4957236",
       "tmdbRef": 358332
@@ -379,9 +379,9 @@
         }
       ],
       "rights": {
-        "status": "pending-review",
+        "status": "approved",
         "evidenceRef": "docs/PACKAGE-3-W9-RIGHTS-CANDIDATES.md#spring",
-        "license": "CC-BY 4.0 (stated in the end credits)"
+        "license": "CC-BY 4.0 (stated in the end credits; owner-approved 2026-12-12, A2)"
       }
     },
     {
@@ -408,9 +408,9 @@
         }
       ],
       "rights": {
-        "status": "pending-review",
+        "status": "approved",
         "evidenceRef": "docs/PACKAGE-3-W9-RIGHTS-CANDIDATES.md#charge",
-        "license": "CC-BY 4.0 (stated in the end credits)"
+        "license": "CC-BY 4.0 (stated in the end credits; owner-approved 2026-12-12, A2)"
       }
     },
     {
@@ -437,9 +437,9 @@
         }
       ],
       "rights": {
-        "status": "pending-review",
+        "status": "approved",
         "evidenceRef": "docs/PACKAGE-3-W9-RIGHTS-CANDIDATES.md#wing-it",
-        "license": "CC-BY 4.0 (stated in the end credits)"
+        "license": "CC-BY 4.0 (stated in the end credits; owner-approved 2026-12-12, A2)"
       },
       "imdbRef": "tt29100749"
     },
@@ -467,9 +467,9 @@
         }
       ],
       "rights": {
-        "status": "pending-review",
+        "status": "approved",
         "evidenceRef": "docs/PACKAGE-3-W9-RIGHTS-CANDIDATES.md#glass-half",
-        "license": "CC-BY 4.0 (stated in the end credits)"
+        "license": "CC-BY 4.0 (stated in the end credits; owner-approved 2026-12-12, A2)"
       }
     },
     {
@@ -496,9 +496,9 @@
         }
       ],
       "rights": {
-        "status": "pending-review",
+        "status": "approved",
         "evidenceRef": "docs/PACKAGE-3-W9-RIGHTS-CANDIDATES.md#caminandes-llamigos",
-        "license": "CC-BY 4.0 (stated in the end credits)"
+        "license": "CC-BY 4.0 (stated in the end credits; owner-approved 2026-12-12, A2)"
       },
       "imdbRef": "tt7993892",
       "tmdbRef": 406956
