@@ -1,13 +1,13 @@
 # LORI TV — Agent handoff
 
-## Package 2 accepted on the TV; package 3 on hold, 2026-12-11
+## Package 2 accepted by the owner (2026-12-12); package 3 plan waiting for approval
 
 - **Installed:** networked LORI TV Dev, built at fdd4cf8, sha256 `2150d630…e4b2`. All approved signings and installs are used; another one needs the owner's approval. Rollbacks in `apps/tv/Build/rollback/`: `LORITVDev-025dab2-net.wgt`, `LORITVDev-9102cfc-net.wgt`, `LORITVDev-ec92d40-offline.wgt`.
 - **Origins:** `download.blender.org`, `video.blender.org`, `images-assets.nasa.gov`. Films: Elephants Dream, Tears of Steel, Big Buck Bunny, Sintel, Sprite Fright, Apollo 11 Restored Moonwalk. Internet Archive excluded (redirects to unapproved servers).
 - **Result:** every testable check passed on this build: `docs/PACKAGE-2-ACCEPTANCE-2026-12-10.md`. This includes the quality setting, fallback inside the limit, a real Wi-Fi loss, and a 2-hour online soak (76 plays, 0 failures).
 - **Not tested:** switching audio tracks online (no approved film has two).
 - **Changed rule:** AC-RES-4. Past success decides only between files of equal quality; the quality setting comes first and is a strict limit for fallback.
-- **Waiting on the owner:** whether to start package 3. DEC-24, the production gate, stays BLOCKED.
+- **Waiting on the owner:** the decisions P3-A to P3-I in `docs/APPROVAL-PACKAGE-3-2026-12-10.md` (updated 2026-12-12 against `dece48c`). DEC-24, the production gate, stays BLOCKED.
 - **Tests:** 524 TV + 12 + 10 + 25 + 18, 0 failures. Nothing pushed; production and VPS untouched.
 
 ## DEC-24 experiment done; approval package 2 waiting, 2026-12-09

@@ -1,6 +1,6 @@
 # Package 2 acceptance on the TV, 2026-12-10 and 2026-12-11
 
-**Status: COMPLETE. Every testable check passed on the final build.** One item could not be tested: switching audio tracks online. Package 3 waits for the owner's decision.
+**Status: COMPLETE. Every testable check passed on the final build.** One item could not be tested: switching audio tracks online. **Accepted by the owner on 2026-12-12 with these limits.** Package 3 plan: `docs/APPROVAL-PACKAGE-3-2026-12-10.md`.
 
 Final build: `fdd4cf8`, package sha256 `2150d630…e4b2`, signed and installed once with the owner's approval. TV: UE50M70HAUXXH. Three approved origins: `download.blender.org`, `video.blender.org`, `images-assets.nasa.gov`. All films are real online files unless a row says otherwise. Raw output: `experiments/p2/evidence/2026-12-10-package2/` (`final-*` for this build, `accept-run*` for the build before it, `025dab2`).
 
