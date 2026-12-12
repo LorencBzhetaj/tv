@@ -81,7 +81,8 @@ test('W6: client paging with skip, the subtitles route, episode ids, and real li
   assert.deepEqual((await client.catalogAll('movie', 'c')).map(m => m.name), ['F1', 'F2', 'F3']);
   assert.deepEqual(await client.subtitles('movie', 'tt0000001'), [{ url: 'https://s.example/a.srt', lang: 'sqi' }]);
   assert.deepEqual(U.stremioId('e:tmdb:1399:1:2', k => (k === 's:tmdb:1399' ? 'tt0944947' : null)), { type: 'series', id: 'tt0944947:1:2' });
-  assert.equal(U.stremioId('m:p:src:1', () => 'tt1'), null);
+  assert.deepEqual(U.stremioId('m:p:lori-open:lori~sintel', () => 'tt1727587'), { type: 'movie', id: 'tt1727587' }, 'a LORI title with a known IMDb id');
+  assert.equal(U.stremioId('m:p:src:1', () => null), null, 'no IMDb id: never asked');
   assert.deepEqual(licenceLinks('CC-BY 3.0 (film); soundtrack CC-BY-ND 3.0').map(l => l.url), ['https://creativecommons.org/licenses/by/3.0/']);
   assert.deepEqual(licenceLinks('US government work (NASA)'), [], 'no placeholder link');
 });

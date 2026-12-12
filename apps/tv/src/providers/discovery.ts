@@ -49,9 +49,11 @@ export function createDiscovery(o: {
         return kept;
       });
       const found = (await Promise.all(asked)).flat();
-      // One candidate per stable id: the first answer wins (Lane A before add-ons).
-      const seen = new Set<string>(), candidates: Candidate[] = [];
-      for (const c of [...local, ...found]) if (!seen.has(c.stableSourceId)) { seen.add(c.stableSourceId); candidates.push(c); }
+      // One candidate per stable id and per file: the first answer wins (Lane A before add-ons), so the same file
+      // offered by two sources is tried once and never spends a fallback attempt.
+      const seen = new Set<string>(), files = new Set<string>(), candidates: Candidate[] = [];
+      const file = (u: string) => { try { return new URL(u).href; } catch { return u; } };
+      for (const c of [...local, ...found]) { if (seen.has(c.stableSourceId) || files.has(file(c.url))) continue; seen.add(c.stableSourceId); files.add(file(c.url)); candidates.push(c); }
       return { candidates, reports: reports.sort((a, b) => a.providerId.localeCompare(b.providerId, 'en')) };
     },
   };

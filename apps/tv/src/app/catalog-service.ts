@@ -38,7 +38,9 @@ export interface CatalogPart { id: string; entries: CatalogEntry[]; candidates: 
   /** IMDb id → WorkKey from a verified publication (W2: add-on items with only an IMDb id join the same title). */
   imdb?: Map<string, WorkKey>;
   /** The signed control's add-on switch (only verified publications set it). */
-  userAddonsAllowed?: boolean }
+  userAddonsAllowed?: boolean;
+  /** TMDB WorkKey → this publication's own key for the same work (exact id join, W2 rule 1). */
+  tmdbAlias?: Map<WorkKey, WorkKey> }
 export type LoadResult = { ok: true; part: CatalogPart } | { ok: false; reason: string };
 
 const BASE = 'https://bundled.lori.invalid';
@@ -81,7 +83,7 @@ export async function loadBundledCatalog(bundle: BundledCatalog, trust: CatalogT
   const entries: CatalogEntry[] = [];
   const candidates = new Map<WorkKey, Candidate[]>();
   const episodes: EpisodeInfo[] = [];
-  const imdb = new Map<string, WorkKey>();
+  const imdb = new Map<string, WorkKey>(), tmdbAlias = new Map<WorkKey, WorkKey>();
   /** Verified, approved-origin, unrevoked streams for one movie or episode. */
   const streamsOf = async (type: 'movie' | 'series', id: string, workKey: WorkKey): Promise<Candidate[]> => {
     const list: Candidate[] = [];
@@ -105,6 +107,10 @@ export async function loadBundledCatalog(bundle: BundledCatalog, trust: CatalogT
         const list = await streamsOf('movie', preview.id, workKey);
         if (list.length) candidates.set(workKey, list);
         if (/^tt\d{5,10}$/.test(preview.id) && workKey.startsWith('m:tmdb:')) imdb.set(preview.id, workKey);
+        const tref = Number(rawMeta('movie', preview.id).tmdb_ref);
+        if (!workKey.startsWith('m:tmdb:') && Number.isSafeInteger(tref) && tref > 0) tmdbAlias.set(movieKey(tref), workKey);
+        const ref = String(rawMeta('movie', preview.id).imdb_id ?? '');
+        if (/^tt\d{5,10}$/.test(ref) && !imdb.has(ref)) imdb.set(ref, workKey);
         const year = Number((preview.releaseInfo ?? '').slice(0, 4));
         entries.push({ workKey, kind: 'movie', title: preview.name, titles: { en: preview.name }, aliases: [], description: detail?.description ?? '',
           year: Number.isInteger(year) && year > 1800 ? year : null, genres: detail?.genres ?? preview.genres, people: detail?.cast ?? [],
@@ -137,7 +143,7 @@ export async function loadBundledCatalog(bundle: BundledCatalog, trust: CatalogT
       }
     }
   } catch (error) { return { ok: false, reason: `PARSE:${String((error as Error).message ?? error)}` }; }
-  return { ok: true, part: { id: verified.addonId, entries, candidates, report, attribution: verified.attribution, episodes, imdb, userAddonsAllowed: verified.userAddonsAllowed } };
+  return { ok: true, part: { id: verified.addonId, entries, candidates, report, attribution: verified.attribution, episodes, imdb, tmdbAlias, userAddonsAllowed: verified.userAddonsAllowed } };
 }
 
 export interface LocalClip { id: string; title: string; description: string; year: number; genres: string[]; uri: string;
@@ -180,6 +186,11 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
   let links: TitleLinks = options.links ?? NO_LINKS;
   const imdb = new Map<string, WorkKey>();
   for (const p of parts) for (const [id, k] of p.imdb ?? []) if (!imdb.has(id)) imdb.set(id, k);
+  // W2 rule 1 across key schemes: a TMDB key that a verified publication names as its own title is that title.
+  const tmdbAlias = new Map<WorkKey, WorkKey>();
+  for (const p of parts) for (const [t, k] of p.tmdbAlias ?? []) if (!tmdbAlias.has(t)) tmdbAlias.set(t, k);
+  const canon = (k: WorkKey): WorkKey => tmdbAlias.get(k) ?? k;
+  const at = <T extends { workKey: WorkKey }>(e: T): T => (canon(e.workKey) === e.workKey ? e : { ...e, workKey: canon(e.workKey) });
   const byKey = new Map<WorkKey, CatalogEntry>();
   const candidates = new Map<WorkKey, Candidate[]>();
   /** Metadata fills gaps only; it never changes availability, sources or the title a source part set. */
@@ -194,7 +205,8 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
     return changed;
   };
   for (const p of parts) {
-    for (const e of p.entries) {
+    for (const raw of p.entries) {
+      const e = at(raw);
       const prev = byKey.get(e.workKey);
       if (!prev) byKey.set(e.workKey, { ...e });
       else {
@@ -202,12 +214,12 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
         fill(prev, e);
       }
     }
-    for (const [k, list] of p.candidates) candidates.set(k, [...(candidates.get(k) ?? []), ...list]);
+    for (const [raw, list] of p.candidates) { const k = canon(raw); candidates.set(k, [...(candidates.get(k) ?? []), ...list.map(c => (c.workKey === k ? c : { ...c, workKey: k }))]); }
   }
-  for (const o of offers) { const e = byKey.get(o.workKey); if (e) { e.offers.push(o); if (e.availability !== 'playable') e.availability = 'handoff'; } }
+  for (const o of offers) { const e = byKey.get(canon(o.workKey)); if (e) { e.offers.push(o); if (e.availability !== 'playable') e.availability = 'handoff'; } }
   const extras = new Map<WorkKey, WorkExtras>();
   let rows: DiscoveryRow[] = [];
-  for (const p of parts) { for (const [k, x] of p.extras ?? []) if (!extras.has(k)) extras.set(k, x); rows.push(...(p.rows ?? [])); }
+  for (const p of parts) { for (const [raw, x] of p.extras ?? []) { const k = canon(raw); if (!extras.has(k)) extras.set(k, x); } rows.push(...(p.rows ?? []).map(r => ({ ...r, keys: [...new Set(r.keys.map(canon))] }))); }
   const sorted = () => [...byKey.values()].sort((a, b) => a.title.localeCompare(b.title, 'en') || a.workKey.localeCompare(b.workKey, 'en'));
   let entries = sorted(), index = createSearchIndex(entries), version = 0;
   const allEpisodes: EpisodeInfo[] = [];
@@ -248,8 +260,8 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
       const index = createTitleIndex([...byKey.values()].filter(e => e.kind === 'movie' || e.kind === 'series').map(matchInfo));
       for (const e of part.entries) {
         // W2: a title LORI already knows by this key joins it; a provider-scoped one may link to an existing title.
-        const joined = links.joins.get(e.workKey);
-        const target = joined && byKey.has(joined) ? joined : byKey.has(e.workKey) ? e.workKey : index.match(matchInfo(e), links) ?? e.workKey;
+        const joined = links.joins.get(e.workKey), byId = canon(e.workKey);
+        const target = joined && byKey.has(joined) ? joined : byKey.has(byId) ? byId : index.match(matchInfo(e), links) ?? e.workKey;
         if (target !== e.workKey) { aliases.set(e.workKey, target); aliasTitles.set(e.workKey, e.title); }
         if (keys.has(target)) { keys.set(target, keys.get(target)! + e.sourceCount); const p = byKey.get(target); if (p) p.sourceCount += e.sourceCount; continue; }
         keys.set(target, e.sourceCount);
@@ -290,17 +302,19 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
     /** Episodes of one series in season/episode order, with titles (Details list). */
     episodesOf: (k: WorkKey): EpisodeInfo[] => mergedEpisodes().filter(e => e.seriesKey === k).sort((a, b) => a.season - b.season || a.number - b.number),
     get index() { return index; },
-    get: (k: WorkKey) => byKey.get(k),
-    candidates: (k: WorkKey) => [...(candidates.get(k) ?? []), ...[...userLibs.values()].flatMap(l => [k, ...[...l.aliases].filter(([, t]) => t === k).map(([a]) => a)]
-      .flatMap(x => l.candidates(x)).filter(c => c.lane === 'user').map(retarget(k)))],
+    get: (k: WorkKey) => byKey.get(canon(k)),
+    /** The title a key stands for (a TMDB key of a LORI film resolves to LORI's key). */
+    canonical: canon,
+    candidates: (key: WorkKey) => { const k = canon(key); return [...(candidates.get(k) ?? []), ...[...userLibs.values()].flatMap(l => [k, ...[...l.aliases].filter(([, t]) => t === k).map(([a]) => a)]
+      .flatMap(x => l.candidates(x)).filter(c => c.lane === 'user').map(retarget(k)))]; },
     /** Lane A play-time decision: only sources that arrived through a verified catalog part. */
     laneA: (catalogSourceId: string) => (laneA.has(catalogSourceId) ? { eligible: true, reasons: [] } : { eligible: false, reasons: ['NOT_IN_VERIFIED_CATALOG'] }),
     reports: parts.flatMap(p => p.report),
     /** Discovery rails (trending, popular, top rated): metadata only. */
     get discovery() { return rows; },
-    extras: (k: WorkKey) => extras.get(k) ?? null,
+    extras: (k: WorkKey) => extras.get(canon(k)) ?? null,
     /** Certification for the kids filter (fail closed when unknown). */
-    certification: (k: WorkKey) => extras.get(k)?.certification?.rating ?? null,
+    certification: (k: WorkKey) => extras.get(canon(k))?.certification?.rating ?? null,
     /** Required data-provider notices (e.g. TMDB), from the signed catalog controls. */
     attributions: [...new Set(parts.flatMap(p => p.attribution ?? []))],
     /** Increments on every merge that changed something (screens use it to apply updates later, never under focus). */
@@ -313,13 +327,14 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
      */
     merge(part: { entries: readonly CatalogEntry[]; rows?: readonly DiscoveryRow[]; extras?: ReadonlyMap<WorkKey, WorkExtras> }): boolean {
       let dirty = false;
-      for (const e of part.entries) {
+      for (const raw of part.entries) {
+        const e = at(raw);
         const prev = byKey.get(e.workKey);
         if (prev) { if (fill(prev, e)) dirty = true; continue; }
         byKey.set(e.workKey, { ...e, availability: 'unavailable', sourceCount: 0, lanes: [], offers: [] }); dirty = true;
       }
-      for (const [k, x] of part.extras ?? []) if (byKey.has(k) && extras.get(k) !== x) { extras.set(k, x); dirty = true; }
-      for (const r of part.rows ?? []) { rows = [...rows.filter(x => x.id !== r.id), { id: r.id, keys: r.keys.filter(k => byKey.has(k)) }]; dirty = true; }
+      for (const [raw, x] of part.extras ?? []) { const k = canon(raw); if (byKey.has(k) && extras.get(k) !== x) { extras.set(k, x); dirty = true; } }
+      for (const r of part.rows ?? []) { rows = [...rows.filter(x => x.id !== r.id), { id: r.id, keys: [...new Set(r.keys.map(canon))].filter(k => byKey.has(k)) }]; dirty = true; }
       if (dirty) changed();
       return dirty;
     },

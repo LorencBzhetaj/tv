@@ -87,7 +87,8 @@ export async function buildDevStage(o = {}) {
   if (sha(clip) !== CLIP_SHA) throw new Error('Unexpected test clip SHA-256');
   const net = devNet(o.netProfile ?? null);
   // Package 3, W6: user add-ons stay off unless this Dev build is made with --allow-user-addons (the signed control's switch).
-  const catalog = await bundledCatalog(o.seed ?? DEFAULT_SEED, o.userAddons === true);
+  // --provider-fixtures (SIMULATED providers inside the app) needs add-ons allowed by the control to exercise them.
+  const catalog = await bundledCatalog(o.seed ?? DEFAULT_SEED, o.userAddons === true || o.providerFixtures === true);
   const lineup = await bundledLineup();
   let tmdb = null, tmdbImages = [];
   if (o.tmdbDir) {
@@ -100,7 +101,7 @@ export async function buildDevStage(o = {}) {
   await fs.rm(next, { recursive: true, force: true });
   await fs.mkdir(path.join(next, 'assets'), { recursive: true }); await fs.mkdir(path.join(next, 'media'));
   await build({ entryPoints: [path.join(root, 'src', 'main-dev.ts')], outfile: path.join(next, 'app.js'), bundle: true, format: 'iife', platform: 'browser', target: 'chrome130', minify: true, sourcemap: false, legalComments: 'none',
-    define: { __LORI_BUNDLED_CATALOG__: JSON.stringify(JSON.stringify(catalog)), __LORI_BUNDLED_LINEUP__: JSON.stringify(JSON.stringify(lineup)), __LORI_TMDB__: JSON.stringify(JSON.stringify(tmdb)), __LORI_REMOTE_RELAY__: JSON.stringify(remoteRelayOrigin()), __LORI_NETWORKED__: JSON.stringify(net.networked), __LORI_MEDIA_ORIGINS__: JSON.stringify(JSON.stringify(net.mediaOrigins)), __LORI_API_ORIGINS__: JSON.stringify(JSON.stringify(net.apiOrigins)) } });
+    define: { __LORI_BUNDLED_CATALOG__: JSON.stringify(JSON.stringify(catalog)), __LORI_BUNDLED_LINEUP__: JSON.stringify(JSON.stringify(lineup)), __LORI_TMDB__: JSON.stringify(JSON.stringify(tmdb)), __LORI_REMOTE_RELAY__: JSON.stringify(remoteRelayOrigin()), __LORI_NETWORKED__: JSON.stringify(net.networked), __LORI_MEDIA_ORIGINS__: JSON.stringify(JSON.stringify(net.mediaOrigins)), __LORI_API_ORIGINS__: JSON.stringify(JSON.stringify(net.apiOrigins)), __LORI_PROVIDER_FIXTURES__: JSON.stringify(o.providerFixtures ? await fs.readFile(path.join(root, 'tests/fixtures/providers.json'), 'utf8') : 'null') } });
   if (tmdb) { await fs.mkdir(path.join(next, 'media', 'tmdb')); await fs.copyFile(path.join(root, 'assets/tmdb-logo.svg'), path.join(next, TMDB_LOGO)); for (const rel of tmdbImages) await fs.copyFile(path.join(o.tmdbDir, 'images', path.basename(rel)), path.join(next, rel)); }
   await fs.copyFile(path.join(root, 'src/boot.css'), path.join(next, 'boot.css'));
   await fs.copyFile(path.join(root, 'assets/icon.png'), path.join(next, 'assets/icon.png'));
@@ -190,6 +191,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (n > 0) options.netProfile = await fs.readFile(path.resolve(process.argv[n + 1]), 'utf8');
   const sd = process.argv.indexOf('--seed'); if (sd > 0) options.seed = path.resolve(process.argv[sd + 1]);
   if (process.argv.includes('--allow-user-addons')) options.userAddons = true;
+  if (process.argv.includes('--provider-fixtures')) options.providerFixtures = true;
   const files = await buildDevStage(options);
   const net = options.netProfile ? `NETWORKED from the profile (${parseNetProfile(options.netProfile).origins.length} origins)` : "connect-src 'none', media-src 'self'";
   console.log(`PASS: LORI TV Dev stage (${files.length} files, ${DEV_ID}, ${net}). No package/sign/install.`);

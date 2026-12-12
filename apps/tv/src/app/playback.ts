@@ -81,9 +81,11 @@ export function createPlaybackEngine(o: {
   const resolver = createResolver({
     // Health and learning are loaded for exactly the candidates found, before ranking.
     collect: async workKey => {
-      const k = workKey as WorkKey;
+      const k = workKey as WorkKey, mine = epoch;
       let list: Candidate[];
       try { list = o.discover ? await o.discover(k) : o.catalog.candidates(k); } catch { list = o.catalog.candidates(k); }
+      // Back during discovery (it waits for providers): nothing may open afterwards.
+      if (mine !== epoch) return [];
       const ids = list.map(c => c.stableSourceId);
       healthCache = new Map(await Promise.all(ids.map(async id => [id, await o.stores.health.get(id).catch(() => undefined)] as const)).then(xs => xs.filter((x): x is readonly [string, SourceHealth] => !!x[1])));
       intel = await loadIntel(k, ids);

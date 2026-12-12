@@ -1,0 +1,51 @@
+{
+  "notice": "SIMULATED provider data. Used by host tests and by Dev builds made with --provider-fixtures. Not a real provider; nothing here is an account, and no request ever leaves the app for these origins. Media addresses point only at the package 2 approved origins (CC-licensed Blender films).",
+  "origins": {
+    "m3u": "https://m3u.fixture.lori.test",
+    "xtream": "https://xtream.fixture.lori.test",
+    "jellyfin": "https://jellyfin.fixture.lori.test",
+    "addon": "https://addon.fixture.lori.test"
+  },
+  "testValues": {
+    "m3uUrl": "https://m3u.fixture.lori.test/list.m3u?token=fixture-token-0001",
+    "xtreamUsername": "fixture",
+    "xtreamPassword": "fixture-only-0001",
+    "addonManifest": "https://addon.fixture.lori.test/fixture-0001/manifest.json"
+  },
+  "m3u": "#EXTM3U\n#EXTINF:-1 tvg-id=\"fixture1.al\" group-title=\"Fixture\",AL| Fixture Kanal 1\nhttps://video.blender.org/object-storage/web_videos/cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5-720.mp4\n#EXTINF:-1 tvg-id=\"fixture2.al\" group-title=\"Fixture\",AL| Fixture Kanal 2\nhttps://video.blender.org/object-storage/web_videos/0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-480.mp4\n#EXTINF:-1 group-title=\"Fixture\",Fixture Unapproved Server\nhttps://unapproved.fixture.lori.test/live/1.m3u8\n#EXTINF:-1,Fixture No Address\n",
+  "guideChannels": [{ "id": "fixture1.al", "name": "Fixture Kanal 1" }, { "id": "fixture2.al", "name": "Fixture Kanal 2" }],
+  "xtream": {
+    "account": { "user_info": { "auth": 1, "status": "Active" } },
+    "get_live_categories": [{ "category_id": "1", "category_name": "Fixture" }],
+    "get_live_streams": [{ "stream_id": 11, "name": "Fixture Xtream Channel", "category_id": "1", "epg_channel_id": "fixture1.al" }],
+    "get_vod_streams": [
+      { "stream_id": 21, "name": "Sintel (2010)", "container_extension": "mp4", "tmdb": "45745" },
+      { "stream_id": 22, "name": "Elephants Dream (2006)", "container_extension": "mp4" },
+      { "stream_id": 23, "name": "LORI Fixture Film (2026)", "container_extension": "mp4" },
+      { "stream_id": 24, "name": "Fixture MKV Film", "container_extension": "mkv" }
+    ],
+    "get_series": []
+  },
+  "jellyfin": {
+    "code": "482913",
+    "secret": "FixtureQuickConnectSecret0000000000000000000000000000000000000001",
+    "token": "FixtureJellyfinToken000000000001",
+    "userId": "0000000000000000000000000000f1f1",
+    "items": [
+      { "Id": "000000000000000000000000000000b1", "Type": "Movie", "Name": "Big Buck Bunny", "ProductionYear": 2008, "ProviderIds": { "Tmdb": "10378" }, "MediaSources": [{ "Id": "000000000000000000000000000000b1", "Container": "mp4", "MediaStreams": [{ "Type": "Video", "Height": 720 }, { "Type": "Audio", "Language": "eng" }] }] },
+      { "Id": "000000000000000000000000000000b2", "Type": "Movie", "Name": "Fixture Home Video", "ProductionYear": 2026, "ProviderIds": {}, "MediaSources": [{ "Id": "000000000000000000000000000000b2", "Container": "mp4", "MediaStreams": [{ "Type": "Video", "Height": 1080 }] }] }
+    ]
+  },
+  "addon": {
+    "manifest": { "id": "lori.fixture.addon", "version": "1.0.0", "name": "LORI Fixture Add-on", "types": ["movie"], "resources": ["stream"], "idPrefixes": ["tt"] },
+    "streams": {
+      "tt1254207": [
+        { "name": "360p", "url": "https://video.blender.org/object-storage/web_videos/6402b77c-b61f-4a06-96ca-c8420a2becf4-360.mp4" },
+        { "name": "Same file as LORI", "url": "https://video.blender.org/object-storage/web_videos/6402b77c-b61f-4a06-96ca-c8420a2becf4-480.mp4" },
+        { "name": "Torrent (must be dropped)", "infoHash": "0000000000000000000000000000000000000000" },
+        { "name": "Unapproved server (must be dropped)", "url": "https://unapproved.fixture.lori.test/bbb.mp4" }
+      ],
+      "tt1727587": [{ "name": "360p", "url": "https://video.blender.org/object-storage/web_videos/0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-360.mp4" }]
+    }
+  }
+}

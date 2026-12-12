@@ -44,7 +44,9 @@
         "status": "approved",
         "evidenceRef": "docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md#elephants-dream",
         "license": "CC-BY 2.5 (Blender Foundation / Netherlands Media Art Institute)"
-      }
+      },
+      "imdbRef": "tt0807840",
+      "tmdbRef": 9761
     },
     {
       "providerRecordId": "tears-of-steel",
@@ -130,7 +132,8 @@
         "status": "approved",
         "evidenceRef": "docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md#tears-of-steel",
         "license": "CC-BY 3.0 (film); soundtrack CC-BY-ND 3.0, Joram Letwory"
-      }
+      },
+      "tmdbRef": 133701
     },
     {
       "providerRecordId": "big-buck-bunny",
@@ -163,7 +166,9 @@
         "status": "approved",
         "evidenceRef": "docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md#big-buck-bunny",
         "license": "CC-BY 3.0 (both versions, stated in the end credits)"
-      }
+      },
+      "imdbRef": "tt1254207",
+      "tmdbRef": 10378
     },
     {
       "providerRecordId": "sintel",
@@ -196,7 +201,9 @@
         "status": "approved",
         "evidenceRef": "docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md#sintel",
         "license": "CC-BY 3.0 (stated in the end credits)"
-      }
+      },
+      "imdbRef": "tt1727587",
+      "tmdbRef": 45745
     },
     {
       "providerRecordId": "sprite-fright",
@@ -262,7 +269,9 @@
         "status": "approved",
         "evidenceRef": "docs/PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md#sprite-fright",
         "license": "CC-BY 4.0 (stated in the end credits)"
-      }
+      },
+      "imdbRef": "tt15804252",
+      "tmdbRef": 891761
     },
     {
       "providerRecordId": "apollo-11-restored-moonwalk",
@@ -314,6 +323,185 @@
         "evidenceRef": null,
         "license": "US government work (NASA); soundtrack unverified"
       }
+    },
+    {
+      "providerRecordId": "cosmos-laundromat",
+      "tmdb": null,
+      "imdb": null,
+      "type": "movie",
+      "title": "Cosmos Laundromat: First Cycle",
+      "year": 2015,
+      "description": "Blender Institute open movie. The makers give its target audience as 13+. Licence: Creative Commons Attribution 4.0 (end credits). www.cosmoslaundromat.org",
+      "genres": [
+        "Animation",
+        "Fantasy"
+      ],
+      "poster": null,
+      "sources": [
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/f507dfdc-e73e-45a4-9778-d758cbe1ce96-804.mp4",
+          "quality": "1080p"
+        },
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/f507dfdc-e73e-45a4-9778-d758cbe1ce96-720.mp4",
+          "quality": "720p"
+        }
+      ],
+      "rights": {
+        "status": "pending-review",
+        "evidenceRef": "docs/PACKAGE-3-W9-RIGHTS-CANDIDATES.md#cosmos-laundromat",
+        "license": "CC-BY 4.0 (stated in the end credits)"
+      },
+      "imdbRef": "tt4957236",
+      "tmdbRef": 358332
+    },
+    {
+      "providerRecordId": "spring",
+      "tmdb": null,
+      "imdb": null,
+      "type": "movie",
+      "title": "Spring",
+      "year": 2019,
+      "description": "Blender Animation Studio open movie. Licence: Creative Commons Attribution 4.0 (end credits). cloud.blender.org/spring",
+      "genres": [
+        "Animation",
+        "Fantasy"
+      ],
+      "poster": null,
+      "sources": [
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/3d95fb3d-c866-42c8-9db1-fe82f48ccb95-804.mp4",
+          "quality": "1080p"
+        },
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/3d95fb3d-c866-42c8-9db1-fe82f48ccb95-720.mp4",
+          "quality": "720p"
+        }
+      ],
+      "rights": {
+        "status": "pending-review",
+        "evidenceRef": "docs/PACKAGE-3-W9-RIGHTS-CANDIDATES.md#spring",
+        "license": "CC-BY 4.0 (stated in the end credits)"
+      }
+    },
+    {
+      "providerRecordId": "charge",
+      "tmdb": null,
+      "imdb": null,
+      "type": "movie",
+      "title": "Charge",
+      "year": 2022,
+      "description": "Blender Studio open movie. Licence: Creative Commons Attribution 4.0. (c) Blender Foundation | studio.blender.org/charge (end credits).",
+      "genres": [
+        "Animation",
+        "Action"
+      ],
+      "poster": null,
+      "sources": [
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/01d4421b-55f7-4349-bb6c-b8aa3053ffe4-1080.mp4",
+          "quality": "1080p"
+        },
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/70528f27-fd51-479f-8146-abb5a7a81fff-720.mp4",
+          "quality": "720p"
+        }
+      ],
+      "rights": {
+        "status": "pending-review",
+        "evidenceRef": "docs/PACKAGE-3-W9-RIGHTS-CANDIDATES.md#charge",
+        "license": "CC-BY 4.0 (stated in the end credits)"
+      }
+    },
+    {
+      "providerRecordId": "wing-it",
+      "tmdb": null,
+      "imdb": null,
+      "type": "movie",
+      "title": "WING IT!",
+      "year": 2023,
+      "description": "Blender Studio open movie. Licence: Creative Commons Attribution 4.0. (c) Blender Foundation - studio.blender.org/wing-it (end credits).",
+      "genres": [
+        "Animation",
+        "Comedy"
+      ],
+      "poster": null,
+      "sources": [
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/9178581e-4d24-4a67-adf2-a30eadfaf32f-1080.mp4",
+          "quality": "1080p"
+        },
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/1be4c93c-1fd2-498d-adc7-50126823033e-480.mp4",
+          "quality": "480p"
+        }
+      ],
+      "rights": {
+        "status": "pending-review",
+        "evidenceRef": "docs/PACKAGE-3-W9-RIGHTS-CANDIDATES.md#wing-it",
+        "license": "CC-BY 4.0 (stated in the end credits)"
+      },
+      "imdbRef": "tt29100749"
+    },
+    {
+      "providerRecordId": "glass-half",
+      "tmdb": null,
+      "imdb": null,
+      "type": "movie",
+      "title": "Glass Half",
+      "year": 2015,
+      "description": "Blender Institute animated short. Licence: Creative Commons Attribution 4.0 (end credits). cloud.blender.org",
+      "genres": [
+        "Animation",
+        "Comedy"
+      ],
+      "poster": null,
+      "sources": [
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/64222c8a-c4c7-4b3b-9850-7fb2078edcf6-1080.mp4",
+          "quality": "1080p"
+        },
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/64222c8a-c4c7-4b3b-9850-7fb2078edcf6-720.mp4",
+          "quality": "720p"
+        }
+      ],
+      "rights": {
+        "status": "pending-review",
+        "evidenceRef": "docs/PACKAGE-3-W9-RIGHTS-CANDIDATES.md#glass-half",
+        "license": "CC-BY 4.0 (stated in the end credits)"
+      }
+    },
+    {
+      "providerRecordId": "caminandes-llamigos",
+      "tmdb": null,
+      "imdb": null,
+      "type": "movie",
+      "title": "Caminandes 3: Llamigos",
+      "year": 2016,
+      "description": "Blender Institute animated short. Licence: Creative Commons Attribution 4.0 (end credits). caminandes.com",
+      "genres": [
+        "Animation",
+        "Comedy"
+      ],
+      "poster": null,
+      "sources": [
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/23f3ef79-15dc-44c5-aa45-cf92e78a4509-1080.mp4",
+          "quality": "1080p"
+        },
+        {
+          "url": "https://video.blender.org/object-storage/web_videos/23f3ef79-15dc-44c5-aa45-cf92e78a4509-720.mp4",
+          "quality": "720p"
+        }
+      ],
+      "rights": {
+        "status": "pending-review",
+        "evidenceRef": "docs/PACKAGE-3-W9-RIGHTS-CANDIDATES.md#caminandes-llamigos",
+        "license": "CC-BY 4.0 (stated in the end credits)"
+      },
+      "imdbRef": "tt7993892",
+      "tmdbRef": 406956
     }
   ]
 }

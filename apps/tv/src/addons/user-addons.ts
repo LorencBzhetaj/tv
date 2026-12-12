@@ -23,8 +23,9 @@ const LIST = 'addons/list', SWITCH = 'addons/enabled', APPROVED = 'addons/approv
 
 /** Stremio video id for a WorkKey: IMDb ids for movies and episodes (tt…:season:episode). */
 export function stremioId(k: WorkKey, imdbOf: (k: WorkKey) => string | null): { type: 'movie' | 'series'; id: string } | null {
-  const p = parseWorkKey(k); if (!p || p.scheme !== 'tmdb') return null;
+  const p = parseWorkKey(k); if (!p) return null;
   if (p.kind === 'movie') { const tt = imdbOf(k); return tt ? { type: 'movie', id: tt } : null; }
+  if (p.scheme !== 'tmdb') return null;
   if (p.kind === 'episode') { const [series, season, episode] = p.parts; const tt = imdbOf(`s:tmdb:${series}`); return tt ? { type: 'series', id: `${tt}:${season}:${episode}` } : null; }
   return null;
 }
@@ -64,7 +65,7 @@ export function createUserAddons(o: {
     if (!manifest.resources.some(r => r.name === 'stream')) { failures.set(a.id, 'NO_STREAMS'); return { ok: false, reason: 'NO_STREAMS' }; }
     const types = manifest.types.filter(t => t === 'movie' || t === 'series');
     const descriptor: ProviderDescriptor = { id: `addon:${a.id}`, lane: 'user', kind: 'addon', contentTypes: types.includes('series') ? (types.includes('movie') ? ['movie', 'episode'] : ['episode']) : ['movie'], capabilities: ['resolve'],
-      formats: ['mp4', 'hls'], auth: 'none', idTriggers: ['imdb'], origins: { api: [a.origin], media: [...o.mediaOrigins].sort(), artwork: [], subtitles: [...o.mediaOrigins].sort() } };
+      formats: ['mp4', 'hls'], auth: 'none', idTriggers: ['imdb', 'tmdb', 'provider'], /* asked for any title; answers only when LORI knows its IMDb id */ origins: { api: [a.origin], media: [...o.mediaOrigins].sort(), artwork: [], subtitles: [...o.mediaOrigins].sort() } };
     const label = `${manifest.name} (${new URL(a.origin).host})`;
     const resolve = async (k: WorkKey): Promise<Candidate[]> => {
       if (!o.controlAllows() || !switchedOn) return [];

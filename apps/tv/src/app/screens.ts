@@ -81,6 +81,8 @@ export interface AppServices {
   apps?: AppsService | null;
   /** Dynamic catalog metadata (catalog-feed). Null while the network gate is closed (DEC-24). */
   feed?: CatalogFeed | null;
+  /** Dev builds with --provider-fixtures: the simulated-provider notice shown on Sources. */
+  fixtureNotice?: string;
   /** W6: user add-ons (off by default; signed-control kill switch). */
   addons?: UserAddons | null;
   /** W3: connects saved sources whose server this package approves, after the owner's yes on the TV. */
@@ -406,6 +408,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     if (mine !== seq) return [];
     const rows: string[][] = [];
     f.container.append(el('h2', '', t('sources')), el('p', 'muted', t(cx ? 'srcNetworkOpen' : 'srcNetworkNote')));
+    if (s.fixtureNotice) { const n = el('p', 'muted', `[Test] ${s.fixtureNotice}`); n.id = 'sources-fixture-notice'; f.container.append(n); }
     if (!reg.credentialsPersistent()) f.container.append(el('p', 'muted', t('srcSessionCredentials')));
     const built = el('div', 'source-list');
     built.append(el('p', 'source-row', `${t('lori')} · ${t('srcBuiltIn')}`));

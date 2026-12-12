@@ -44,6 +44,9 @@ import { createSourceConnector, type LiveFeed } from './sources/connector';
 import { browserLibraryHttp } from './sources/http';
 import { createUserAddons } from './addons/user-addons';
 import { fetchAddonTransport } from './addons/fetch-transport';
+import { createFixtureNetwork, type ProviderFixtures } from './sources/fixture-network';
+import type { LibraryHttp } from './sources/user-library';
+import type { AddonTransport } from './addons/stremio-client';
 import type { LiveChannelInput, LiveGuideInput } from './live/live-service';
 
 declare const __LORI_BUNDLED_CATALOG__: string;
@@ -65,6 +68,9 @@ const APPROVED_MEDIA_ORIGINS = new Set<string>(JSON.parse(__LORI_MEDIA_ORIGINS__
 /** Package 3, W3/W6: servers whose API the app may read (the owner's sources, add-ons), from the approved profile. Empty by default. */
 declare const __LORI_API_ORIGINS__: string;
 const APPROVED_API_ORIGINS = new Set<string>(JSON.parse(__LORI_API_ORIGINS__) as string[]);
+/** SIMULATED provider fixtures (--provider-fixtures only; 'null' otherwise). Answered inside the app; never real acceptance. */
+declare const __LORI_PROVIDER_FIXTURES__: string;
+const PROVIDER_FIXTURES = JSON.parse(__LORI_PROVIDER_FIXTURES__) as ProviderFixtures | null;
 
 async function probe(kv: KeyValueStore): Promise<boolean> {
   const timeout = new Promise<false>(resolve => setTimeout(() => resolve(false), 2000));
@@ -137,7 +143,7 @@ async function start(): Promise<void> {
   // (connect-src 'none', no internet privilege). Credentials go to KeyManager (S1 H9; keymanager privilege
   // approved for the dev identity 2026-12-03); session memory if it is unavailable.
   const credentials = selectCredentialStore({ widgetData: false, keyManager: true }, window as never);
-  const sources = createSourceRegistry({ kv, credentials, networkAllowed: () => APPROVED_API_ORIGINS.size > 0, allowPrivateHttp: () => false, now: () => new Date().toISOString() });
+  const sources = createSourceRegistry({ kv, credentials, networkAllowed: () => APPROVED_API_ORIGINS.size > 0 || !!PROVIDER_FIXTURES, allowPrivateHttp: () => false, now: () => new Date().toISOString() });
   // M7 profiles and parental PIN (ADR-006, accepted 2026-12-03): every store follows the active profile.
   // Salt and ids come only from Web Crypto; without it these calls throw and the action fails closed.
   const profiles = await createProfileService({ kv, sha256: sha256Text, now: () => Date.now(), randomId: () => secureHex(5), randomSalt: () => secureHex(16) });
@@ -156,16 +162,26 @@ async function start(): Promise<void> {
   player.discover = async k => (await discovery.discover(k)).candidates;
   let frameApi: FrameApi | null = null;
   // W3: saved sources connect only when this package lists their server and the owner allowed it on the TV.
-  const connector = __LORI_NETWORKED__ && APPROVED_API_ORIGINS.size > 0 ? createSourceConnector({ registry: sources, credentials, kv, http: browserLibraryHttp((u, i) => fetch(u, i)), catalog,
-    buildOrigins: APPROVED_API_ORIGINS, mediaOrigins: APPROVED_MEDIA_ORIGINS, allowPrivateHttp: () => false, nowMs: () => Date.now(), randomId: () => secureHex(16), onLive: feeds => { services.live = liveWith(feeds); } }) : null;
+  // Fixture builds add the four simulated origins; requests to them are answered inside the app and never sent.
+  const fixtures = PROVIDER_FIXTURES ? createFixtureNetwork(PROVIDER_FIXTURES, { nowMs: () => Date.now() }) : null;
+  // Real transports exist only in networked builds (the define removes them otherwise: an offline Dev stage has no fetch).
+  const realHttp: LibraryHttp | null = __LORI_NETWORKED__ ? browserLibraryHttp((u, i) => fetch(u, i)) : null;
+  const realAddons: AddonTransport | null = __LORI_NETWORKED__ ? fetchAddonTransport((u, i) => fetch(u, i)) : null;
+  const refuse = () => Promise.reject(new Error('NETWORK_GATE_CLOSED'));
+  const sourceHttp: LibraryHttp = (u, i) => (fixtures && fixtures.origins.has(new URL(u).origin) ? fixtures.http(u, i) : realHttp ? realHttp(u, i) : refuse());
+  const addonTransport: AddonTransport = { get: (u, l) => (fixtures && fixtures.origins.has(new URL(u).origin) ? fixtures.addon.get(u, l) : realAddons ? realAddons.get(u, l) : refuse()) };
+  const sourceOrigins = new Set([...APPROVED_API_ORIGINS, ...(fixtures?.origins ?? [])]);
+  const sourcesOn = (__LORI_NETWORKED__ && APPROVED_API_ORIGINS.size > 0) || !!fixtures;
+  const connector = sourcesOn ? createSourceConnector({ registry: sources, credentials, kv, http: sourceHttp, catalog,
+    buildOrigins: sourceOrigins, mediaOrigins: APPROVED_MEDIA_ORIGINS, allowPrivateHttp: () => false, nowMs: () => Date.now(), randomId: () => secureHex(16), onLive: feeds => { services.live = liveWith(feeds); } }) : null;
   // W6: user add-ons, registered in the provider engine; off unless the signed control and the owner's switch allow them.
-  const addons = __LORI_NETWORKED__ && APPROVED_API_ORIGINS.size > 0 ? createUserAddons({ kv, credentials, engine: providerEngine, transport: fetchAddonTransport((u, i) => fetch(u, i)),
-    buildOrigins: APPROVED_API_ORIGINS, mediaOrigins: APPROVED_MEDIA_ORIGINS, controlAllows: () => catalog.userAddonsAllowed, imdbOf: k => catalog.imdbOf(k), now: () => new Date().toISOString() }) : null;
+  const addons = sourcesOn ? createUserAddons({ kv, credentials, engine: providerEngine, transport: addonTransport,
+    buildOrigins: sourceOrigins, mediaOrigins: APPROVED_MEDIA_ORIGINS, controlAllows: () => catalog.userAddonsAllowed, imdbOf: k => catalog.imdbOf(k), now: () => new Date().toISOString() }) : null;
   player.userSource = id => connector?.userSource(id) ?? addons?.userSource(id) ?? null;
   player.credentialAvailable = ref => connector?.credentialAvailable(ref) ?? false;
   player.userAddonsAllowed = () => addons?.allowed() ?? false;
   const services: AppServices = { build: 'dev', online: __LORI_NETWORKED__, live, lineup: { status: lineup.status, sequence: lineup.sequence, channels: lineup.status === 'applied' ? lineup.channels.length : 0, scheme: lineup.scheme }, sports: () => sportsFixture(Date.now()), sources, profiles, apps, handoff, catalog, stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
-    titleLinks, connector, addons, profileId: () => profiles.activeId(), now: () => new Date().toISOString() };
+    titleLinks, connector, addons, ...(fixtures ? { fixtureNotice: fixtures.notice } : {}), profileId: () => profiles.activeId(), now: () => new Date().toISOString() };
   mountFrame(host, services, { storage, player, optionalKeys: ['ChannelUp', 'ChannelDown', 'MediaPlayPause', 'MediaPlay', 'MediaPause', ...(__LORI_REMOTE_RELAY__ ? ['ColorF2Yellow'] : [])], expose: api => { frameApi = api; } });
   // LORI Remote (dev flag only). The network gate stays closed (connect-src 'none') until DEC-24.
   if (__LORI_REMOTE_RELAY__) {

@@ -14,6 +14,10 @@ export interface SeedSource { url: string; quality: string | null; /** Sidecar s
 export interface SeedEpisode { season: number; episode: number; title: string; sources: SeedSource[] }
 export interface SeedItem {
   providerRecordId: string; tmdb: number | null; imdb: string | null; type: 'movie' | 'series';
+  /** IMDb id used ONLY to ask the owner's add-ons for this title (meta `imdb_id`); the published id and WorkKey do not change. */
+  imdbRef?: string;
+  /** TMDB id of the same work (meta `tmdb_ref`): sources and metadata that name it by TMDB id join this title. Published id and WorkKey unchanged. */
+  tmdbRef?: number;
   /** Series only: episodes keep their identity even without a source (metadata only). */
   episodes?: SeedEpisode[];
   title: string; year: number | null; description: string; genres: string[]; poster: string | null;
@@ -78,7 +82,7 @@ export function buildStaticAddon(seed: Seed, o: PublishOptions): PublishResult {
       const poster = item.poster && item.poster.startsWith('https://') ? item.poster : undefined;
       const head = { id, type: 'series', name: item.title, ...(item.year ? { releaseInfo: String(item.year) } : {}), ...(poster ? { poster } : {}) };
       seriesMetas.push(head);
-      files.set(`meta/series/${encodeURIComponent(id)}.json`, json({ meta: { ...head, description: item.description, genres: item.genres.slice(0, 10), ...(item.tmdb ? { moviedb_id: item.tmdb } : {}),
+      files.set(`meta/series/${encodeURIComponent(id)}.json`, json({ meta: { ...head, description: item.description, genres: item.genres.slice(0, 10), ...(item.tmdb ? { moviedb_id: item.tmdb } : {}), ...(item.imdbRef && /^tt\d{5,10}$/.test(item.imdbRef) ? { imdb_id: item.imdbRef } : {}), ...(item.tmdbRef && Number.isSafeInteger(item.tmdbRef) && item.tmdbRef > 0 && !item.tmdb ? { tmdb_ref: item.tmdbRef } : {}),
         videos: eps.map(e => ({ id: `${id}:${e.season}:${e.episode}`, title: e.title || `S${e.season}E${e.episode}`, season: e.season, episode: e.episode })),
         links: licenceLinks(item.rights.license) } }));
       const allowedRights = item.rights.status === 'approved' && !!item.rights.evidenceRef || (o.includePending && item.rights.status === 'pending-review');
@@ -98,7 +102,7 @@ export function buildStaticAddon(seed: Seed, o: PublishOptions): PublishResult {
     ids.add(id);
     const poster = item.poster && item.poster.startsWith('https://') ? item.poster : undefined;
     const meta = { id, type: 'movie', name: item.title, ...(item.year ? { releaseInfo: String(item.year) } : {}), ...(poster ? { poster } : {}),
-      description: item.description, genres: item.genres.slice(0, 10), ...(item.tmdb ? { moviedb_id: item.tmdb } : {}),
+      description: item.description, genres: item.genres.slice(0, 10), ...(item.tmdb ? { moviedb_id: item.tmdb } : {}), ...(item.imdbRef && /^tt\d{5,10}$/.test(item.imdbRef) ? { imdb_id: item.imdbRef } : {}), ...(item.tmdbRef && Number.isSafeInteger(item.tmdbRef) && item.tmdbRef > 0 && !item.tmdb ? { tmdb_ref: item.tmdbRef } : {}),
       links: licenceLinks(item.rights.license) };
     metas.push({ id, type: 'movie', name: item.title, ...(item.year ? { releaseInfo: String(item.year) } : {}), ...(poster ? { poster } : {}) });
     files.set(`meta/movie/${encodeURIComponent(id)}.json`, json({ meta }));
