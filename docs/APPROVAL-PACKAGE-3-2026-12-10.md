@@ -4,6 +4,25 @@
 
 This update replaces the draft of 2026-12-10. It adds the actionable findings of Competitive-03 and Content-Ecosystem-02 (`C:\Users\Krris\lori-research\competitive-03\`). The research is not repeated here. The code was read again at `dece48c`, because the research read an older commit (`9102cfc`).
 
+## 0. Implementation status (2026-12-12, host only)
+
+The owner approved package 3 on 2026-12-12 (P3-A to P3-I). Host implementation of W1–W8 is committed locally: `b10958e`…`fdb09c7`. **Every result below is simulated** (fake loopback servers, an in-memory add-on, the strict AVPlay mock, DOM doubles). Nothing was signed, installed or run on the TV. No network origin was activated.
+
+| Item | Status | Simulated tests | Real acceptance still needed |
+|---|---|---|---|
+| W8 stall rule, length check | Built | `p3-w8-playback-rules` | Package 2 soak and Wi-Fi test repeated on the next build |
+| W1 Play asks every source at once | Built; the Dev app routes Play through it | `p3-w1-discovery` | A real second provider on the TV |
+| W2 one title across sources, "Not the same title" | Built | `p3-w2-title-match`, `p3-w2-title-ui` | The owner's library on the TV |
+| W3 M3U, Xtream | Built: connector, approval on the TV, test, connect | `p3-w3-w4-sources` | The owner's provider and its exact origins (P3-B, P3-C) |
+| W4 Live TV from the owner's source | Built: channels and guide, time offset, country pass | `p3-w3-w4-sources` | Large playlist and guide on the TV |
+| W5 Jellyfin | Built: Quick Connect, sign-out | `p3-w5-jellyfin` | Only if the owner runs Jellyfin; plain HTTP needs P3-D |
+| W6 user add-ons | Built: off by default, kill switch, typed address | `p3-w6-addons` | An authorized add-on and its exact origins. Not done: HLS addresses without `.m3u8` |
+| W7 official-app handoff | Built: "Watch on <app>" after every source failed | `p3-w7-handoff` | Opening each installed app on the TV |
+| W9 more films | Candidate list only: `docs/PACKAGE-3-W9-RIGHTS-CANDIDATES.md` | — | A rights record and approval per film |
+
+- **Fix included in W5:** the Dev app passed no user-source state to the playback gate, so connected sources would have been refused.
+- **Investigation:** adding providers without a new installation, in `docs/PACKAGE-3-PROVIDER-ADDITIONS-WITHOUT-REINSTALL.md`.
+
 ## 1. Goal
 
 Today, Play uses only LORI's own signed catalog (lane A). After package 3, one Play press asks every source the owner has connected:

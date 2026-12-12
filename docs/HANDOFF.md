@@ -1,6 +1,17 @@
 # LORI TV — Agent handoff
 
-## Package 2 accepted by the owner (2026-12-12); package 3 plan waiting for approval
+## Package 3 host implementation, 2026-12-12 (approved P3-A..I; nothing on the TV yet)
+
+- **Commits:** `b10958e`…`fdb09c7`, local only. They cover W8, W1, W2, W3/W4, W7, W5 and W6. Status and acceptance: `docs/APPROVAL-PACKAGE-3-2026-12-10.md` §0.
+- **Every package 3 result is simulated:** fake servers, an in-memory add-on, the AVPlay mock. Real acceptance needs the owner's sources and exact origins, then one approved signing and installation (P3-H).
+- **Default Dev builds list no API origin**, so the connector and add-ons stay inactive. The CSP of the package 2 profile is unchanged.
+- **Next steps:**
+  - the owner names sources and their exact origins, in a local `*.local.json` profile;
+  - the owner approves the signing and installation;
+  - a TV session.
+- **Not done:** HLS addresses without `.m3u8` (W6), the W9 rights records, and P3-D plain HTTP.
+
+## Package 2 accepted by the owner (2026-12-12)
 
 - **Installed:** networked LORI TV Dev, built at fdd4cf8, sha256 `2150d630…e4b2`. All approved signings and installs are used; another one needs the owner's approval. Rollbacks in `apps/tv/Build/rollback/`: `LORITVDev-025dab2-net.wgt`, `LORITVDev-9102cfc-net.wgt`, `LORITVDev-ec92d40-offline.wgt`.
 - **Origins:** `download.blender.org`, `video.blender.org`, `images-assets.nasa.gov`. Films: Elephants Dream, Tears of Steel, Big Buck Bunny, Sintel, Sprite Fright, Apollo 11 Restored Moonwalk. Internet Archive excluded (redirects to unapproved servers).
