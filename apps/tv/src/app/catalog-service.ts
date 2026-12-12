@@ -36,7 +36,9 @@ export interface CatalogPart { id: string; entries: CatalogEntry[]; candidates: 
   /** Metadata-only discovery rows and extra details (TMDB). Never affect availability. */
   rows?: DiscoveryRow[]; extras?: Map<WorkKey, WorkExtras>;
   /** IMDb id → WorkKey from a verified publication (W2: add-on items with only an IMDb id join the same title). */
-  imdb?: Map<string, WorkKey> }
+  imdb?: Map<string, WorkKey>;
+  /** The signed control's add-on switch (only verified publications set it). */
+  userAddonsAllowed?: boolean }
 export type LoadResult = { ok: true; part: CatalogPart } | { ok: false; reason: string };
 
 const BASE = 'https://bundled.lori.invalid';
@@ -135,7 +137,7 @@ export async function loadBundledCatalog(bundle: BundledCatalog, trust: CatalogT
       }
     }
   } catch (error) { return { ok: false, reason: `PARSE:${String((error as Error).message ?? error)}` }; }
-  return { ok: true, part: { id: verified.addonId, entries, candidates, report, attribution: verified.attribution, episodes, imdb } };
+  return { ok: true, part: { id: verified.addonId, entries, candidates, report, attribution: verified.attribution, episodes, imdb, userAddonsAllowed: verified.userAddonsAllowed } };
 }
 
 export interface LocalClip { id: string; title: string; description: string; year: number; genres: string[]; uri: string;
@@ -271,6 +273,10 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
       [...userLibs.entries()].flatMap(([sourceId, l]) => [...l.aliases].filter(([, t]) => t === k).map(([a]) => ({ sourceId, workKey: a, title: l.aliasTitles.get(a) ?? '' }))),
     /** IMDb id → WorkKey from verified publications (add-on items join the same title). */
     byImdb: (id: string): WorkKey | null => imdb.get(id) ?? null,
+    /** WorkKey → IMDb id (add-ons are asked by IMDb id). */
+    imdbOf: (k: WorkKey): string | null => { for (const [id, key] of imdb) if (key === k) return id; return null; },
+    /** True only when a verified publication allows user add-ons and none forbids them (DEC-32 kill switch). */
+    userAddonsAllowed: parts.some(p => p.userAddonsAllowed === true) && !parts.some(p => p.userAddonsAllowed === false),
     detachUser,
     /** Episodes a user library loaded when the series was opened. */
     addUserEpisodes(id: string, list: readonly EpisodeInfo[]): void {

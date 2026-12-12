@@ -10,7 +10,7 @@
 // never forgets a revocation once seen.
 import type { KeyValueStore } from '../storage/kv';
 
-export interface VerifiedControl { attribution: string[]; addonId: string; sequence: number; generatedAt: string; validUntil: string | null; revokedSourceIds: string[]; testOnly: boolean; scheme: 'test-only' | 'ecdsa-p256-sha256'; payloadDigest: string }
+export interface VerifiedControl { /** DEC-32 kill switch: user add-ons are allowed only while the signed control says so. */ userAddonsAllowed: boolean; attribution: string[]; addonId: string; sequence: number; generatedAt: string; validUntil: string | null; revokedSourceIds: string[]; testOnly: boolean; scheme: 'test-only' | 'ecdsa-p256-sha256'; payloadDigest: string }
 export type ControlResult = { ok: true; control: VerifiedControl } | { ok: false; reason: string };
 export interface TrustAnchors { allowTestSignature: boolean; anchors: ReadonlyMap<string, CryptoKey>; sha256(text: string): string; subtle?: SubtleCrypto }
 
@@ -70,7 +70,7 @@ export async function verifyPublication(files: Readonly<Record<string, string>>,
   const present = Object.keys(files).filter(p => p !== 'control.json').sort();
   if (JSON.stringify(present) !== JSON.stringify(Object.keys(listed).sort())) return { ok: false, reason: 'FILE_SET_MISMATCH' };
   for (const p of present) if (listed[p] !== trust.sha256(files[p]!)) return { ok: false, reason: `DIGEST_MISMATCH:${p}` };
-  return { ok: true, control: { attribution: attribution as string[], addonId: payload.addonId, sequence: sequence as number, generatedAt: payload.generatedAt, validUntil, revokedSourceIds: [...new Set(revoked as string[])].sort(), testOnly: payload.testOnly === true, scheme, payloadDigest: trust.sha256(payloadText) } };
+  return { ok: true, control: { userAddonsAllowed: payload.userAddonsAllowed === true, attribution: attribution as string[], addonId: payload.addonId, sequence: sequence as number, generatedAt: payload.generatedAt, validUntil, revokedSourceIds: [...new Set(revoked as string[])].sort(), testOnly: payload.testOnly === true, scheme, payloadDigest: trust.sha256(payloadText) } };
 }
 
 interface CacheRecord { sequence: number; payloadDigest: string; validUntil: string | null; files: Record<string, string>; revoked: string[] }

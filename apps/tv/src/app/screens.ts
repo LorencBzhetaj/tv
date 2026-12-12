@@ -2,6 +2,7 @@
 // rendered into the frame's content area on the frame's FocusManager and NavigationStack. Promoted
 // from the B5 preview; data comes from the CatalogService and stores, never from fixtures. Metadata
 // never makes a title playable: Play exists only when the catalog verified a Lane A source.
+import type { UserAddons } from '../addons/user-addons';
 import { usesPlainHttp } from '../sources/source-registry';
 import type { SourceConnector, ConnectStatus } from '../sources/connector';
 import type { TitleLinkStore } from '../catalog/title-match';
@@ -80,6 +81,8 @@ export interface AppServices {
   apps?: AppsService | null;
   /** Dynamic catalog metadata (catalog-feed). Null while the network gate is closed (DEC-24). */
   feed?: CatalogFeed | null;
+  /** W6: user add-ons (off by default; signed-control kill switch). */
+  addons?: UserAddons | null;
   /** W3: connects saved sources whose server this package approves, after the owner's yes on the TV. */
   connector?: SourceConnector | null;
   /** W2: the owner's "Not the same title" decisions. Null: titles are linked automatically only. */
@@ -481,6 +484,36 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     form(t('srcAddXtream'), [xName, xServer, xUser, xPass], 'xt-add', async () => { const r = await reg.addXtream(xName.input.value, xServer.input.value, xUser.input.value, xPass.input.value); xPass.input.value = ''; return r; });
     const jName = field('jf-name', t('srcName')), jServer = field('jf-server', t('srcServer'), 'url');
     form(t('srcAddJellyfin'), [jName, jServer], 'jf-add', () => reg.addJellyfin(jName.input.value, jServer.input.value));
+    if (s.addons) rows.push(...await renderAddons(s.addons));
+    return rows;
+  }
+
+  /** W6: user add-ons. Off by default; typed address only; the signed control can turn them all off. */
+  async function renderAddons(ad: UserAddons): Promise<string[][]> {
+    const rows: string[][] = [], items = await ad.list(), st = await Promise.all(items.map(a => ad.status(a)));
+    const sec = el('section', 'source-form'); sec.append(el('h3', '', t('addons')), el('p', 'muted', t('addonsNote')));
+    const blocked = !ad.allowed() && st.some(x => x === 'blocked-by-control') || (!items.length && !ad.allowed() && ad.switchedOn);
+    const sw = btn('addons-switch', t(ad.switchedOn ? 'addonsOn' : 'addonsOff'), 'source-toggle'); sw.setAttribute('aria-pressed', String(ad.switchedOn));
+    sw.addEventListener('click', async () => { await ad.setSwitch(!ad.switchedOn); if (ad.switchedOn) await ad.sync(); await render(sw.id, true); });
+    sec.append(sw); rows.push([sw.id]);
+    if (blocked) sec.append(el('p', 'muted', t('addonsBlocked')));
+    items.forEach((a, i) => {
+      const row = el('div', 'source-item'), ids: string[] = [];
+      const label = el('p', 'source-row', `${a.name} · ${a.origin} · ${t(`addonSt_${st[i]}` as MessageKey)}`); row.append(label);
+      if (st[i] === 'needs-approval') { const b = btn(`addon-${i}-approve`, format(f.locale(), 'srcApprove', a.origin), 'primary'); b.addEventListener('click', async () => { await ad.approve(a.id); await render(`addon-${i}-use`, true); }); row.append(b); ids.push(b.id); }
+      if (st[i] === 'ready' || st[i] === 'failed') { const b = btn(`addon-${i}-use`, t('addonUse')); b.addEventListener('click', async () => { const r = await ad.connect(a.id); f.status(r.ok ? format(f.locale(), 'addonConnected', r.name) : format(f.locale(), 'srcTestFail', r.reason)); await render(b.id, true); }); row.append(b); ids.push(b.id); }
+      const rm = btn(`addon-${i}-remove`, t('srcRemove'), 'quiet'); rm.addEventListener('click', async () => { await ad.remove(a.id); f.status(t('srcRemoved')); await render('addons-switch', true); }); row.append(rm); ids.push(rm.id);
+      sec.append(row); rows.push(ids);
+    });
+    const aName = field('addon-name', t('srcName')), aUrl = field('addon-url', t('addonUrl'), 'url');
+    for (const x of [aName, aUrl]) { sec.append(x.wrap); rows.push([x.input.id]); }
+    const add = btn('addon-add', t('addonAdd'), 'primary');
+    add.addEventListener('click', async () => {
+      const r = await ad.add(aName.input.value, aUrl.input.value);
+      if (!r.ok) { f.status(t(`addonErr_${r.error}` as MessageKey)); return; }
+      aName.input.value = ''; aUrl.input.value = ''; f.status(t('srcSaved')); await render('addons-switch', true);
+    });
+    sec.append(add); rows.push([add.id]); f.container.append(sec);
     return rows;
   }
 

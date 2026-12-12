@@ -42,6 +42,8 @@ import { createDiscovery } from './providers/discovery';
 import { createTitleLinkStore } from './catalog/title-match';
 import { createSourceConnector, type LiveFeed } from './sources/connector';
 import { browserLibraryHttp } from './sources/http';
+import { createUserAddons } from './addons/user-addons';
+import { fetchAddonTransport } from './addons/fetch-transport';
 import type { LiveChannelInput, LiveGuideInput } from './live/live-service';
 
 declare const __LORI_BUNDLED_CATALOG__: string;
@@ -156,9 +158,14 @@ async function start(): Promise<void> {
   // W3: saved sources connect only when this package lists their server and the owner allowed it on the TV.
   const connector = __LORI_NETWORKED__ && APPROVED_API_ORIGINS.size > 0 ? createSourceConnector({ registry: sources, credentials, kv, http: browserLibraryHttp((u, i) => fetch(u, i)), catalog,
     buildOrigins: APPROVED_API_ORIGINS, mediaOrigins: APPROVED_MEDIA_ORIGINS, allowPrivateHttp: () => false, nowMs: () => Date.now(), randomId: () => secureHex(16), onLive: feeds => { services.live = liveWith(feeds); } }) : null;
-  if (connector) { player.userSource = id => connector.userSource(id); player.credentialAvailable = ref => connector.credentialAvailable(ref); }
+  // W6: user add-ons, registered in the provider engine; off unless the signed control and the owner's switch allow them.
+  const addons = __LORI_NETWORKED__ && APPROVED_API_ORIGINS.size > 0 ? createUserAddons({ kv, credentials, engine: providerEngine, transport: fetchAddonTransport((u, i) => fetch(u, i)),
+    buildOrigins: APPROVED_API_ORIGINS, mediaOrigins: APPROVED_MEDIA_ORIGINS, controlAllows: () => catalog.userAddonsAllowed, imdbOf: k => catalog.imdbOf(k), now: () => new Date().toISOString() }) : null;
+  player.userSource = id => connector?.userSource(id) ?? addons?.userSource(id) ?? null;
+  player.credentialAvailable = ref => connector?.credentialAvailable(ref) ?? false;
+  player.userAddonsAllowed = () => addons?.allowed() ?? false;
   const services: AppServices = { build: 'dev', online: __LORI_NETWORKED__, live, lineup: { status: lineup.status, sequence: lineup.sequence, channels: lineup.status === 'applied' ? lineup.channels.length : 0, scheme: lineup.scheme }, sports: () => sportsFixture(Date.now()), sources, profiles, apps, handoff, catalog, stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
-    titleLinks, connector, profileId: () => profiles.activeId(), now: () => new Date().toISOString() };
+    titleLinks, connector, addons, profileId: () => profiles.activeId(), now: () => new Date().toISOString() };
   mountFrame(host, services, { storage, player, optionalKeys: ['ChannelUp', 'ChannelDown', 'MediaPlayPause', 'MediaPlay', 'MediaPause', ...(__LORI_REMOTE_RELAY__ ? ['ColorF2Yellow'] : [])], expose: api => { frameApi = api; } });
   // LORI Remote (dev flag only). The network gate stays closed (connect-src 'none') until DEC-24.
   if (__LORI_REMOTE_RELAY__) {
@@ -174,5 +181,6 @@ async function start(): Promise<void> {
   }
   bootStatus.dataset.state = 'ready';
   if (connector) void connector.connectAll().catch(() => undefined);
+  if (addons) void addons.sync().catch(() => undefined);
 }
 void start().catch(error => { const s = document.getElementById('boot-status'); if (s) { s.textContent = `LORI TV Dev failed to start: ${String((error as Error)?.message ?? error)}`; s.className = ''; } });

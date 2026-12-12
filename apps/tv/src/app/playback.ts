@@ -53,6 +53,8 @@ export function createPlaybackEngine(o: {
   isOnline?: () => boolean;
   /** Lane B (the user's own sources): state per source id. Absent: every user source is refused. */
   userSource?: GateContext['userSource']; credentialAvailable?: GateContext['credentialAvailable'];
+  /** W6 kill switch (signed control and the owner's switch). Absent: every user add-on candidate is refused. */
+  userAddonsAllowed?: () => boolean;
   /** W1: every source at once, within a time limit. Absent: the catalog's candidates only. */
   discover?: (k: WorkKey) => Promise<Candidate[]>;
   /** W7: official-app offers shown after every source failed (secondary, never automatic). */
@@ -68,7 +70,8 @@ export function createPlaybackEngine(o: {
   const iso = () => new Date(nowMs()).toISOString();
   let current: { workKey: WorkKey; sourceId: string | null; positionMs: number; durationMs: number; savedAt: number } | null = null;
   const gateCtx: GateContext = {
-    laneA: id => o.catalog.laneA(id), userSource: o.userSource ?? (() => null), credentialAvailable: o.credentialAvailable ?? (() => false), userAddonsAllowed: false,
+    laneA: id => o.catalog.laneA(id), userSource: o.userSource ?? (() => null), credentialAvailable: o.credentialAvailable ?? (() => false),
+    get userAddonsAllowed() { return o.userAddonsAllowed?.() ?? false; },
     revoked: { urls: new Set(), stableIds: new Set() }, countryAlpha3: null, formats: PLAYABLE_FORMATS,
   };
   let healthCache = new Map<string, SourceHealth>();

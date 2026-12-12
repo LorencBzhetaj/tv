@@ -41,7 +41,8 @@ export interface ProviderAdapter {
 }
 const METHOD: Record<Capability, keyof ProviderAdapter> = { catalog: 'catalog', search: 'search', metadata: 'metadata', resolve: 'resolve', subtitles: 'subtitles', epg: 'epg', health: 'health', handoff: 'offers' };
 
-const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+/** Provider ids; user add-ons are `addon:<id>` so the gate's kill switch recognises every candidate they return. */
+const ID = /^(addon:)?[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const PRIVATE_HOST = /^(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|[a-z0-9-]{1,63}\.local)$/i;
 
 /** Canonical origin: https for any public host; http only for private hosts in Lane B. */

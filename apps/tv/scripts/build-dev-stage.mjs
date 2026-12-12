@@ -31,7 +31,7 @@ const GENERATED_AT = '2026-12-03T00:00:00.000Z';
 
 /** Default Dev seed: metadata-only archive items. A networked build names its reviewed seed (--seed). */
 export const DEFAULT_SEED = path.join(root, 'publisher/seeds/lori-archive.seed.json');
-async function bundledCatalog(seedFile = DEFAULT_SEED) {
+async function bundledCatalog(seedFile = DEFAULT_SEED, userAddonsAllowed = false) {
   const lib = await build({ entryPoints: [path.join(root, 'src/publisher/static-addon.ts')], bundle: true, platform: 'node', format: 'esm', target: 'node24', write: false });
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'lori-dev-publisher-'));
   try {
@@ -40,7 +40,7 @@ async function bundledCatalog(seedFile = DEFAULT_SEED) {
     const seed = JSON.parse(await fs.readFile(seedFile, 'utf8'));
     const hash = text => crypto.createHash('sha256').update(text, 'utf8').digest('hex');
     // TEST-ONLY signature: accepted by the development identity only; production trust rejects it.
-    const result = buildStaticAddon(seed, { policySequence: 1, generatedAt: GENERATED_AT, userAddonsAllowed: false, includePending: false, sha256: hash,
+    const result = buildStaticAddon(seed, { policySequence: 1, generatedAt: GENERATED_AT, userAddonsAllowed, includePending: false, sha256: hash,
       sign: payload => ({ scheme: 'test-only', keyId: 'test:unsigned-stub', value: 'TEST-NOT-A-SIGNATURE:' + hash(payload) }) });
     return Object.fromEntries(result.files);
   } finally { await fs.rm(tmp, { recursive: true, force: true }); }
@@ -86,7 +86,8 @@ export async function buildDevStage(o = {}) {
   const clip = await fs.readFile(path.resolve(root, '../../LORITVDiagnostic/media/video-test.mp4'));
   if (sha(clip) !== CLIP_SHA) throw new Error('Unexpected test clip SHA-256');
   const net = devNet(o.netProfile ?? null);
-  const catalog = await bundledCatalog(o.seed ?? DEFAULT_SEED);
+  // Package 3, W6: user add-ons stay off unless this Dev build is made with --allow-user-addons (the signed control's switch).
+  const catalog = await bundledCatalog(o.seed ?? DEFAULT_SEED, o.userAddons === true);
   const lineup = await bundledLineup();
   let tmdb = null, tmdbImages = [];
   if (o.tmdbDir) {
@@ -188,6 +189,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   // Only an OWNER-APPROVED origin list (net-profile.mjs); package-dev.mjs checks the WGT against that exact profile.
   if (n > 0) options.netProfile = await fs.readFile(path.resolve(process.argv[n + 1]), 'utf8');
   const sd = process.argv.indexOf('--seed'); if (sd > 0) options.seed = path.resolve(process.argv[sd + 1]);
+  if (process.argv.includes('--allow-user-addons')) options.userAddons = true;
   const files = await buildDevStage(options);
   const net = options.netProfile ? `NETWORKED from the profile (${parseNetProfile(options.netProfile).origins.length} origins)` : "connect-src 'none', media-src 'self'";
   console.log(`PASS: LORI TV Dev stage (${files.length} files, ${DEV_ID}, ${net}). No package/sign/install.`);

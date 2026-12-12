@@ -36,6 +36,7 @@ export interface PlayerHost {
   discover?: (k: WorkKey) => Promise<Candidate[]>;
   /** Package 3: gate state of the owner's connected sources (absent: every user source is refused). */
   userSource?: GateContext['userSource']; credentialAvailable?: GateContext['credentialAvailable'];
+  userAddonsAllowed?: () => boolean;
 }
 
 /** Offline recovery (DEC-24 N8b): at most this many re-resolves per play, each after the network is back and a backoff. */
@@ -127,6 +128,7 @@ export function createPlayerView(o: {
     ...(o.host.network ? { isOnline: () => o.host.network!.isOnline() } : {}),
     ...(o.host.discover ? { discover: o.host.discover } : {}),
     ...(o.host.userSource ? { userSource: (id: string) => o.host.userSource!(id) } : {}), ...(o.host.credentialAvailable ? { credentialAvailable: (r: string) => o.host.credentialAvailable!(r) } : {}),
+    ...(o.host.userAddonsAllowed ? { userAddonsAllowed: () => o.host.userAddonsAllowed!() } : {}),
     offers: async k => {
       const e = o.services.catalog.get(k), wtw = watchFor(o.services.catalog.extras(k));
       const fromWatch: HandoffOffer[] = (wtw?.offers ?? []).filter(x => x.type === 'flatrate' || x.type === 'free' || x.type === 'ads')

@@ -2,6 +2,14 @@
 // add-on files from a reviewed seed list. Streams are emitted ONLY for items whose rights review is
 // 'approved'; metadata never implies playability. Signatures: 'test-only' (dev builds) or
 // 'ecdsa-p256-sha256' (DEC-10 candidate; the private key never enters the repository).
+/** The Creative Commons deed for a licence named in the seed ("CC-BY 3.0 (film)…"); no link when it is not a CC licence. */
+export function licenceLinks(name: string): Array<{ name: string; category: 'licence'; url: string }> {
+  const m = /\bCC[- ]?BY(?:[- ](NC[- ]SA|NC[- ]ND|NC|ND|SA))?[ ]+([1-4]\.0|2\.5)\b/i.exec(name);
+  if (!m) return [];
+  const kind = ['by', ...(m[1] ? m[1].toLowerCase().split(/[- ]/) : [])].join('-');
+  return [{ name, category: 'licence', url: `https://creativecommons.org/licenses/${kind}/${m[2]}/` }];
+}
+
 export interface SeedSource { url: string; quality: string | null; /** Sidecar subtitles on an approved media origin (https, .srt/.vtt). */ subtitles?: Array<{ url: string; lang: string }> }
 export interface SeedEpisode { season: number; episode: number; title: string; sources: SeedSource[] }
 export interface SeedItem {
@@ -72,7 +80,7 @@ export function buildStaticAddon(seed: Seed, o: PublishOptions): PublishResult {
       seriesMetas.push(head);
       files.set(`meta/series/${encodeURIComponent(id)}.json`, json({ meta: { ...head, description: item.description, genres: item.genres.slice(0, 10), ...(item.tmdb ? { moviedb_id: item.tmdb } : {}),
         videos: eps.map(e => ({ id: `${id}:${e.season}:${e.episode}`, title: e.title || `S${e.season}E${e.episode}`, season: e.season, episode: e.episode })),
-        links: [{ name: item.rights.license, category: 'licence', url: 'https://lori.invalid/licence' }] } }));
+        links: licenceLinks(item.rights.license) } }));
       const allowedRights = item.rights.status === 'approved' && !!item.rights.evidenceRef || (o.includePending && item.rights.status === 'pending-review');
       if (!allowedRights) { report.metadataOnly.push({ id, reason: `RIGHTS_${item.rights.status.toUpperCase().replace('-', '_')}` }); continue; }
       for (const e of eps) {
@@ -91,7 +99,7 @@ export function buildStaticAddon(seed: Seed, o: PublishOptions): PublishResult {
     const poster = item.poster && item.poster.startsWith('https://') ? item.poster : undefined;
     const meta = { id, type: 'movie', name: item.title, ...(item.year ? { releaseInfo: String(item.year) } : {}), ...(poster ? { poster } : {}),
       description: item.description, genres: item.genres.slice(0, 10), ...(item.tmdb ? { moviedb_id: item.tmdb } : {}),
-      links: [{ name: item.rights.license, category: 'licence', url: 'https://lori.invalid/licence' }] };
+      links: licenceLinks(item.rights.license) };
     metas.push({ id, type: 'movie', name: item.title, ...(item.year ? { releaseInfo: String(item.year) } : {}), ...(poster ? { poster } : {}) });
     files.set(`meta/movie/${encodeURIComponent(id)}.json`, json({ meta }));
     const allowedRights = item.rights.status === 'approved' && !!item.rights.evidenceRef || (o.includePending && item.rights.status === 'pending-review');
@@ -105,8 +113,8 @@ export function buildStaticAddon(seed: Seed, o: PublishOptions): PublishResult {
   files.set('manifest.json', json({
     id: seed.addonId, version: seed.version, name: testOnly ? `${seed.name} (TEST – rights pending)` : seed.name, description: seed.description,
     types: seriesMetas.length ? ['movie', 'series'] : ['movie'], resources: ['catalog', 'meta', 'stream'], idPrefixes: ['tt', 'lori:'],
-    catalogs: [{ type: 'movie', id: seed.addonId, name: seed.name, extra: [{ name: 'search', isRequired: false }] },
-      ...(seriesMetas.length ? [{ type: 'series', id: seed.addonId, name: seed.name, extra: [{ name: 'search', isRequired: false }] }] : [])],
+    catalogs: [{ type: 'movie', id: seed.addonId, name: seed.name, extra: [] },
+      ...(seriesMetas.length ? [{ type: 'series', id: seed.addonId, name: seed.name, extra: [] }] : [])],
     behaviorHints: { configurable: false, ...(testOnly ? { testOnly: true } : {}) },
   }));
   files.set(`catalog/movie/${seed.addonId}.json`, json({ metas }));

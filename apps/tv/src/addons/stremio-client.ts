@@ -120,6 +120,23 @@ export function createAddonClient(options: { manifestUrl: string; transport: Add
       const body = await getJson(routeUrl(base, 'meta', type, id));
       return plain(body) && plain(body.meta) ? detail(body.meta) : null;
     },
+    /** All pages of a catalog through the `skip` extra (W6), bounded by ADDON_LIMITS.metas; stops on an empty or repeated page. */
+    async catalogAll(type: string, id: string, extra: Record<string, string> = {}): Promise<MetaPreview[]> {
+      const out: MetaPreview[] = [], seen = new Set<string>();
+      for (let page = 0; page < 20 && out.length < ADDON_LIMITS.metas; page++) {
+        const got = await client.catalog(type, id, out.length ? { ...extra, skip: String(out.length) } : extra);
+        const fresh = got.filter(m => !seen.has(m.id));
+        if (!fresh.length) break;
+        for (const m of fresh) { seen.add(m.id); out.push(m); }
+      }
+      return out.slice(0, ADDON_LIMITS.metas);
+    },
+    /** Subtitles resource (W6): raw entries, bounded; callers keep only approved origins and known languages. */
+    async subtitles(type: string, videoId: string): Promise<Array<{ url: string; lang: string }>> {
+      const body = await getJson(routeUrl(base, 'subtitles', type, videoId));
+      return (plain(body) && Array.isArray(body.subtitles) ? body.subtitles : []).slice(0, 32).filter(plain)
+        .flatMap(x => (typeof x.url === 'string' && typeof x.lang === 'string' ? [{ url: x.url.slice(0, 2048), lang: x.lang.slice(0, 16) }] : []));
+    },
     /** Raw stream objects, bounded; callers must pass them through `filterStream`. */
     async streams(type: string, videoId: string): Promise<unknown[]> {
       const body = await getJson(routeUrl(base, 'stream', type, videoId));
