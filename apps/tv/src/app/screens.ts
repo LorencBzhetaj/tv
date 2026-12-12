@@ -2,6 +2,8 @@
 // rendered into the frame's content area on the frame's FocusManager and NavigationStack. Promoted
 // from the B5 preview; data comes from the CatalogService and stores, never from fixtures. Metadata
 // never makes a title playable: Play exists only when the catalog verified a Lane A source.
+import { usesPlainHttp } from '../sources/source-registry';
+import type { SourceConnector, ConnectStatus } from '../sources/connector';
 import type { TitleLinkStore } from '../catalog/title-match';
 import type { FocusManager, FocusNode } from '../focus/focus-manager';
 import type { NavigationEntry, NavigationStack } from '../navigation/navigation-stack';
@@ -78,6 +80,8 @@ export interface AppServices {
   apps?: AppsService | null;
   /** Dynamic catalog metadata (catalog-feed). Null while the network gate is closed (DEC-24). */
   feed?: CatalogFeed | null;
+  /** W3: connects saved sources whose server this package approves, after the owner's yes on the TV. */
+  connector?: SourceConnector | null;
   /** W2: the owner's "Not the same title" decisions. Null: titles are linked automatically only. */
   titleLinks?: TitleLinkStore | null;
 }
@@ -379,6 +383,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
 
   let pendingRemove: string | null = null;
   const sportsState: { tab: SportsTab; sport: string | null } = { tab: 'live', sport: null };
+  const connectKey: Record<ConnectStatus, MessageKey> = { disabled: 'srcDisabled', 'credential-missing': 'srcCredentialMissing', 'not-in-build': 'srcNotInBuild', 'needs-approval': 'srcNeedsApproval', ready: 'srcReady', connected: 'srcConnected', failed: 'srcFailed' };
   const statusKey: Record<SourceStatus, MessageKey> = { 'waiting-network': 'srcWaitingNetwork', disabled: 'srcDisabled', 'credential-missing': 'srcCredentialMissing', ready: 'srcReady' };
   const errorKey = (e: AddError): MessageKey => ({ NAME: 'srcErrName', URL_INVALID: 'srcErrUrl', HTTPS_REQUIRED: 'srcErrSecure', CREDENTIALS_IN_URL: 'srcErrUserinfo', PATH_NOT_ALLOWED: 'srcErrServer', QUERY_NOT_ALLOWED: 'srcErrServer', CREDENTIAL_CHARSET: 'srcErrCharset', LIMIT: 'srcErrLimit', DUPLICATE: 'srcErrDuplicate' } as const)[e];
   const shown = (d: string) => { try { return decodeURI(d); } catch { return d; } };
@@ -391,10 +396,11 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   }
   /** Source Manager (M5): the user's own M3U/Xtream sources. Saved only; nothing is fetched or played while the network gate is closed. */
   async function renderSources(reg: SourceRegistry, mine: number): Promise<string[][]> {
-    const list = await reg.list(), statuses = await Promise.all(list.map(x => reg.status(x)));
+    const cx = s.connector ?? null;
+    const list = await reg.list(), statuses = await Promise.all(list.map(x => reg.status(x))), cstat = cx ? await Promise.all(list.map(x => cx.status(x))) : [];
     if (mine !== seq) return [];
     const rows: string[][] = [];
-    f.container.append(el('h2', '', t('sources')), el('p', 'muted', t('srcNetworkNote')));
+    f.container.append(el('h2', '', t('sources')), el('p', 'muted', t(cx ? 'srcNetworkOpen' : 'srcNetworkNote')));
     if (!reg.credentialsPersistent()) f.container.append(el('p', 'muted', t('srcSessionCredentials')));
     const built = el('div', 'source-list');
     built.append(el('p', 'source-row', `${t('lori')} · ${t('srcBuiltIn')}`));
@@ -408,15 +414,38 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     const mineList = el('div', 'source-list'); f.container.append(mineList);
     list.forEach((x, i) => {
       const row = el('div', 'source-item');
-      const toggle = btn(`src-${i}-toggle`, `${x.name} · ${x.kind === 'm3u' ? 'M3U' : 'Xtream'} · ${shown(x.display)} · ${t(statusKey[statuses[i]!])}`, 'source-toggle');
+      const cs = cstat[i], label = cs ? (cs === 'failed' ? format(f.locale(), 'srcFailed', cx!.failure(x.id) ?? '') : t(connectKey[cs])) : t(statusKey[statuses[i]!]);
+      const toggle = btn(`src-${i}-toggle`, `${x.name} · ${x.kind === 'm3u' ? 'M3U' : x.kind === 'xtream' ? 'Xtream' : 'Jellyfin'} · ${shown(x.display)} · ${label}`, 'source-toggle');
       toggle.setAttribute('aria-pressed', String(x.enabled));
-      toggle.addEventListener('click', async () => { await reg.setEnabled(x.id, !x.enabled); await render(toggle.id, true); });
+      toggle.addEventListener('click', async () => { if (x.enabled) s.connector?.disconnect(x.id); await reg.setEnabled(x.id, !x.enabled); await render(toggle.id, true); });
       const remove = btn(`src-${i}-remove`, pendingRemove === x.id ? t('srcConfirmRemove') : t('srcRemove'), 'quiet');
       remove.addEventListener('click', async () => {
         if (pendingRemove !== x.id) { pendingRemove = x.id; remove.textContent = t('srcConfirmRemove'); return; }
-        pendingRemove = null; await reg.remove(x.id); f.status(t('srcRemoved')); await render(list.length > 1 ? `src-${Math.max(0, i - 1)}-toggle` : 'm3u-name', true);
+        pendingRemove = null; await s.connector?.revoke(x.id); await reg.remove(x.id); f.status(t('srcRemoved')); await render(list.length > 1 ? `src-${Math.max(0, i - 1)}-toggle` : 'm3u-name', true);
       });
-      row.append(toggle, remove); mineList.append(row); rows.push([toggle.id, remove.id]);
+      const extra: HTMLButtonElement[] = [];
+      if (cx && cs === 'needs-approval') {
+        const origin = cx.originOf(x) ?? '';
+        const a = btn(`src-${i}-approve`, format(f.locale(), 'srcApprove', origin), 'primary');
+        a.addEventListener('click', async () => { await cx.approve(x.id); await render(a.id.replace('approve', 'test'), true); });
+        extra.push(a);
+      }
+      if (cx && (cs === 'ready' || cs === 'connected' || cs === 'failed')) {
+        const test = btn(`src-${i}-test`, t('srcTest'));
+        test.addEventListener('click', async () => {
+          const r = await cx.test(x.id);
+          f.status(r.ok ? format(f.locale(), 'srcTestOk', r.summary.movies, r.summary.series, r.summary.channels, r.summary.guide ? t('srcGuideYes') : '') : format(f.locale(), 'srcTestFail', r.reason));
+        });
+        const link = btn(`src-${i}-connect`, t(cs === 'connected' ? 'srcDisconnect' : 'srcConnect'));
+        link.addEventListener('click', async () => {
+          if (cs === 'connected') cx.disconnect(x.id);
+          else { const r = await cx.connect(x.id); f.status(r.ok ? format(f.locale(), 'srcTestOk', r.summary.movies, r.summary.series, r.summary.channels, r.summary.guide ? t('srcGuideYes') : '') : format(f.locale(), 'srcTestFail', r.reason)); }
+          await render(link.id, true);
+        });
+        extra.push(test, link);
+      }
+      row.append(toggle, ...extra, remove); mineList.append(row); rows.push([toggle.id, ...extra.map(b => b.id), remove.id]);
+      if (usesPlainHttp(x)) mineList.append(el('p', 'muted', t('srcHttpWarning')));
     });
     const form = (title: string, fields: Array<ReturnType<typeof field>>, submitId: string, submit: () => Promise<{ ok: boolean; error?: AddError }>) => {
       const sec = el('section', 'source-form'); sec.append(el('h3', '', title));

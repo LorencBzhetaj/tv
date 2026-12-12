@@ -6,6 +6,7 @@ import type { Candidate, MediaFormat } from '../providers/contracts';
 import type { CatalogPart } from '../app/catalog-service';
 import type { CatalogEntry } from '../catalog/unified';
 import { movieKey, seriesKey, episodeKey, providerWorkKey, type WorkKey } from '../identity/work-key';
+import type { GuideResult } from '../live/xmltv';
 
 export const USER_LIBRARY_LIMITS = Object.freeze({ responseBytes: 16 * 1024 * 1024, movies: 5000, series: 2000, channels: 5000, episodes: 2000 });
 export interface HttpRequest { method?: 'GET' | 'POST'; headers?: Record<string, string>; body?: string; signal?: AbortSignal }
@@ -21,6 +22,8 @@ export interface UserLibrary {
   /** Built at Play time; contains a credential, so it is never stored. */
   candidates(key: WorkKey): Candidate[];
   channelUrl(id: string): string | null;
+  /** The provider's own TV guide (XMLTV), when it has one. Untrusted; parsed within the XMLTV limits. */
+  guide?(nowMs: number, signal?: AbortSignal): Promise<GuideResult | null>;
 }
 
 export const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
@@ -37,7 +40,7 @@ export function formatOf(container: string): MediaFormat | null {
 
 export async function json(http: LibraryHttp, url: string, init?: HttpRequest): Promise<unknown> {
   let r: { status: number; text: string };
-  try { r = await http(url, init); } catch { throw new LibraryFailure('NETWORK'); }
+  try { r = await http(url, init); } catch (e) { throw e instanceof LibraryFailure ? e : new LibraryFailure('NETWORK'); }
   if (r.status === 401 || r.status === 403) throw new LibraryFailure('UNAUTHORIZED');
   if (r.status < 200 || r.status > 299) throw new LibraryFailure('HTTP_STATUS');
   if (r.text.length > USER_LIBRARY_LIMITS.responseBytes) throw new LibraryFailure('TOO_LARGE');

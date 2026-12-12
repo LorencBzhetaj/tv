@@ -3,7 +3,9 @@
 //   2. exact tvg-id, across guide sources by priority;
 //   3. exact name after light normalisation;
 //   4. rule-normalised name (quality tags dropped), preferring the candidate whose "+1" matches;
-//   5. near names (one edit apart): SUGGESTIONS ONLY, never applied automatically.
+//   5. country pass (package 3, W4; IPTV Deck's second pass): a provider tag such as "AL| Top Channel" or
+//      "Rai 1 (IT)" is removed, and the rest must match a guide channel of the same country (tvg-id "….it");
+//   6. near names (one edit apart): SUGGESTIONS ONLY, never applied automatically.
 // Ambiguous hits are suggestions only, never applied. A hit is ambiguous when one step finds different
 // guide channels in the same source.
 // A source whose guide has run out for a channel gives way to the next source that still has programmes.
@@ -19,7 +21,15 @@ export interface GuideSource {
   /** Last programme stop per guide channel (ms). Missing = no programmes. */
   coverageUntil: ReadonlyMap<string, number>;
 }
-export type MatchMethod = 'manual' | 'tvg-id' | 'name' | 'normalized';
+export type MatchMethod = 'manual' | 'tvg-id' | 'name' | 'normalized' | 'country';
+const TAG_FRONT = /^\s*[[(]?([A-Z]{2})[\])]?\s*[|:\-]\s*/, TAG_BACK = /\s*[|[(\-]\s*([A-Z]{2})\s*[\])]?\s*$/;
+/** A two-letter provider country tag at the start or end of a channel name, and the name without it. */
+export function countryTag(name: string): { country: string; rest: string } | null {
+  const f = TAG_FRONT.exec(name); if (f && name.slice(f[0].length).trim()) return { country: f[1]!.toLowerCase(), rest: name.slice(f[0].length).trim() };
+  const b = TAG_BACK.exec(name); if (b && name.slice(0, b.index).trim()) return { country: b[1]!.toLowerCase(), rest: name.slice(0, b.index).trim() };
+  return null;
+}
+const guideCountry = (id: string) => { const m = /\.([a-z]{2})$/i.exec(id); return m ? m[1]!.toLowerCase() : null; };
 export interface EpgLink { sourceId: string; guideId: string; method: MatchMethod }
 export interface EpgSuggestion { channelId: string; candidates: Array<{ sourceId: string; guideId: string; name: string; reason: 'ambiguous' | 'near-name' }> }
 export const EPG_MATCH_LIMITS = Object.freeze({ channels: 50_000, sources: 8, suggestions: 5 });
@@ -66,6 +76,11 @@ export function matchEpg(channels: readonly EpgChannelIn[], sources: readonly Gu
         const all = x.byRule.get(ruleKey(ch.name)) ?? [];
         const same = all.filter(c => isPlusOne(c.name) === isPlusOne(ch.name));
         return same.length ? same : all.filter(() => !isPlusOne(ch.name));
+      }],
+      ['country', x => {
+        const tag = countryTag(ch.name); if (!tag) return [];
+        const key = ruleKey(tag.rest); if (!key) return [];
+        return x.s.channels.filter(c => guideCountry(c.id) === tag.country && ruleKey(countryTag(c.name)?.rest ?? c.name) === key && isPlusOne(c.name) === isPlusOne(tag.rest));
       }],
     ];
     for (const [method, find] of steps) {

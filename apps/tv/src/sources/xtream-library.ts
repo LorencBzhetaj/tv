@@ -5,6 +5,7 @@ import { xtreamStreamUrl, type XtreamCredential, type XtreamServer } from '../pr
 import { userStreamUrl } from '../live/user-m3u';
 import type { CatalogPart } from '../app/catalog-service';
 import type { WorkKey } from '../identity/work-key';
+import { parseXmltv } from '../live/xmltv';
 import { USER_LIBRARY_LIMITS as L, LibraryFailure, entryOf, episodeKeyOf, formatOf, int, json, list, rec, text, tmdbId, userCandidate, workKeyOf, type LibraryChannel, type LibraryHttp, type UserLibrary } from './user-library';
 
 const EXT = ['mp4', 'm3u8', 'ts'] as const;
@@ -20,6 +21,15 @@ export function createXtreamLibrary(o: { sourceId: string; name: string; credent
   const extOf = (v: unknown) => EXT.find(e => e === text(v, 8).toLowerCase()) ?? null;
   const add = (key: WorkKey, m: { kind: 'movie' | 'series'; id: string; ext: 'mp4' | 'm3u8' | 'ts' }) => { const a = media.get(key) ?? []; if (!a.some(x => x.id === m.id)) media.set(key, [...a, m]); };
   return {
+    /** xmltv.php carries the credentials in its query like every other call; the URL is never logged. */
+    async guide(nowMs, signal) {
+      const q = new URLSearchParams({ username: o.credential.username, password: o.credential.password });
+      let r: { status: number; text: string };
+      try { r = await o.http(`${o.server.origin}/xmltv.php?${q}`, signal ? { signal } : {}); } catch { return null; }
+      if (r.status < 200 || r.status > 299 || r.text.length > L.responseBytes) return null;
+      const g = parseXmltv(r.text, nowMs);
+      return g.ok ? g : null;
+    },
     async load(signal) {
       const init = signal ? { signal } : {};
       const account = rec(rec(await json(o.http, api(null), init)).user_info);

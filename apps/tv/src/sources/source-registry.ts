@@ -14,6 +14,8 @@ export interface SourceDescriptor { id: string; kind: SourceKind; name: string; 
 export type SourceStatus = 'waiting-network' | 'disabled' | 'credential-missing' | 'ready';
 export type AddError = 'NAME' | 'URL_INVALID' | 'HTTPS_REQUIRED' | 'CREDENTIALS_IN_URL' | 'PATH_NOT_ALLOWED' | 'QUERY_NOT_ALLOWED' | 'CREDENTIAL_CHARSET' | 'LIMIT' | 'DUPLICATE';
 export const SOURCE_LIMIT = 20;
+/** True when the source talks plain HTTP (allowed only for private LAN hosts the owner approved): the UI warns. */
+export function usesPlainHttp(d: Pick<SourceDescriptor, 'display'>): boolean { try { return new URL(d.display).protocol === 'http:'; } catch { return false; } }
 const KEY = 'sources/list';
 const SAFE_CRED = /^[A-Za-z0-9._~-]{1,128}$/;
 

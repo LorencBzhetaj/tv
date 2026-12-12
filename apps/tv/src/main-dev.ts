@@ -5,6 +5,7 @@
 //    production trust anchor. Rights-pending titles stay metadata-only and no media origin is approved;
 //  - the AVPlay session controller on the TV, or an HTML5 <video> stand-in in a desktop browser.
 import { mountFrame, type FrameApi } from './frame';
+import type { AppServices } from './app/screens';
 import type { PreferenceStorage } from './preferences';
 import { parseTmdbPart, TMDB_NOTICE } from './content/tmdb-part';
 import { createCatalogService, loadBundledCatalog, localClips, localSeries, type CatalogPart } from './app/catalog-service';
@@ -39,6 +40,9 @@ import type { RelaySaved } from './remote/relay-client';
 import { ProviderEngine } from './providers/contracts';
 import { createDiscovery } from './providers/discovery';
 import { createTitleLinkStore } from './catalog/title-match';
+import { createSourceConnector, type LiveFeed } from './sources/connector';
+import { browserLibraryHttp } from './sources/http';
+import type { LiveChannelInput, LiveGuideInput } from './live/live-service';
 
 declare const __LORI_BUNDLED_CATALOG__: string;
 /** Signed dev lineup publication (test-only signature), or null. */
@@ -56,6 +60,9 @@ declare const __LORI_MEDIA_ORIGINS__: string;
 /** True only for a stage built from an owner-approved network profile; false removes every network call from the bundle. */
 declare const __LORI_NETWORKED__: boolean;
 const APPROVED_MEDIA_ORIGINS = new Set<string>(JSON.parse(__LORI_MEDIA_ORIGINS__) as string[]);
+/** Package 3, W3/W6: servers whose API the app may read (the owner's sources, add-ons), from the approved profile. Empty by default. */
+declare const __LORI_API_ORIGINS__: string;
+const APPROVED_API_ORIGINS = new Set<string>(JSON.parse(__LORI_API_ORIGINS__) as string[]);
 
 async function probe(kv: KeyValueStore): Promise<boolean> {
   const timeout = new Promise<false>(resolve => setTimeout(() => resolve(false), 2000));
@@ -115,12 +122,20 @@ async function start(): Promise<void> {
   const lineup = await applyLineup(JSON.parse(__LORI_BUNDLED_LINEUP__) as Record<string, string> | null, { allowTestSignature: true, anchors: new Map(), sha256: sha256Text },
     { nowMs: Date.now(), lastSequence: (await kv.get<number>('lineup/sequence')) ?? null, current: fixture.channels, stream: c => (c.sourceId === 'synthetic' ? held.get(c.id) ?? null : null) });
   if (lineup.status === 'applied' && lineup.sequence !== null) await kv.put('lineup/sequence', lineup.sequence); else if (lineup.status !== 'none') console.warn('Lineup not applied:', lineup.status);
-  const live = createLiveService({ channels: lineup.channels, guides, playable: url => mediaOriginApproved(url, mediaApproved), origin: 'synthetic', ...(lineup.manual ? { merge: { manual: lineup.manual } } : {}) });
+  const baseLive = { channels: lineup.channels, guides, playable: (url: string) => mediaOriginApproved(url, mediaApproved), ...(lineup.manual ? { merge: { manual: lineup.manual } } : {}) };
+  const live = createLiveService({ ...baseLive, origin: 'synthetic' });
+  /** W4: the owner's channels and guides join the lineup; a stream outside this package's media origins is listed but not playable. */
+  const liveWith = (feeds: LiveFeed[]) => {
+    if (!feeds.length) return createLiveService({ ...baseLive, origin: 'synthetic' });
+    const channels: LiveChannelInput[] = [...baseLive.channels, ...feeds.flatMap(f => f.channels.map(c => ({ id: `${f.sourceId}~${c.id}`, name: c.name, url: c.url, group: c.group, tvgId: c.tvgId })))];
+    const userGuides: LiveGuideInput[] = feeds.flatMap((f, i) => (f.guide ? [{ id: f.sourceId, priority: 10 + i, guide: f.guide }] : []));
+    return createLiveService({ ...baseLive, channels, guides: [...guides, ...userGuides], origin: 'user' });
+  };
   // M5: the user's own sources are saved but never fetched or played: this build's network gate is closed
   // (connect-src 'none', no internet privilege). Credentials go to KeyManager (S1 H9; keymanager privilege
   // approved for the dev identity 2026-12-03); session memory if it is unavailable.
   const credentials = selectCredentialStore({ widgetData: false, keyManager: true }, window as never);
-  const sources = createSourceRegistry({ kv, credentials, networkAllowed: () => false, allowPrivateHttp: () => false, now: () => new Date().toISOString() });
+  const sources = createSourceRegistry({ kv, credentials, networkAllowed: () => APPROVED_API_ORIGINS.size > 0, allowPrivateHttp: () => false, now: () => new Date().toISOString() });
   // M7 profiles and parental PIN (ADR-006, accepted 2026-12-03): every store follows the active profile.
   // Salt and ids come only from Web Crypto; without it these calls throw and the action fails closed.
   const profiles = await createProfileService({ kv, sha256: sha256Text, now: () => Date.now(), randomId: () => secureHex(5), randomSalt: () => secureHex(16) });
@@ -138,8 +153,12 @@ async function start(): Promise<void> {
   const discovery = createDiscovery({ engine: providerEngine, local: k => catalog.candidates(k) });
   player.discover = async k => (await discovery.discover(k)).candidates;
   let frameApi: FrameApi | null = null;
-  mountFrame(host, { build: 'dev', online: __LORI_NETWORKED__, live, lineup: { status: lineup.status, sequence: lineup.sequence, channels: lineup.status === 'applied' ? lineup.channels.length : 0, scheme: lineup.scheme }, sports: () => sportsFixture(Date.now()), sources, profiles, apps, handoff, catalog, stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
-    titleLinks, profileId: () => profiles.activeId(), now: () => new Date().toISOString() }, { storage, player, optionalKeys: ['ChannelUp', 'ChannelDown', 'MediaPlayPause', 'MediaPlay', 'MediaPause', ...(__LORI_REMOTE_RELAY__ ? ['ColorF2Yellow'] : [])], expose: api => { frameApi = api; } });
+  // W3: saved sources connect only when this package lists their server and the owner allowed it on the TV.
+  const connector = __LORI_NETWORKED__ && APPROVED_API_ORIGINS.size > 0 ? createSourceConnector({ registry: sources, credentials, kv, http: browserLibraryHttp((u, i) => fetch(u, i)), catalog,
+    buildOrigins: APPROVED_API_ORIGINS, allowPrivateHttp: () => false, nowMs: () => Date.now(), onLive: feeds => { services.live = liveWith(feeds); } }) : null;
+  const services: AppServices = { build: 'dev', online: __LORI_NETWORKED__, live, lineup: { status: lineup.status, sequence: lineup.sequence, channels: lineup.status === 'applied' ? lineup.channels.length : 0, scheme: lineup.scheme }, sports: () => sportsFixture(Date.now()), sources, profiles, apps, handoff, catalog, stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
+    titleLinks, connector, profileId: () => profiles.activeId(), now: () => new Date().toISOString() };
+  mountFrame(host, services, { storage, player, optionalKeys: ['ChannelUp', 'ChannelDown', 'MediaPlayPause', 'MediaPlay', 'MediaPause', ...(__LORI_REMOTE_RELAY__ ? ['ColorF2Yellow'] : [])], expose: api => { frameApi = api; } });
   // LORI Remote (dev flag only). The network gate stays closed (connect-src 'none') until DEC-24.
   if (__LORI_REMOTE_RELAY__) {
     const frameEl = host.querySelector<HTMLElement>('.app-frame');
@@ -153,5 +172,6 @@ async function start(): Promise<void> {
       app: () => frameApi, sources: { addM3u: (n, u) => sources.addM3u(n, u), addXtream: (n, sv, us, pw) => sources.addXtream(n, sv, us, pw) }, persist });
   }
   bootStatus.dataset.state = 'ready';
+  if (connector) void connector.connectAll().catch(() => undefined);
 }
 void start().catch(error => { const s = document.getElementById('boot-status'); if (s) { s.textContent = `LORI TV Dev failed to start: ${String((error as Error)?.message ?? error)}`; s.className = ''; } });

@@ -8,7 +8,9 @@
 // A profile file is only used after the owner approves that list; this module only validates and renders it.
 
 export const NET_PROFILE_VERSION = 1;
-const USES = new Set(['media', 'img']);
+// api (package 3, W3/W6): an owner-approved server whose API the app itself reads (an Xtream, Jellyfin or add-on
+// server). It goes into connect-src only; a server that also serves the films lists media as well.
+const USES = new Set(['media', 'img', 'api']);
 const MAX_ORIGINS = 32;
 
 function fail(message) { throw new Error(`Network profile: ${message}`); }
@@ -41,7 +43,7 @@ export function parseNetProfile(input) {
     const origin = checkOrigin(o.origin);
     if (seen.has(origin)) fail(`duplicate origin: ${origin}`);
     seen.add(origin);
-    if (!Array.isArray(o.uses) || o.uses.length === 0 || o.uses.some(x => !USES.has(x))) fail(`uses must list media and/or img: ${origin}`);
+    if (!Array.isArray(o.uses) || o.uses.length === 0 || o.uses.some(x => !USES.has(x))) fail(`uses must list media, img and/or api: ${origin}`);
     if (typeof o.note !== 'string' || !o.note.trim()) fail(`note (what is served and under which approval) is required: ${origin}`);
     return { origin, uses: [...new Set(o.uses)].sort(), note: o.note.trim() };
   });
@@ -55,12 +57,14 @@ export function parseNetProfile(input) {
  * img origins go into img-src only.
  */
 export function devNetworkConfig(profile, base) {
-  if (!profile) return { csp: base.csp, privileges: [...base.privileges], access: [], mediaOrigins: [], networked: false };
+  if (!profile) return { csp: base.csp, privileges: [...base.privileges], access: [], mediaOrigins: [], apiOrigins: [], networked: false };
   const media = profile.origins.filter(o => o.uses.includes('media')).map(o => o.origin);
+  const api = profile.origins.filter(o => o.uses.includes('api')).map(o => o.origin);
+  const connect = [...new Set([...media, ...api])].sort();
   const img = profile.origins.filter(o => o.uses.includes('img')).map(o => o.origin);
   const directives = base.csp.split(';').map(s => s.trim()).filter(Boolean).map(d => {
     const [name] = d.split(/\s+/);
-    if (name === 'connect-src') return media.length ? `connect-src 'self' ${media.join(' ')}` : d;
+    if (name === 'connect-src') return connect.length ? `connect-src 'self' ${connect.join(' ')}` : d;
     if (name === 'media-src') return media.length ? `media-src 'self' ${media.join(' ')}` : d;
     if (name === 'img-src') return img.length ? `img-src 'self' ${img.join(' ')}` : d;
     return d;
@@ -72,6 +76,7 @@ export function devNetworkConfig(profile, base) {
     privileges: [...base.privileges, 'http://tizen.org/privilege/internet'],
     access: profile.origins.map(o => o.origin),
     mediaOrigins: media,
+    apiOrigins: api,
     networked: true,
   };
 }

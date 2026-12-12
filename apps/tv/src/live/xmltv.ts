@@ -87,6 +87,15 @@ export function parseXmltv(text: string, nowMs: number, knownChannels?: Readonly
 }
 
 /** Now/Next for one channel at `nowMs` (programmes already validated and sorted per channel). */
+/** Largest guide time offset the owner may set per source (a provider whose guide is in the wrong time zone). */
+export const GUIDE_OFFSET_MAX_MIN = 14 * 60;
+/** Moves every programme by `minutes` (package 3, W4). Out-of-range or non-integer offsets leave the guide unchanged. */
+export function shiftGuide(guide: GuideResult, minutes: number): GuideResult {
+  if (!Number.isInteger(minutes) || minutes === 0 || Math.abs(minutes) > GUIDE_OFFSET_MAX_MIN) return guide;
+  const d = minutes * 60000;
+  return { ...guide, programmes: guide.programmes.map(p => ({ ...p, startMs: p.startMs + d, stopMs: p.stopMs + d })) };
+}
+
 export function nowNext(programmes: readonly GuideProgramme[], channelId: string, nowMs: number): { now: GuideProgramme | null; next: GuideProgramme | null } {
   const list = programmes.filter(p => p.channelId === channelId).sort((a, b) => a.startMs - b.startMs);
   const now = list.find(p => p.startMs <= nowMs && nowMs < p.stopMs) ?? null;
