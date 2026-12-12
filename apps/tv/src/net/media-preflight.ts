@@ -16,7 +16,7 @@
 export type PreflightReason =
   | 'NETWORK_GATE_CLOSED' | 'ORIGIN' | 'REVOKED' | 'REDIRECT_ORIGIN' | 'HTTP_STATUS' | 'NETWORK' | 'TIMEOUT'
   | 'REDIRECT_FILE' | 'NO_RANGES' | 'NOT_MEDIA'
-  | 'PLAYLIST_TOO_LARGE' | 'PLAYLIST_INVALID' | 'CHILD_ORIGIN' | 'CHILD_LIMIT';
+  | 'PLAYLIST_TOO_LARGE' | 'PLAYLIST_INVALID' | 'CHILD_ORIGIN' | 'CHILD_LIMIT' | 'NOT_HLS';
 export type PreflightResult = { ok: true; url: string; kind: 'hls' | 'file'; checkedUris: number } | { ok: false; reason: PreflightReason };
 
 export interface PreflightResponse { ok: boolean; status: number; url: string; headers: { get(name: string): string | null }; text(): Promise<string> }
@@ -67,12 +67,25 @@ export function createMediaPreflight(o: PreflightOptions) {
   const timeoutMs = o.timeoutMs ?? 8000, maxChars = o.maxPlaylistChars ?? 512 * 1024, maxUris = o.maxUris ?? 5000, maxVariants = o.maxVariants ?? 8;
   const urlOk = (u: string): PreflightReason | null => (!o.allowed(u) ? 'ORIGIN' : o.revoked(u) ? 'REVOKED' : null);
 
-  async function get(url: string, hls: boolean): Promise<{ res: PreflightResponse; body: string | null } | PreflightReason> {
+  /**
+   * mode 'hls': the URL is a playlist (.m3u8). 'probe': it MUST turn out to be a playlist (package 3, W6: an authorized
+   * HLS address without the .m3u8 extension); anything else is refused without reading its body. 'file': a single file
+   * is asked for one byte; a server that answers with a playlist type is asked again for the whole playlist.
+   */
+  async function get(url: string, mode: 'hls' | 'probe' | 'file'): Promise<{ res: PreflightResponse; body: string | null } | PreflightReason> {
     const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutMs);
     try {
-      const res = await o.fetch(url, { signal: ctl.signal, headers: hls ? {} : { Range: 'bytes=0-0' }, credentials: 'omit', redirect: 'follow', cache: 'no-store' });
+      let res = await o.fetch(url, { signal: ctl.signal, headers: mode === 'file' ? { Range: 'bytes=0-0' } : {}, credentials: 'omit', redirect: 'follow', cache: 'no-store' });
       if (!res.ok) return 'HTTP_STATUS';
-      const isHls = hls || isHlsType(res.headers.get('content-type'));
+      const typed = isHlsType(res.headers.get('content-type'));
+      if (mode === 'probe' && !typed) { ctl.abort(); return 'NOT_HLS'; }
+      if (mode === 'file' && typed && res.status === 206) {
+        // The one-byte range was honoured on a playlist: fetch the whole (bounded) playlist from the same entry.
+        res = await o.fetch(url, { signal: ctl.signal, headers: {}, credentials: 'omit', redirect: 'follow', cache: 'no-store' });
+        if (!res.ok) return 'HTTP_STATUS';
+        if (!isHlsType(res.headers.get('content-type'))) return 'PLAYLIST_INVALID';
+      }
+      const isHls = mode !== 'file' || typed;
       if (!isHls) return { res, body: null };
       const len = Number(res.headers.get('content-length') ?? '0');
       if (len > maxChars) return 'PLAYLIST_TOO_LARGE';
@@ -82,10 +95,11 @@ export function createMediaPreflight(o: PreflightOptions) {
   }
 
   return {
-    async check(entry: string): Promise<PreflightResult> {
+    /** `requireHls`: the address has no media extension and is accepted only as a valid, fully checked playlist. */
+    async check(entry: string, opts: { requireHls?: boolean } = {}): Promise<PreflightResult> {
       if (!o.gateOpen()) return { ok: false, reason: 'NETWORK_GATE_CLOSED' };
       const pre = urlOk(entry); if (pre) return { ok: false, reason: pre };
-      const first = await get(entry, looksHls(entry));
+      const first = await get(entry, looksHls(entry) ? 'hls' : opts.requireHls ? 'probe' : 'file');
       if (typeof first === 'string') return { ok: false, reason: first };
       const final = first.res.url || entry;
       const post = urlOk(final); if (post) return { ok: false, reason: post === 'ORIGIN' ? 'REDIRECT_ORIGIN' : post };
@@ -105,7 +119,7 @@ export function createMediaPreflight(o: PreflightOptions) {
       const bad = checkList(top.uris); if (bad) return { ok: false, reason: bad };
       if (top.variants.length > maxVariants) return { ok: false, reason: 'CHILD_LIMIT' };
       for (const v of top.variants) {
-        const got = await get(v, true);
+        const got = await get(v, 'hls');
         if (typeof got === 'string') return { ok: false, reason: got };
         const vFinal = got.res.url || v;
         const vr = urlOk(vFinal); if (vr) return { ok: false, reason: vr === 'ORIGIN' ? 'REDIRECT_ORIGIN' : vr };
@@ -131,7 +145,8 @@ export function withPreflight<C extends { start(r: { url: string }): Promise<unk
   const start = async (request: Parameters<C['start']>[0]) => {
     const mine = ++starts, at = epoch();
     if (!remote(request.url)) return controller.start(request);
-    const r = preflight ? await preflight.check(request.url) : { ok: false as const, reason: 'NETWORK_GATE_CLOSED' as const };
+    const requireHls = (request as { expectHls?: boolean }).expectHls === true;
+    const r = preflight ? await preflight.check(request.url, { requireHls }) : { ok: false as const, reason: 'NETWORK_GATE_CLOSED' as const };
     if (mine !== starts || at !== epoch()) return { ok: false, failure: 'CANCELLED', code: 'released-during-preflight' };
     if (!r.ok) return { ok: false, failure: 'OPEN_FAILED', code: `preflight:${r.reason}` };
     return controller.start({ ...request, url: r.url });

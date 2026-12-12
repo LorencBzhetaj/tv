@@ -86,7 +86,7 @@ export function createResolver(deps: ResolverDeps) {
       session?.tried.add(candidate.stableSourceId);
       if (session) session.current = candidate;
       const subs = candidate.subtitles.filter(s => s.format === 'srt' || s.format === 'webvtt'), sub = subs[0] ?? null;
-      let result = await deps.controller.start({ stableSourceId: candidate.stableSourceId, url: candidate.url, kind, startPositionMs, externalSubtitle: sub ? { url: sub.url, language: sub.language } : null, ...(subs.length > 1 ? { moreSubtitles: subs.slice(1).map(s => ({ url: s.url, language: s.language })) } : {}) });
+      let result = await deps.controller.start({ stableSourceId: candidate.stableSourceId, url: candidate.url, kind, startPositionMs, ...(candidate.formatProbe ? { expectHls: true } : {}), externalSubtitle: sub ? { url: sub.url, language: sub.language } : null, ...(subs.length > 1 ? { moreSubtitles: subs.slice(1).map(s => ({ url: s.url, language: s.language })) } : {}) });
       if (result.ok && deps.verifyStarted && deps.controller.release) {
         let refused: string | null = null;
         try { refused = deps.verifyStarted(candidate); } catch { refused = null; }

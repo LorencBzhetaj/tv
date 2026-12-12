@@ -30,6 +30,8 @@ export interface PlaybackRequest {
   externalSubtitle?: { url: string; language: string } | null;
   /** Further languages, remote sidecars only: each file is fetched when the viewer picks it. */
   moreSubtitles?: Array<{ url: string; language: string }>;
+  /** Package 3, W6: an address without a media extension; the media check accepts it only as a checked HLS playlist. */
+  expectHls?: boolean;
 }
 
 /** AVPlay wants a plain path for external subtitles: only packaged file URIs qualify. */

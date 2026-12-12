@@ -33,6 +33,10 @@ export function mediaUrlAllowed(url: string, policy: Pick<FilterPolicy, 'approve
   if (!policy.approvedMediaOrigins.has(u.origin)) return 'ORIGIN_NOT_APPROVED';
   return null;
 }
+/** No extension on the last path segment, or a script/playlist endpoint commonly used for HLS. */
+export function probeable(url: string): boolean {
+  try { const last = new URL(url).pathname.split('/').pop() ?? ''; return !last.includes('.') || /\.(php|m3u)$/i.test(last); } catch { return false; }
+}
 export function detectFormat(url: string): MediaFormat | null {
   const path = new URL(url).pathname.toLowerCase();
   if (path.endsWith('.m3u8')) return 'hls';
@@ -57,7 +61,10 @@ export function filterStream(stream: unknown, policy: FilterPolicy): FilterResul
   if (typeof stream.url !== 'string' || stream.url.length > 2048) return { accept: false, reason: 'NO_URL' };
   const denied = mediaUrlAllowed(stream.url, policy);
   if (denied) return { accept: false, reason: denied };
-  const format = detectFormat(stream.url);
+  // An address without a media extension (many HLS services) is accepted only as a probe: the media check must then
+  // find an HLS playlist type and a valid playlist whose every child passes the origin rules (W6). Others stay refused.
+  const known = detectFormat(stream.url), probe = !known && probeable(stream.url);
+  const format = known ?? (probe ? 'hls' : null);
   if (!format) return { accept: false, reason: 'FORMAT_UNKNOWN' };
   const subtitles: SubtitleRef[] = [];
   if (Array.isArray(stream.subtitles)) for (const s of stream.subtitles.slice(0, 16)) {
@@ -77,7 +84,7 @@ export function filterStream(stream: unknown, policy: FilterPolicy): FilterResul
     candidate: {
       stableSourceId: `addon:${policy.addonId}:${stableHash(`${policy.workKey}|${stream.url}`)}`,
       workKey: policy.workKey, providerId: `addon:${policy.addonId}`, lane: policy.lane, name, url: stream.url, format, kind: policy.kind,
-      qualityLabel: quality, groupLabel: group, audioLanguages: [], subtitles, refresh: 'static', credentialRef: null,
+      qualityLabel: quality, groupLabel: group, audioLanguages: [], subtitles, refresh: 'static', credentialRef: null, ...(probe ? { formatProbe: true } : {}),
       countryWhitelist: whitelist, catalogSourceId: null,
     },
   };

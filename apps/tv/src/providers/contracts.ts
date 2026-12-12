@@ -23,6 +23,8 @@ export interface Candidate {
   name: string; url: string; format: MediaFormat; kind: 'vod' | 'live';
   qualityLabel: string | null; groupLabel: string | null; audioLanguages: string[]; subtitles: SubtitleRef[];
   refresh: 'static' | 'resolve-again'; credentialRef: string | null; countryWhitelist: string[] | null;
+  /** The address has no media extension: it plays only if the media check confirms a valid HLS playlist (W6). */
+  formatProbe?: boolean;
   /** Lane A only: the catalog PlaybackSource id that `sourceDecision` evaluates. */
   catalogSourceId: string | null;
 }
