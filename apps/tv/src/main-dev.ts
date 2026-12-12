@@ -164,6 +164,8 @@ async function start(): Promise<void> {
   // W3: saved sources connect only when this package lists their server and the owner allowed it on the TV.
   // Fixture builds add the four simulated origins; requests to them are answered inside the app and never sent.
   const fixtures = PROVIDER_FIXTURES ? createFixtureNetwork(PROVIDER_FIXTURES, { nowMs: () => Date.now() }) : null;
+  // Fixture builds only: the TV test tools read the simulated providers' request log (origins, paths, query names; no values).
+  if (fixtures) (window as unknown as { __loriFixtures?: { log: unknown[] } }).__loriFixtures = { log: fixtures.log };
   // Real transports exist only in networked builds (the define removes them otherwise: an offline Dev stage has no fetch).
   const realHttp: LibraryHttp | null = __LORI_NETWORKED__ ? browserLibraryHttp((u, i) => fetch(u, i)) : null;
   const realAddons: AddonTransport | null = __LORI_NETWORKED__ ? fetchAddonTransport((u, i) => fetch(u, i)) : null;

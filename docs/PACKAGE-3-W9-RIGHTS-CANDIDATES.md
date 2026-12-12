@@ -1,54 +1,62 @@
-# Package 3, W9: more authorized films, candidate list (2026-12-12)
+# Package 3, W9: more authorized films, verified 2026-12-12
 
-**Nothing here is admitted.** No title was added to the seed, no origin was added to a network profile, and nothing plays. Each film needs its own rights record and the owner's approval (P3-G). A new origin also needs the owner's approval of that exact origin before any build that contains it.
+**Approval list for the owner.**
+- Six Blender shorts are verified.
+- They are in the seed as `pending-review`. Builds publish them as metadata only (no stream address, shown as "Not available") until the owner approves each one.
+- **They need no new origin:** every file is on `https://video.blender.org`, which is already approved.
+- ESO and Internet Archive are **not** proposed.
 
-This list reuses the completed research (Competitive-03 / Content-Ecosystem-02, `C:\Users\Krris\lori-research\competitive-03\`, files 04, 05 and 10). No new research was done.
+## Method
 
-## 1. Blender shorts on `video.blender.org` (origin already approved)
+The method is the one used for package 2 (`PACKAGE-2-SOURCE-VERIFICATION-2026-12-09.md` §6). It reuses Competitive-03 records S1, S10 and S17.
 
-The origin is already approved, so these films need no new origin, only one rights record each.
+| Check | How |
+|---|---|
+| **Licence** | Read on each film's end-credit card, from frames taken out of the file itself. The server's licence field ("Attribution" / "Unknown") was not relied on |
+| **Files** | From the server's API |
+| **Server behaviour, checked from Albania** | Each file answers a byte range with 206, with no redirect and `video/mp4` |
+| **Codec** | ffprobe |
+| **IMDb/TMDB ids** | Wikidata, recorded only to match sources and add-ons |
 
-| Film | Video id (server) | Licence evidence so far | Still to verify before approval |
-|---|---|---|---|
-| Cosmos Laundromat | f507dfdc-e73e-45a4-9778-d758cbe1ce96 | Server field "Attribution" | Licence and soundtrack on the project page; real file id; resolution and H.264 level |
-| Spring | 3d95fb3d-c866-42c8-9db1-fe82f48ccb95 | Server field "Attribution" | Same |
-| Charge | 04da454b-9893-4184-98f3-248d00625efe | Blender Studio terms (CC BY 4.0 unless noted) | Same, plus any "unless noted" exception |
-| WING IT! | bd0084a5-1d26-4816-ab5e-1bad9e2fb990 | Blender Studio terms | Same |
-| Glass Half, HERO, Caminandes 3 | research source S1 | Server field "Attribution" | Same |
+## Verified films
 
-- The server's licence field is not enough on its own; package 2 had the same rule.
-- For some films the file address carries a different id from the video id. The publisher must read it from the API.
+| Seed id | Film | Licence (end card) | Credit line to show | Files (video.blender.org) | Notes |
+|---|---|---|---|---|---|
+| `cosmos-laundromat` | Cosmos Laundromat: First Cycle (2015), 12:10 | "licensed as creative commons attribution 4.0" | Blender Institute, www.cosmoslaundromat.org | 1920x804 and 1718x720, H.264 High L3.1 | Makers give the audience as 13+; children's profiles hide unrated titles anyway. IMDb tt4957236, TMDB 358332 |
+| `spring` | Spring (2019), 7:44 | "Licensed as Creative Commons Attribution 4.0" | Blender Animation Studio, cloud.blender.org/spring | 1920x804, 1718x720, L3.1 | No ids recorded: the one Wikidata search made found none |
+| `charge` | Charge (2022), 4:23 | "Licensed as Creative Commons Attribution 4.0, © Blender Foundation" | © Blender Foundation, studio.blender.org/charge | 2580x1080 and 1720x720, L3.1 | The wide 1080 file has an unusual width: a TV check is needed; 720p is the fallback |
+| `wing-it` | WING IT! (2023), 3:58 | "Licensed as Creative Commons Attribution 4.0, © Blender Foundation" | © Blender Foundation, studio.blender.org/wing-it | 1920x1080 **L5.0**, 854x480 L3.0 | Level 5.0 needs a TV check; 480p is the fallback. IMDb tt29100749 |
+| `glass-half` | Glass Half (2015), 3:13 | "Licensed as Creative Commons Attribution 4.0" | Blender Institute, cloud.blender.org | 1920x1080, 1280x720, L3.1 | — |
+| `caminandes-llamigos` | Caminandes 3: Llamigos (2016), 2:30 | "Creative Commons Attribution 4.0" | Blender Institute, caminandes.com ("Caminandes" is a trademark: name only, no logo use) | 1920x1080, 1280x720, L3.1 | IMDb tt7993892, TMDB 406956 |
 
-## 2. ESO documentaries (new origin `https://cdn.eso.org`)
+- **Territory:** every file answered from Albania, with no login and no geo-block. CC BY 4.0 has no territorial limit.
+- **Music:** no end card names a separate licence for the music, the same as the package 2 films. Spring and Caminandes credit Torin Borrowdale for the music, inside the film's credits.
+- **Subtitles:** the server has none for these six.
+- **Excluded:** HERO. Its only file is 536 lines high; it is a showcase rather than a film.
 
-| Item | Evidence | Still to verify |
-|---|---|---|
-| 10 films, to be chosen | CC BY 4.0 unless noted; visible credit required; 206 answer from Albania; no redirect on the checked file (research record S10) | The exact 10 films; the credit line for each; music on each film; codec and level on the TV |
+## Not proposed
 
-**Owner approval needed:** the origin `https://cdn.eso.org`, and the list of 10 films.
+| Candidate | Why not |
+|---|---|
+| **ESO** (`cdn.eso.org`) | Of the 10 checked videos, 9 credit third-party music: Envato stock music, or Stellardrone tracks. The tenth (cs0032a) names no music. ESO's CC BY 4.0 covers ESO material, so the music is not cleared. **No ESO origin is proposed.** |
+| **Internet Archive** (`*.archive.org`) | Needs a wildcard origin, which the network profile rejects by design, or a list of rotating hosts that would go stale. A check by hand for each film in Albania is still open |
+| **Wikimedia Commons** | WebM/VP9 needs a TV test first |
+| **ESA/Hubble** | Music is excluded from its licence; a check per film is needed |
 
-## 3. Public domain films (new origin pattern `https://*.archive.org`)
+## Also recorded in this step: matching ids for package 2 films
 
-- **Evidence:** in Wikidata, 246 candidates name their director and writer, and every named author died before 1956. Albania protects a film for 70 years after its authors' deaths.
-- **Still to verify by hand, for each film:**
-  - every author, including the score;
-  - any restoration;
-  - the final file address after the redirect;
-  - that the height shown in the catalog equals the measured height.
-- **Network-profile blocker:** the current profile rejects wildcards by design (`scripts/net-profile.mjs`). The rotating `dn*.archive.org` hosts would need either:
-  - an exact list of hosts, which would go stale; or
-  - a change to that rule.
+The approved seed gains metadata only:
+- `imdbRef`: Elephants Dream, Big Buck Bunny, Sintel, Sprite Fright;
+- `tmdbRef`: those four and Tears of Steel.
 
-  That is a security decision for the owner, and nothing was changed.
+**Source:** Wikidata.
 
-## 4. Not now
+**Not set:**
+- The IMDb id of Tears of Steel: Wikidata lists two.
+- Any id for Apollo 11.
 
-- **Wikimedia Commons:** first needs one WebM/VP9 test on the TV.
-- **ESA/Hubble:** music is excluded from its licence, so each film needs a soundtrack check.
+Published ids and WorkKeys do not change, so progress on the TV is kept. The ids let the owner's add-ons and sources join these films (`PACKAGE-3-ADDON-PRIVACY.md` lists what that discloses).
 
-## What happens after approval
+## Owner decision
 
-1. Record one rights entry per film in the reviewed seed: licence, holder, credit, link, date, territory.
-2. Add any new origin to the approved network profile.
-3. Build an unsigned stage and run the host tests.
-4. Sign and install only with the owner's separate approval (P3-H).
+**Approve each film.** Approval flips its `rights.status` to `approved` in the reviewed seed; nothing else changes.

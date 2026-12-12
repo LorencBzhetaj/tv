@@ -1,6 +1,24 @@
 # LORI TV — Agent handoff
 
-## Package 3 host implementation, 2026-12-12 (approved P3-A..I; nothing on the TV yet)
+## Package 3 ready for the acceptance build, 2026-12-12 (nothing signed or installed)
+
+- **Since `5a81f3b`:**
+  - HLS addresses without `.m3u8` play only as fully checked playlists;
+  - controlled provider fixtures (`--provider-fixtures`, SIMULATED);
+  - integrated verification tests;
+  - W9 verified: six Blender shorts on `video.blender.org`, added as pending review.
+- **Bugs fixed:**
+  - add-ons were never asked about LORI's titles;
+  - Back during discovery could still open the player;
+  - the offline Dev stage had picked up network calls;
+  - TMDB-keyed sources did not join LORI's titles.
+- **Next:**
+  - the owner's approvals A1–A5 in `docs/PACKAGE-3-TV-ACCEPTANCE-PLAN.md`;
+  - then one signing and installation, and the session.
+- **Privacy of add-ons:** `docs/PACKAGE-3-ADDON-PRIVACY.md`.
+- **Package 4:** a one-command, data-keeping provider update and reinstall.
+
+## Package 3 host implementation, 2026-12-12 (approved P3-A..I)
 
 - **Commits:** `b10958e`…`fdb09c7`, local only. They cover W8, W1, W2, W3/W4, W7, W5 and W6. Status and acceptance: `docs/APPROVAL-PACKAGE-3-2026-12-10.md` §0.
 - **Every package 3 result is simulated:** fake servers, an in-memory add-on, the AVPlay mock. Real acceptance needs the owner's sources and exact origins, then one approved signing and installation (P3-H).
