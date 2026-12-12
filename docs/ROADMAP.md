@@ -218,3 +218,43 @@ Source: competitive investigation 02 (`C:\Users\Krris\lori-research\competitive-
 1. Shaka MSE on this TV: one Lane A HLS VOD and one live, compared with AVPlay.
 2. A second `<video>` beside AVPlay: decides PiP and Multi-Watch.
 3. YouTube exact-video handoff (above).
+
+## Product direction clarification — 2026-12-12 (owner)
+
+**LORI TV is not an open-licence or public-domain-only application.** The agreed Hybrid architecture is inspired by SigmaPlay, Stremio, Nura Player and Haven. It requires:
+
+- a comprehensive universal catalog of modern and classic movies and TV series;
+- catalog discovery independent of playback availability;
+- dynamic metadata:
+  - trending, popular, upcoming;
+  - genres and collections;
+  - seasons and episodes;
+- automatic source discovery across integrated providers and authorized add-ons;
+- automatic source ranking, quality selection and fallback;
+- **no** mandatory personal IPTV subscription, Jellyfin server or manual source selection;
+- official-app handoff as a secondary option.
+
+**Blender and public-domain films are playback-validation seeds, not the content limit.**
+
+**Broad commercial-content provider integration stays explicitly OPEN on the roadmap.** It is an open workstream after package 3 acceptance, not part of package 3, and it reuses the existing research:
+
+- `C:\Users\Krris\lori-research\competitive-02\` (SigmaPlay deep analysis, IMD TV, StremioK);
+- `C:\Users\Krris\lori-research\competitive-03\` (provider candidate matrix, catalog and add-on architecture).
+
+The project rules still apply to every provider:
+
+- licensing, DRM, territorial and provider terms;
+- no access-control bypass;
+- signed-origin approval per server.
+
+SigmaPlay's own embed-aggregator playback pattern stays rejected (Competitive-02, authorization), while its catalog and discovery experience remains a model.
+
+Already in place for this direction:
+
+| Piece | Where |
+|---|---|
+| TMDB discovery rails, independent of playback | package 2 |
+| Parallel provider discovery, ranking, quality limit, fallback | package 3, W1 and W8 |
+| Title merging across sources | W2 |
+| Authorized add-ons | W6 |
+| Official-app handoff | W7 |

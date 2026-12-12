@@ -72,3 +72,14 @@ test('W8: a file far shorter than the known length is refused and the next sourc
   assert.deepEqual([o.kind, o.stableSourceId], ['playing', 'film']);
   assert.deepEqual(health, ['fail placeholder OPEN_FAILED', 'ok film']);
 });
+
+test('W8: buffering after the viewer\'s own seeks is not a stall (TV acceptance 2026-12-12, −10 s did not go back)', async () => {
+  const s = setup();
+  const p = s.controller.start(VOD); await run(s.clock, s.mock, 5000); await p;
+  for (const d of [10000, 10000, -10000, 10000]) { assert.equal(s.controller.seekBy(d), true); s.mock.emit('onbufferingstart'); await s.clock.advance(3500); s.mock.emit('onbufferingcomplete'); await run(s.clock, s.mock, 1500); }
+  assert.equal(s.events.filter(e => e.type === 'failed').length, 0, 'four seeks with buffering never hand over');
+  assert.equal(s.controller.state(), 'playing');
+  await run(s.clock, s.mock, 10000); // past the last seek's grace window
+  await stall(s, 3500); await stall(s, 3500); await stall(s, 3500);
+  assert.equal(s.events.filter(e => e.type === 'failed' && e.code === 'repeated-stalls').length, 1, 'real stalls still count');
+});

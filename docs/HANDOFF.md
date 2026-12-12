@@ -1,5 +1,9 @@
 # LORI TV — Agent handoff
 
+## Product direction (owner, 2026-12-12)
+
+LORI is a Hybrid universal catalog of modern and classic films and series, with automatic source discovery, ranking and fallback across integrated providers and authorized add-ons. It needs no personal IPTV or Jellyfin, and official apps are a secondary option. Blender and public-domain films are validation seeds, not the content limit. Broad commercial-provider integration stays OPEN on the roadmap after package 3: `docs/ROADMAP.md`, "Product direction clarification".
+
 ## Package 3 ready for the acceptance build, 2026-12-12 (nothing signed or installed)
 
 - **Since `5a81f3b`:**

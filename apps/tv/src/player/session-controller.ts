@@ -153,7 +153,9 @@ export function createSessionController(port: AvPlayPort, options: {
       onbufferingstart: () => {
         if (gen !== generation) return;
         buffering = true;
-        if (state === 'playing' && current && bufferingSince === null) bufferingSince = clock.now();
+        // Buffering after a seek LORI asked for is expected, not a stall (TV acceptance 2026-12-12: three ±10 s presses
+        // with normal buffering handed the film to another version).
+        if (state === 'playing' && current && bufferingSince === null && clock.now() > seekGraceUntil) bufferingSince = clock.now();
         if (state === 'playing' && current) {
           const limit = current.kind === 'live' ? policy.bufferingLiveMs : policy.bufferingVodMs;
           if (bufferingTimer !== null) clock.clear(bufferingTimer);
