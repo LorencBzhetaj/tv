@@ -7,7 +7,7 @@ import { gateCandidate, type GateContext } from '../resolver/gate';
 import { intelligentRank, measureVideo, codecHints, isDecodeFailure, recordCodecOutcome, type Intelligence, type SourceObservation } from '../resolver/intelligence';
 import type { SessionController, SessionEvent } from '../player/session-controller';
 import { DEFAULT_RANKING, type Stores, type SourceHealth, type RankingPrefs } from '../storage/stores';
-import type { Candidate, MediaFormat } from '../providers/contracts';
+import type { Candidate, HandoffOffer, MediaFormat } from '../providers/contracts';
 import { mergeProgress, nextProgress } from '../progress/policy';
 import type { WorkKey } from '../identity/work-key';
 import type { CatalogService } from './catalog-service';
@@ -55,6 +55,8 @@ export function createPlaybackEngine(o: {
   userSource?: GateContext['userSource']; credentialAvailable?: GateContext['credentialAvailable'];
   /** W1: every source at once, within a time limit. Absent: the catalog's candidates only. */
   discover?: (k: WorkKey) => Promise<Candidate[]>;
+  /** W7: official-app offers shown after every source failed (secondary, never automatic). */
+  offers?: (k: WorkKey) => Promise<HandoffOffer[]>;
   nowMs?: () => number; onStatus?: (s: ResolveStatus) => void; onEvent?: (e: SessionEvent) => void;
 }) {
   const mediaOrigins = o.mediaOrigins ?? new Set<string>();
@@ -94,6 +96,7 @@ export function createPlaybackEngine(o: {
       return r.ranked;
     },
     observe: (c, result) => { void learn(c, result); },
+    ...(o.offers ? { offers: (k: string) => o.offers!(k as WorkKey) } : {}),
     verifyStarted: c => shortMedia(o.controller.durationMs?.() ?? 0, (o.catalog.extras?.(c.workKey)?.runtimeMin ?? 0) * 60000, c.kind),
     controller: opener, health: o.stores.health, now: nowMs, ...(o.isOnline ? { isOnline: o.isOnline } : {}),
     onStatus: s => { if (s.type === 'playing' && current) current.sourceId = s.stableSourceId; o.onStatus?.(s); },

@@ -20,7 +20,8 @@ import { playWithFallback } from '../live/variant-fallback';
 import { createStreamHealth, type HealthStatus } from '../live/stream-health';
 import { backoffDelayMs, waitForOnline, type NetworkSignal } from '../net/backoff';
 import type { MediaPreflight } from '../net/media-preflight';
-import type { Candidate } from '../providers/contracts';
+import type { Candidate, HandoffOffer } from '../providers/contracts';
+import { watchFor } from '../content/tmdb-part';
 
 export interface PlayerHost {
   controller: SessionController;
@@ -71,7 +72,7 @@ export function createPlayerView(o: {
   };
   title.id = 'player-title'; status.setAttribute('role', 'status'); track.append(fill);
   const buttons = el('div', 'player-buttons');
-  const ids = ['player-toggle', 'player-chdown', 'player-chup', 'player-back10', 'player-forward10', 'player-audio', 'player-subtitles', 'player-sleep', 'player-close'] as const;
+  const ids = ['player-toggle', 'player-chdown', 'player-chup', 'player-back10', 'player-forward10', 'player-audio', 'player-subtitles', 'player-sleep', 'player-handoff', 'player-close'] as const;
   const b = Object.fromEntries(ids.map(id => { const n = el('button'); n.type = 'button'; n.id = id; buttons.append(n); return [id, n]; })) as Record<typeof ids[number], HTMLButtonElement>;
   bar.append(title, time, track, status, buttons); overlay.append(caption, bar); o.parent.append(overlay);
   o.focus.register({ id: 'player', initial: 'player-toggle', fallback: 'player-close', nodes: ids.map((id, i) => ({ id, region: 'player', element: () => document.getElementById(id),
@@ -85,6 +86,8 @@ export function createPlayerView(o: {
   const health = createStreamHealth(h => { if (!live || !open || closing) return; const k = healthKey[h.status]; if (k) say(k); else if (h.status === 'playing') say(null); });
   let open = false, closing = false, current: CatalogEntry | null = null, audio = 0, text: number | 'off' = 'off', statusKey: MessageKey | null = null, statusArgs: Array<string | number> = [];
   let offlineWait: AbortController | null = null;
+  /** W7: after every source failed, the official app is OFFERED as a secondary button; focus stays on Close, nothing opens by itself (AC-HND-3). */
+  let handoffOffer: HandoffOffer | null = null;
   /** True once play() has reported a playing title: later 'unavailable' results are midstream. */
   let started = false;
   // Offline recovery: wait for the network (bounded, cancelled by Back), back off, re-resolve; never a tight loop.
@@ -101,7 +104,10 @@ export function createPlayerView(o: {
     }
     if (!open || closing) return;
     started = outcome.kind === 'playing';
-    if (outcome.kind === 'unavailable') { say(outcome.message === 'NO_ELIGIBLE_SOURCE' ? 'noSource' : outcome.message === 'OFFLINE' ? 'offline' : outcome.message === 'PLAYER_STUCK' ? 'playerStuck' : 'allFailed'); o.focus.focus('player-close'); }
+    if (outcome.kind === 'unavailable') {
+      handoffOffer = (outcome.message === 'ALL_SOURCES_FAILED' || outcome.message === 'NO_ELIGIBLE_SOURCE') && o.services.handoff ? outcome.offers[0] ?? null : null;
+      say(outcome.message === 'NO_ELIGIBLE_SOURCE' ? 'noSource' : outcome.message === 'OFFLINE' ? 'offline' : outcome.message === 'PLAYER_STUCK' ? 'playerStuck' : 'allFailed'); o.focus.focus('player-close');
+    }
     labels();
   }
   /** A new source starts with subtitles off: the language the viewer chose is put back, or shown as off when this source lacks it. */
@@ -117,6 +123,14 @@ export function createPlayerView(o: {
     controller: o.host.controller, catalog: o.services.catalog, stores: o.services.stores, profileId: o.services.profileId, mediaOrigins: o.services.mediaApproved, preflight: o.host.preflight ?? null,
     ...(o.host.network ? { isOnline: () => o.host.network!.isOnline() } : {}),
     ...(o.host.discover ? { discover: o.host.discover } : {}),
+    offers: async k => {
+      const e = o.services.catalog.get(k), wtw = watchFor(o.services.catalog.extras(k));
+      const fromWatch: HandoffOffer[] = (wtw?.offers ?? []).filter(x => x.type === 'flatrate' || x.type === 'free' || x.type === 'ads')
+        .map(x => ({ workKey: k, appName: x.provider, appId: null, url: null, offerType: x.type === 'flatrate' ? 'subscription' : 'free', sourceRef: `tmdb-watch:${wtw!.region}` }));
+      const all = [...(e?.offers ?? []), ...fromWatch];
+      const installed = await o.services.handoff?.installedNames(all.map(x => x.appName)).catch(() => null) ?? null;
+      return installed ? all.filter(x => installed.has(x.appName)) : all;
+    },
     onStatus: s => {
       if (!open || closing) return;
       if (s.type === 'trying') say('trying', s.attempt, s.of);
@@ -153,10 +167,16 @@ export function createPlayerView(o: {
     for (const id of ['player-back10', 'player-forward10'] as const) { b[id].hidden = !!live; b[id].disabled = !seekable; }
     for (const id of ['player-chdown', 'player-chup'] as const) b[id].hidden = !live;
     b['player-chdown'].textContent = t('chDown'); b['player-chup'].textContent = t('chUp');
+    b['player-handoff'].hidden = !handoffOffer || started; if (handoffOffer) b['player-handoff'].textContent = format(o.locale(), 'watchOnApp', handoffOffer.appName);
     if (live) { time.textContent = ''; fill.style.width = '0%'; }
     if (statusKey) status.textContent = format(o.locale(), statusKey, ...statusArgs);
   }
   b['player-toggle'].addEventListener('click', () => { engine.togglePause(); labels(); });
+  b['player-handoff'].addEventListener('click', async () => {
+    const offer = handoffOffer, h = o.services.handoff; if (!offer || !h) return;
+    const r = offer.appId ? await h.open(offer) : await h.openByName(offer.appName);
+    say(r.ok ? 'handoffOpening' : r.reason === 'NOT_INSTALLED' ? 'handoffNotInstalled' : 'handoffFromHome', offer.appName);
+  });
   b['player-back10'].addEventListener('click', () => engine.seekBy(-10000));
   b['player-forward10'].addEventListener('click', () => engine.seekBy(10000));
   b['player-audio'].addEventListener('click', () => { const n = engine.tracks().audio.length; if (n > 1) { audio = (audio + 1) % n; engine.selectAudio(engine.tracks().audio[audio]!.index); labels(); } });
@@ -232,7 +252,7 @@ export function createPlayerView(o: {
     isOpen: () => open,
     async play(entry: CatalogEntry, workKey: WorkKey, startMs: number): Promise<void> {
       if (open) return;
-      open = true; current = entry; audio = 0; text = 'off'; language = null; time.textContent = ''; fill.style.width = '0%';
+      handoffOffer = null; open = true; current = entry; audio = 0; text = 'off'; language = null; time.textContent = ''; fill.style.width = '0%';
       overlay.hidden = false; o.covering(true); say('preparing'); labels();
       if (!o.focus.push('player')) { open = false; overlay.hidden = true; o.covering(false); return; }
       started = false;
@@ -244,7 +264,7 @@ export function createPlayerView(o: {
       const c = service.get(channelId); if (!c?.playable) return;
       const cap = await qualityCap();
       if (open) return;
-      open = true; current = null; time.textContent = ''; fill.style.width = '0%';
+      handoffOffer = null; open = true; current = null; time.textContent = ''; fill.style.width = '0%';
       live = { service, channelId: null, cap, variant: 0, zapper: createZapper({ channels: () => (ring && ring.length ? service.channels().filter(c => ring.includes(c.id)) : service.channels()), eligible: id => !!service.get(id)?.playable, open: id => openChannel(id), scheduler: realScheduler }) };
       overlay.hidden = false; o.covering(true); say('preparing'); labels();
       if (!o.focus.push('player')) { open = false; overlay.hidden = true; o.covering(false); live.zapper.dispose(); live = null; return; }

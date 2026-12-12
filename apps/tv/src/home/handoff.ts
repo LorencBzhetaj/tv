@@ -101,6 +101,17 @@ export function createHandoff(port: AppCatalogPort | null) {
       if (!installed.length) { installed = null; return { ok: false, reason: 'APPS_UNKNOWN' }; }
       return launchApp(port, installed, { appId: SCREEN_MIRRORING_APP_ID, appControl: null });
     },
+    /**
+     * W7: which of these provider names match an installed app. Null when the app list cannot be read
+     * (no platform or privilege): then nothing is filtered and a launch reports what happened.
+     */
+    async installedNames(names: readonly string[]): Promise<Set<string> | null> {
+      if (!port) return null;
+      installed ??= await port.list().catch(() => []);
+      if (!installed.length) { installed = null; return null; }
+      const list = installed;
+      return new Set(names.filter(n => !!matchProviderApp(n, list)));
+    },
     /** Called after the TV returns to LORI (apps may have been installed meanwhile). */
     refresh(): void { installed = null; },
   };
