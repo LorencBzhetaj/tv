@@ -155,7 +155,8 @@ async function start(): Promise<void> {
   let frameApi: FrameApi | null = null;
   // W3: saved sources connect only when this package lists their server and the owner allowed it on the TV.
   const connector = __LORI_NETWORKED__ && APPROVED_API_ORIGINS.size > 0 ? createSourceConnector({ registry: sources, credentials, kv, http: browserLibraryHttp((u, i) => fetch(u, i)), catalog,
-    buildOrigins: APPROVED_API_ORIGINS, allowPrivateHttp: () => false, nowMs: () => Date.now(), onLive: feeds => { services.live = liveWith(feeds); } }) : null;
+    buildOrigins: APPROVED_API_ORIGINS, mediaOrigins: APPROVED_MEDIA_ORIGINS, allowPrivateHttp: () => false, nowMs: () => Date.now(), randomId: () => secureHex(16), onLive: feeds => { services.live = liveWith(feeds); } }) : null;
+  if (connector) { player.userSource = id => connector.userSource(id); player.credentialAvailable = ref => connector.credentialAvailable(ref); }
   const services: AppServices = { build: 'dev', online: __LORI_NETWORKED__, live, lineup: { status: lineup.status, sequence: lineup.sequence, channels: lineup.status === 'applied' ? lineup.channels.length : 0, scheme: lineup.scheme }, sports: () => sportsFixture(Date.now()), sources, profiles, apps, handoff, catalog, stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
     titleLinks, connector, profileId: () => profiles.activeId(), now: () => new Date().toISOString() };
   mountFrame(host, services, { storage, player, optionalKeys: ['ChannelUp', 'ChannelDown', 'MediaPlayPause', 'MediaPlay', 'MediaPause', ...(__LORI_REMOTE_RELAY__ ? ['ColorF2Yellow'] : [])], expose: api => { frameApi = api; } });

@@ -382,8 +382,10 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   }
 
   let pendingRemove: string | null = null;
+  /** A Jellyfin Quick Connect wait in progress; leaving the Sources screen or starting another cancels it. */
+  let signInAbort: AbortController | null = null;
   const sportsState: { tab: SportsTab; sport: string | null } = { tab: 'live', sport: null };
-  const connectKey: Record<ConnectStatus, MessageKey> = { disabled: 'srcDisabled', 'credential-missing': 'srcCredentialMissing', 'not-in-build': 'srcNotInBuild', 'needs-approval': 'srcNeedsApproval', ready: 'srcReady', connected: 'srcConnected', failed: 'srcFailed' };
+  const connectKey: Record<ConnectStatus, MessageKey> = { disabled: 'srcDisabled', 'credential-missing': 'srcCredentialMissing', 'not-in-build': 'srcNotInBuild', 'needs-approval': 'srcNeedsApproval', 'needs-sign-in': 'srcNeedsSignIn', ready: 'srcReady', connected: 'srcConnected', failed: 'srcFailed' };
   const statusKey: Record<SourceStatus, MessageKey> = { 'waiting-network': 'srcWaitingNetwork', disabled: 'srcDisabled', 'credential-missing': 'srcCredentialMissing', ready: 'srcReady' };
   const errorKey = (e: AddError): MessageKey => ({ NAME: 'srcErrName', URL_INVALID: 'srcErrUrl', HTTPS_REQUIRED: 'srcErrSecure', CREDENTIALS_IN_URL: 'srcErrUserinfo', PATH_NOT_ALLOWED: 'srcErrServer', QUERY_NOT_ALLOWED: 'srcErrServer', CREDENTIAL_CHARSET: 'srcErrCharset', LIMIT: 'srcErrLimit', DUPLICATE: 'srcErrDuplicate' } as const)[e];
   const shown = (d: string) => { try { return decodeURI(d); } catch { return d; } };
@@ -430,6 +432,20 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
         a.addEventListener('click', async () => { await cx.approve(x.id); await render(a.id.replace('approve', 'test'), true); });
         extra.push(a);
       }
+      if (cx && x.kind === 'jellyfin' && (cs === 'needs-sign-in' || cs === 'connected' || cs === 'ready' || cs === 'failed')) {
+        const signedIn = cs !== 'needs-sign-in';
+        const sb = btn(`src-${i}-signin`, t(signedIn ? 'srcSignOut' : 'srcSignIn'));
+        sb.addEventListener('click', async () => {
+          if (signedIn) { await cx.signOut(x.id); f.status(t('srcSignedOut')); await render(sb.id, true); return; }
+          signInAbort?.abort(); const ctl = new AbortController(); signInAbort = ctl;
+          const r = await cx.jellyfinSignIn(x.id, ctl.signal);
+          if ('error' in r) { f.status(format(f.locale(), 'srcTestFail', r.error)); return; }
+          f.status(format(f.locale(), 'srcSignInCode', r.code));
+          const done = await r.done; if (signInAbort === ctl) signInAbort = null;
+          if (done.ok || done.reason !== 'CANCELLED') { f.status(done.ok ? format(f.locale(), 'srcTestOk', done.summary.movies, done.summary.series, done.summary.channels, '') : format(f.locale(), 'srcTestFail', done.reason)); if (screen === 'sources') await render(sb.id, true); }
+        });
+        extra.push(sb);
+      }
       if (cx && (cs === 'ready' || cs === 'connected' || cs === 'failed')) {
         const test = btn(`src-${i}-test`, t('srcTest'));
         test.addEventListener('click', async () => {
@@ -463,6 +479,8 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     form(t('srcAddM3u'), [mName, mUrl], 'm3u-add', () => reg.addM3u(mName.input.value, mUrl.input.value));
     const xName = field('xt-name', t('srcName')), xServer = field('xt-server', t('srcServer'), 'url'), xUser = field('xt-user', t('srcUsername')), xPass = field('xt-pass', t('srcPassword'), 'password');
     form(t('srcAddXtream'), [xName, xServer, xUser, xPass], 'xt-add', async () => { const r = await reg.addXtream(xName.input.value, xServer.input.value, xUser.input.value, xPass.input.value); xPass.input.value = ''; return r; });
+    const jName = field('jf-name', t('srcName')), jServer = field('jf-server', t('srcServer'), 'url');
+    form(t('srcAddJellyfin'), [jName, jServer], 'jf-add', () => reg.addJellyfin(jName.input.value, jServer.input.value));
     return rows;
   }
 
@@ -861,6 +879,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       if (!f.navigation.push({ screen: next, focus: null, state: { workKey: key, from } }, { screen, focus: f.focus.capture(), state: { workKey: detailsKey, from: navOf(screen) } })) return;
       detailsKey = key; detailsSeason = null; pendingRemove = null; gate = null;
     } else { f.navigation.resetTo({ screen: next, focus: null, state: {} }); detailsKey = null; gate = null; pendingRemove = null; appsState.editing = false; appsState.selected = null; }
+    if (next !== 'sources') { signInAbort?.abort(); signInAbort = null; }
     screen = next;
     // Dynamic details (bounded by the feed timeout) before the first render, so the screen is built once.
     if (next === 'details' && key && s.feed) { const mine = seq; await s.feed.details(key); if (mine !== seq || detailsKey !== key) return; }

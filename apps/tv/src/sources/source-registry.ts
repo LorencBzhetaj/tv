@@ -9,7 +9,7 @@ import { xtreamServer } from '../providers/xtream';
 import { userStreamUrl } from '../live/user-m3u';
 import type { RandomBytes } from '../util/secure-random';
 
-export type SourceKind = 'm3u' | 'xtream';
+export type SourceKind = 'm3u' | 'xtream' | 'jellyfin';
 export interface SourceDescriptor { id: string; kind: SourceKind; name: string; display: string; credentialRef: string; enabled: boolean; addedAt: string }
 export type SourceStatus = 'waiting-network' | 'disabled' | 'credential-missing' | 'ready';
 export type AddError = 'NAME' | 'URL_INVALID' | 'HTTPS_REQUIRED' | 'CREDENTIALS_IN_URL' | 'PATH_NOT_ALLOWED' | 'QUERY_NOT_ALLOWED' | 'CREDENTIAL_CHARSET' | 'LIMIT' | 'DUPLICATE';
@@ -50,6 +50,21 @@ export function createSourceRegistry(o: { kv: KeyValueStore; credentials: Creden
       if ('error' in server) return { ok: false as const, error: server.error as AddError };
       if (!SAFE_CRED.test(username) || !SAFE_CRED.test(password)) return { ok: false as const, error: 'CREDENTIAL_CHARSET' as const };
       return add('xtream', name, server.origin, JSON.stringify({ origin: server.origin, username, password }));
+    },
+    /**
+     * Jellyfin (W5): the server origin only. No password is ever typed: the access token arrives later through
+     * Quick Connect (setSecret) and sign-out removes it again.
+     */
+    async addJellyfin(rawName: string, rawServer: string) {
+      const name = cleanName(rawName); if (!name) return { ok: false as const, error: 'NAME' as const };
+      const server = xtreamServer(rawServer.trim(), o.allowPrivateHttp());
+      if ('error' in server) return { ok: false as const, error: server.error as AddError };
+      return add('jellyfin', name, server.origin, JSON.stringify({ origin: server.origin }));
+    },
+    /** Replaces a source's secret (Jellyfin token after sign-in, or without it after sign-out). */
+    async setSecret(id: string, secret: string): Promise<boolean> {
+      const s = (await load()).find(x => x.id === id); if (!s) return false;
+      await o.credentials.put(s.credentialRef, secret); return true;
     },
     async setEnabled(id: string, enabled: boolean): Promise<void> { await save((await load()).map(s => (s.id === id ? { ...s, enabled } : s))); },
     /** Removes the descriptor and its secret. */

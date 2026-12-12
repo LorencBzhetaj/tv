@@ -17,8 +17,13 @@ import { shiftGuide, type GuideResult } from '../live/xmltv';
 import { createM3uLibrary } from './m3u-library';
 import { createXtreamLibrary } from './xtream-library';
 import { xtreamServer } from '../providers/xtream';
+import { createJellyfinLibrary, jellyfinQuickConnect } from './jellyfin-library';
 
-export type ConnectStatus = 'disabled' | 'credential-missing' | 'not-in-build' | 'needs-approval' | 'ready' | 'connected' | 'failed';
+export type ConnectStatus = 'disabled' | 'credential-missing' | 'not-in-build' | 'needs-approval' | 'needs-sign-in' | 'ready' | 'connected' | 'failed';
+/** Jellyfin Quick Connect: poll every 5 s for at most 5 minutes (the code on screen expires on the server too). */
+export const QUICK_CONNECT = Object.freeze({ pollMs: 5000, maxMs: 300000 });
+interface JellyfinSecret { origin: string; token?: string; userId?: string; deviceId?: string }
+const jellyfinSecret = (s: string): JellyfinSecret | null => { try { const v = JSON.parse(s) as JellyfinSecret; return typeof v.origin === 'string' ? v : null; } catch { return null; } };
 export interface SourceSummary { movies: number; series: number; channels: number; guide: boolean }
 export type TestResult = { ok: true; summary: SourceSummary } | { ok: false; reason: string };
 export interface LiveFeed { sourceId: string; name: string; channels: Array<LibraryChannel & { url: string }>; guide: GuideResult | null }
@@ -31,18 +36,27 @@ export function createSourceConnector(o: {
   registry: SourceRegistry; credentials: CredentialStore; kv: KeyValueStore; http: LibraryHttp; catalog: CatalogTarget;
   /** API origins of this package's approved network profile (connect-src). Empty: no source is ever fetched. */
   buildOrigins: ReadonlySet<string>;
+  /** Media origins of this package (the final AVPlay check uses the same list); a connected source plays only inside it. */
+  mediaOrigins?: ReadonlySet<string>;
   allowPrivateHttp: () => boolean; nowMs: () => number;
+  /** Device id for a new Jellyfin sign-in (random, per source); and the waits between Quick Connect polls. */
+  randomId?: () => string; sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
   /** Live channels and guides of every connected source, after each change. */
   onLive?: (feeds: LiveFeed[]) => void;
   /** Library factory per kind; tests inject fixtures. Jellyfin (W5) registers its own. */
   libraries?: Partial<Record<SourceDescriptor['kind'], (d: SourceDescriptor, secret: string) => UserLibrary | null>>;
 }) {
-  const connected = new Map<string, { library: UserLibrary; summary: SourceSummary; feed: LiveFeed }>();
+  const connected = new Map<string, { library: UserLibrary; summary: SourceSummary; feed: LiveFeed; credentialRef: string }>();
   const failures = new Map<string, string>();
   const approvals = async () => new Set((await o.kv.get<string[]>(APPROVALS).catch(() => undefined)) ?? []);
   const approvalKey = (d: SourceDescriptor, origin: string) => `${d.id} ${origin}`;
   const defaults: Record<string, (d: SourceDescriptor, secret: string) => UserLibrary | null> = {
     m3u: (d, secret) => createM3uLibrary({ sourceId: d.id, playlistUrl: secret, allowPrivateHttp: o.allowPrivateHttp(), http: o.http }),
+    jellyfin: (d, secret) => {
+      const v = jellyfinSecret(secret);
+      if (!v?.token || !v.userId || !v.deviceId || v.origin !== originOf(d)) return null;
+      return createJellyfinLibrary({ sourceId: d.id, name: d.name, credentialRef: d.credentialRef, origin: v.origin, client: { deviceId: v.deviceId, version: '1' }, session: { token: v.token, userId: v.userId }, http: o.http });
+    },
     xtream: (d, secret) => {
       let v: { origin?: unknown; username?: unknown; password?: unknown };
       try { v = JSON.parse(secret) as typeof v; } catch { return null; }
@@ -62,7 +76,9 @@ export function createSourceConnector(o: {
     const origin = originOf(d);
     if (!origin || !o.buildOrigins.has(origin)) return 'not-in-build';
     if (!(await approvals()).has(approvalKey(d, origin))) return 'needs-approval';
-    if (!(await o.credentials.get(d.credentialRef).catch(() => null))) return 'credential-missing';
+    const secret = await o.credentials.get(d.credentialRef).catch(() => null);
+    if (!secret) return 'credential-missing';
+    if (d.kind === 'jellyfin' && !jellyfinSecret(secret)?.token) return 'needs-sign-in';
     if (connected.has(d.id)) return 'connected';
     return failures.has(d.id) ? 'failed' : 'ready';
   }
@@ -107,7 +123,7 @@ export function createSourceConnector(o: {
       try {
         const x = await loadAll(r.d, r.library);
         o.catalog.attachUser(r.d.id, x.loaded.part, k => r.library.candidates(k));
-        connected.set(r.d.id, { library: r.library, summary: x.summary, feed: { sourceId: r.d.id, name: r.d.name, channels: x.channels, guide: x.guide } });
+        connected.set(r.d.id, { library: r.library, summary: x.summary, feed: { sourceId: r.d.id, name: r.d.name, channels: x.channels, guide: x.guide }, credentialRef: r.d.credentialRef });
         failures.delete(r.d.id); pushLive();
         return { ok: true, summary: x.summary };
       } catch (e) { failures.set(r.d.id, reasonOf(e)); return { ok: false, reason: reasonOf(e) }; }
@@ -124,9 +140,43 @@ export function createSourceConnector(o: {
       const c = connected.get(id); if (!c) return;
       try { o.catalog.addUserEpisodes(id, await c.library.episodes(series)); } catch { /* The series keeps what it had. */ }
     },
+    /**
+     * Jellyfin sign-in (W5): only for a server this package lists and the owner allowed. Returns the code to show;
+     * `done` resolves once the owner approved it in Jellyfin (token saved, library connected), or with a reason.
+     * No password is typed on the TV. Cancel with the signal (Back).
+     */
+    async jellyfinSignIn(id: string, signal: AbortSignal): Promise<{ code: string; done: Promise<TestResult> } | { error: string }> {
+      const d = await find(id); if (!d || d.kind !== 'jellyfin') return { error: 'UNKNOWN' };
+      const st = await status(d); if (st !== 'needs-sign-in' && st !== 'ready' && st !== 'failed') return { error: st.toUpperCase().replace(/-/g, '_') };
+      const origin = originOf(d)!, deviceId = o.randomId?.() ?? '';
+      if (!/^[A-Za-z0-9]{8,64}$/.test(deviceId)) return { error: 'NO_RANDOM' };
+      const qc = jellyfinQuickConnect({ origin, client: { deviceId, version: '1' }, http: o.http });
+      let begun: { code: string; secret: string };
+      try { begun = await qc.begin(); } catch (e) { return { error: reasonOf(e) }; }
+      const sleep = o.sleep ?? ((ms: number, sig: AbortSignal) => new Promise<void>(r => { const t = setTimeout(r, ms); sig.addEventListener('abort', () => { clearTimeout(t); r(); }, { once: true }); }));
+      const done = (async (): Promise<TestResult> => {
+        for (let waited = 0; waited < QUICK_CONNECT.maxMs && !signal.aborted; waited += QUICK_CONNECT.pollMs) {
+          await sleep(QUICK_CONNECT.pollMs, signal); if (signal.aborted) break;
+          let session; try { session = await qc.poll(begun.secret); } catch (e) { return { ok: false, reason: reasonOf(e) }; }
+          if (!session) continue;
+          await o.registry.setSecret(id, JSON.stringify({ origin, token: session.token, userId: session.userId, deviceId }));
+          return this.connect(id);
+        }
+        return { ok: false, reason: signal.aborted ? 'CANCELLED' : 'EXPIRED' };
+      })();
+      return { code: begun.code, done };
+    },
+    /** Jellyfin sign-out: the token is deleted from the credential store; the server stays listed. */
+    async signOut(id: string): Promise<void> {
+      const d = await find(id); if (!d || d.kind !== 'jellyfin') return;
+      this.disconnect(id); await o.registry.setSecret(id, JSON.stringify({ origin: originOf(d) }));
+    },
     /** Guide time offset for one source, in minutes (applied on the next connect). */
     async setGuideOffset(id: string, minutes: number): Promise<void> { await o.kv.put(`${OFFSETS}/${id}`, Number.isInteger(minutes) ? Math.max(-840, Math.min(840, minutes)) : 0); },
     summary: (id: string) => connected.get(id)?.summary ?? null,
+    /** Source gate state (resolver/gate.ts): only a connected source is known, and only this package's media origins are approved. */
+    userSource: (providerId: string) => (connected.has(providerId) ? { enabled: true, approvedOrigins: o.mediaOrigins ?? new Set<string>(), allowPrivateHttp: false } : null),
+    credentialAvailable: (ref: string) => [...connected.values()].some(c => c.credentialRef === ref),
     failure: (id: string) => failures.get(id) ?? null,
   };
 }
