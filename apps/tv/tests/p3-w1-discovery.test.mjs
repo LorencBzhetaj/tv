@@ -76,3 +76,19 @@ test('W1: an adapter that differs from its configured record is rejected (AC-PRV
   assert.throws(() => e.register(desc('p'), { resolve: async () => [] }, desc('p', { formats: ['mp4'] })), /DESCRIPTOR_MISMATCH/);
   assert.throws(() => e.register(desc('p', { capabilities: ['resolve', 'search'] }), { resolve: async () => [] }, desc('p', { capabilities: ['resolve', 'search'] })), /CAPABILITY_NOT_IMPLEMENTED/);
 });
+
+test('W1: Back while source health loads (TV 2026-12-12, Back at 0 ms): the player never opens', async () => {
+  const clock = fakeClock(); const mock = strictAvPlay(clock, {});
+  const controller = player.createSessionController(mock.av, { scheduler: clock });
+  const catalog = svc.createCatalogService([svc.localClips([{ id: 'clip', title: 'Clip', description: '', year: 2026, genres: [], uri: 'media/clip.mp4' }])]);
+  const stores = createStores(new MemoryStore());
+  const slow = stores.health.get.bind(stores.health);
+  stores.health.get = async id => { await new Promise(r => setTimeout(r, 60)); return slow(id); };
+  const engine = m.createPlaybackEngine({ controller, catalog, stores, profileId: () => 'default', nowMs: clock.now, discover: async k => catalog.candidates(k) });
+  const p = engine.play(catalog.entries[0].workKey, 0);
+  await new Promise(r => setTimeout(r, 20));
+  const stopped = engine.stop();
+  await new Promise(r => setTimeout(r, 150)); await run(clock, mock, 5000);
+  assert.equal((await p).message, 'CANCELLED'); assert.equal(await stopped, 'released');
+  assert.equal(mock.calls.filter(c => c.startsWith('open')).length, 0, 'no native open after Back');
+});

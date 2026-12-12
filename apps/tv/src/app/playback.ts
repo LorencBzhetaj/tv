@@ -89,6 +89,8 @@ export function createPlaybackEngine(o: {
       const ids = list.map(c => c.stableSourceId);
       healthCache = new Map(await Promise.all(ids.map(async id => [id, await o.stores.health.get(id).catch(() => undefined)] as const)).then(xs => xs.filter((x): x is readonly [string, SourceHealth] => !!x[1])));
       intel = await loadIntel(k, ids);
+      // Back while health and learning loaded (TV acceptance 2026-12-12, Back at 0 ms): nothing may open afterwards.
+      if (mine !== epoch) return [];
       return list;
     },
     // Lane A needs the build's origin list; Lane B needs the user's own approval of that source (in gateCandidate).
