@@ -1,0 +1,50 @@
+--- subtitles 2026-12-12T12:34:16.687Z
+{
+ "start": {
+  "label": "Continue 03:45",
+  "ok": true,
+  "ms": 4355,
+  "opens": [
+   "8533ea43-4271-4a57-9694-e9d0b35e1aa1-800.mp4"
+  ],
+  "hosts": [
+   "video.blender.org"
+  ],
+  "status": "Preparing…"
+ },
+ "info": [
+  "AUDIO {\"language\":\"und\",\"channels\":\"2\",\"sample_rate\":\"44100\",\"bit_rate\":\"125588\",\"fourCC\":\"audio/mpeg\"}",
+  "VIDEO {\"fourCC\":\"video/x-h264\",\"Width\":\"1920\",\"Height\":\"800\",\"Bit_rate\":\"2567590\"}"
+ ],
+ "enabled": true,
+ "off": "Subtitles: Off",
+ "on": "Subtitles: en",
+ "seen": [
+  {
+   "t": 237506,
+   "c": "She is your passion!"
+  },
+  {
+   "t": 240525,
+   "c": "Be tender to her."
+  },
+  {
+   "t": 242036,
+   "c": "Be honest! Eh- be tender."
+  },
+  {
+   "t": 245477,
+   "c": "Remind her what love is."
+  }
+ ],
+ "offAgain": [
+  "Subtitles: de",
+  ""
+ ],
+ "stop": {
+  "ok": true,
+  "ms": 284,
+  "native": "NONE"
+ },
+ "pass": true
+}

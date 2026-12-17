@@ -1,0 +1,33 @@
+--- fallback 2026-12-12T12:56:49.026Z
+{
+ "start": {
+  "ok": true,
+  "ms": 8227
+ },
+ "statuses": [
+  "Preparing…",
+  "Trying source 2 of 3…"
+ ],
+ "opens": [
+  "lori-missing-file.mov",
+  "cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5-720.mp4"
+ ],
+ "hosts": [
+  "download.blender.org",
+  "video.blender.org"
+ ],
+ "at": {
+  "state": "PLAYING",
+  "t": 217914
+ },
+ "info": [
+  "AUDIO {\"language\":\"und\",\"channels\":\"2\",\"sample_rate\":\"44100\",\"bit_rate\":\"125588\",\"fourCC\":\"audio/mpeg\"}",
+  "VIDEO {\"fourCC\":\"video/x-h264\",\"Width\":\"1280\",\"Height\":\"720\",\"Bit_rate\":\"1301898\"}"
+ ],
+ "stop": {
+  "ok": true,
+  "ms": 209,
+  "native": "NONE"
+ },
+ "pass": true
+}

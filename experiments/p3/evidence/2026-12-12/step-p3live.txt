@@ -1,0 +1,40 @@
+--- p3live 2026-12-12T13:26:24.221Z
+{
+ "fixture": [
+  {
+   "id": "live-ch-3",
+   "name": "AL| Fixture Kanal 1",
+   "info": "Now: Fixture Kanal 1 fixture hour 2 (14:00–15:00) · Next: Fixture Kanal 1 fixture hour 3",
+   "unavailable": false
+  },
+  {
+   "id": "live-ch-4",
+   "name": "AL| Fixture Kanal 2",
+   "info": "Now: Fixture Kanal 2 fixture hour 2 (14:00–15:00) · Next: Fixture Kanal 2 fixture hour 3",
+   "unavailable": false
+  },
+  {
+   "id": "live-ch-5",
+   "name": "Fixture Unapproved Server",
+   "info": "Not available · No guide information",
+   "unavailable": true
+  },
+  {
+   "id": "live-ch-6",
+   "name": "Fixture Xtream Channel",
+   "info": "Not available · Now: Fixture Kanal 1 fixture hour 2 (14:00–15:00) · Next: Fixture Kanal 1 fixture hour 3",
+   "unavailable": true
+  }
+ ],
+ "play": {
+  "ok": true,
+  "ms": 2316
+ },
+ "title": "4 AL| Fixture Kanal 1 · Fixture Kanal 1 fixture hour 2",
+ "stop": {
+  "ok": true,
+  "ms": 0,
+  "native": "NONE"
+ },
+ "pass": true
+}

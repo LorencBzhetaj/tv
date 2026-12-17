@@ -1,0 +1,1 @@
+"{\"switch\":\"Add-ons: Off\",\"row\":[\"Fixture add-on · https://addon.fixture.lori.test · add-ons off\"],\"addonReqs\":23}"

@@ -1,0 +1,16 @@
+--- p3isolation 2026-12-12T13:24:35.358Z
+{
+ "wrong": "Test failed: UNAUTHORIZED",
+ "rows": [
+  "Fixture M3U · M3U · https://m3u.fixture.lori.test/list.m3u?token=<redacted> · connected",
+  "Fixture Xtream · Xtream · https://xtream.fixture.lori.test · connected",
+  "Fixture Jellyfin · Jellyfin · https://jellyfin.fixture.lori.test · connected",
+  "Wrong token · M3U · https://m3u.fixture.lori.test/other.m3u?token=<redacted> · could not load: UNAUTHORIZED"
+ ],
+ "others": [
+  "Fixture M3U · M3U · https://m3u.fixture.lori.test/list.m3u?token=<redacted> · connected",
+  "Fixture Xtream · Xtream · https://xtream.fixture.lori.test · connected",
+  "Fixture Jellyfin · Jellyfin · https://jellyfin.fixture.lori.test · connected"
+ ],
+ "pass": true
+}

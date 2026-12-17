@@ -1,0 +1,33 @@
+--- fallback 2026-12-12T12:35:05.447Z
+{
+ "start": {
+  "ok": true,
+  "ms": 8356
+ },
+ "statuses": [
+  "Preparing…",
+  "Trying source 2 of 3…"
+ ],
+ "opens": [
+  "lori-missing-file.mov",
+  "elephantsdream-1024-h264-st-aac.mov"
+ ],
+ "hosts": [
+  "video.blender.org",
+  "download.blender.org"
+ ],
+ "at": {
+  "state": "PLAYING",
+  "t": 154517
+ },
+ "info": [
+  "AUDIO {\"language\":\"eng\",\"channels\":\"2\",\"sample_rate\":\"48000\",\"bit_rate\":\"192165\",\"fourCC\":\"audio/mpeg\"}",
+  "VIDEO {\"fourCC\":\"video/x-h264\",\"Width\":\"1024\",\"Height\":\"576\",\"Bit_rate\":\"3798310\"}"
+ ],
+ "stop": {
+  "ok": true,
+  "ms": 434,
+  "native": "NONE"
+ },
+ "pass": true
+}

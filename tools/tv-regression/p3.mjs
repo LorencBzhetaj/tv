@@ -16,10 +16,10 @@ const log = () => (window.__loriFixtures ? window.__loriFixtures.log : null);
 const text = id => (H.$(id) ? H.$(id).textContent : null);
 const sources = async () => { await H.go('settings'); H.$('settings-sources').click(); await H.waitFor(() => H.$('m3u-name'), 5000, 50); await H.sleep(300); };
 const rows = () => [...document.querySelectorAll('[id^="src-"][id$="-toggle"]')].map(b => b.textContent);
-const fill = async (pairs, submit) => { for (const [id, v] of pairs) { H.$(id).value = v; } H.$(submit).click(); await H.sleep(900); };
+const fill = async (pairs, submit) => { await H.waitFor(() => pairs.every(([id]) => H.$(id)) && H.$(submit), 8000, 100); await H.sleep(300); for (const [id, v] of pairs) { H.$(id).value = v; } H.$(submit).click(); await H.sleep(1500); await H.waitFor(() => H.$(submit), 8000, 100); };
 const idxOf = name => rows().findIndex(r => r.startsWith(name + ' ·'));
-const click = async (id, wait = 900) => { const b = H.$(id); if (!b) return false; b.click(); await H.sleep(wait); return true; };
-const status = () => (document.querySelector('#frame-status, .frame-status, [role="status"]') || {}).textContent || '';
+const click = async (id, wait = 900) => { await H.waitFor(() => H.$(id), 8000, 100); const b = H.$(id); if (!b) return false; b.click(); await H.sleep(wait); await H.waitFor(() => H.$('m3u-add'), 8000, 100); return true; };
+const status = () => (H.$('frame-status') || {}).textContent || '';
 const titles = () => [...document.querySelectorAll('[id^="grid-movies-"]')].map(n => (n.children[1] ? n.children[1].textContent : n.textContent));
 `;
 const T = {
@@ -46,6 +46,19 @@ const T = {
     await click('addon-0-approve'); await click('addon-0-use', 1500); r.addonStatus = status();
     r.shown = document.getElementById('frame-screen').innerText.includes(TV.xtreamPassword) || document.getElementById('frame-screen').innerText.includes('fixture-token-0001');
     r.pass = r.steps.every(s => /connected|lidhur/.test(s.row)) && /in use|përdorim/.test(r.addonStatus) && !r.shown; return r;`,
+  // Step 4 (part 2): Test source per connected source, then the add-on: disclosure, explicit second press, allow, use.
+  p3addon: `
+    const r = { tests: [] }; await sources();
+    for (const name of ['Fixture M3U', 'Fixture Xtream', 'Fixture Jellyfin']) { H.$('frame-status').textContent = ''; await click('src-' + idxOf(name) + '-test', 300); await H.waitFor(() => status(), 8000, 100); r.tests.push([name, status()]); }
+    if (!H.$('addon-0-remove')) await fill([['addon-name', 'Fixture add-on'], ['addon-url', TV.addonManifest]], 'addon-add');
+    r.listed = (document.querySelector('[id^="addon-0"]') || {}).id; r.addonRow = [...document.querySelectorAll('.source-row')].map(x => x.textContent).filter(x => /Fixture add-on/.test(x));
+    r.first = text('addons-switch'); await click('addons-switch'); await H.waitFor(() => /understand|kuptoj/.test(text('addons-switch') || ''), 8000, 100);
+    r.confirm = text('addons-switch'); r.disclosure = (document.querySelector('.addon-disclosure') || {}).textContent;
+    await click('addons-switch'); await H.waitFor(() => /: On|Aktive/.test(text('addons-switch') || ''), 8000, 100); r.on = text('addons-switch');
+    await click('addon-0-approve'); H.$('frame-status').textContent = ''; await click('addon-0-use', 300); await H.waitFor(() => status(), 8000, 100); r.use = status();
+    r.addonRowAfter = [...document.querySelectorAll('.source-row')].map(x => x.textContent).filter(x => /Fixture add-on/.test(x));
+    r.screenSecrets = ['fixture-only-0001', 'fixture-token-0001', 'fixture-0001'].filter(x => document.body.innerText.includes(x));
+    r.pass = r.tests.every(([, t]) => /Works/.test(t)) && /IMDb/.test(r.disclosure || '') && /IP/.test(r.disclosure || '') && /understand/.test(r.confirm || '') && /in use/.test(r.use) && !r.screenSecrets.length; return r;`,
   // Step 5: one tile per film; "Not the same title" separates a title-linked source.
   p3tiles: `
     await H.go('movies'); const all = titles(), count = t => all.filter(x => x.replace(/ \\(\\d{4}\\)$/, '') === t).length;
@@ -111,6 +124,14 @@ const T = {
       if (s.ok) { await ready(); x.size = size(); const t = H.nat().t, p = performance.now(); await H.sleep(20000); x.rate = Math.round((H.nat().t - t) / (performance.now() - p) * 100) / 100; const a = H.nat().t; await btn('player-forward10', 0); x.seek = (await H.waitFor(() => H.nat().t - a > 5000, 20000, 50)).ok; }
       if (H.playerOpen()) await stop(); r.runs.push(x); await H.sleep(500); }
     r.pass = r.runs.every(x => x.ok && x.rate > 0.93 && x.rate < 1.07 && x.seek); return r;`,
+  // Diagnostic (2026-12-12): Tears of Steel at 720p with download.blender.org made to fail; logs every fetch the media check makes.
+  p3tosdebug: `
+    const r = { fetches: [] }; const f0 = window.fetch; window.fetch = async (u, i) => { const t = performance.now(); try { const res = await f0(u, i); r.fetches.push([String(u).split('/').pop(), res.status, res.headers.get('content-type'), Math.round(performance.now() - t)]); return res; } catch (e) { r.fetches.push([String(u).split('/').pop(), 'ERR ' + (e && e.name), Math.round(performance.now() - t)]); throw e; } };
+    await setQuality('720'); const real = []; N.rewrite = u => { real.push(u.split('/').pop()); return u.includes('//download.blender.org/') ? u.replace(/[^/]+$/, 'lori-missing-file.mp4') : u; };
+    try { await H.openDetails('Tears of Steel'); H.$('details-primary').focus(); await H.press('ok', 1, 0); const st = []; const w = setInterval(() => { const x = H.pstatus(); if (x && st.at(-1) !== x) st.push(x); }, 50);
+      await H.waitFor(() => (H.nat().state === 'PLAYING' && H.nat().t > 500) || /No source/.test(H.pstatus() || ''), 60000, 50); clearInterval(w); r.statuses = st; r.state = H.nat().state; if (H.playerOpen()) await stop(); }
+    finally { N.rewrite = null; window.fetch = f0; await setQuality('auto'); }
+    r.real = real; return r;`,
   // Cleanup: remove the fixture sources and the add-on (their secrets leave the credential store).
   p3cleanup: `
     await sources(); const r = { before: rows() };

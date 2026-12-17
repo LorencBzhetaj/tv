@@ -1,0 +1,31 @@
+--- p3addon 2026-12-12T13:22:35.305Z
+{
+ "tests": [
+  [
+   "Fixture M3U",
+   "Works: 0 films, 0 series, 3 channels"
+  ],
+  [
+   "Fixture Xtream",
+   "Works: 4 films, 0 series, 1 channels, with TV guide"
+  ],
+  [
+   "Fixture Jellyfin",
+   "Works: 2 films, 0 series, 0 channels"
+  ]
+ ],
+ "listed": "addon-0-remove",
+ "addonRow": [
+  "Fixture add-on · https://addon.fixture.lori.test · in use"
+ ],
+ "first": "Add-ons: On",
+ "confirm": "Add-ons: Off",
+ "disclosure": "Before you turn add-ons on: each time you press Play on a film LORI can name by its IMDb id, every add-on you use is asked for that film, even when LORI can play it itself. The add-on therefore learns which film you are about to watch, when, and your TV’s public IP address. It never receives your profile, progress, searches or other sources.",
+ "on": "I understand: turn add-ons on",
+ "use": "",
+ "addonRowAfter": [
+  "Fixture add-on · https://addon.fixture.lori.test · add-ons off"
+ ],
+ "screenSecrets": [],
+ "pass": false
+}

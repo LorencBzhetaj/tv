@@ -1,0 +1,13 @@
+--- tmdb 2026-12-12T13:04:25.052Z
+{
+ "text": "Data sources\n\nThis application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.\n\nWhere to Watch test data (fictional, LORI Dev only).",
+ "logo": [
+  true,
+  300,
+  180
+ ],
+ "posters": 106,
+ "loaded": 106,
+ "footer": "LORI TV Dev · Approved online titles and test content",
+ "pass": true
+}

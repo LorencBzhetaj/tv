@@ -1,0 +1,57 @@
+--- controls 2026-12-12T12:54:46.145Z
+{
+ "start": {
+  "label": "Continue 02:29",
+  "ok": true,
+  "ms": 3977,
+  "opens": [
+   "elephantsdream-1024-h264-st-aac.mov"
+  ],
+  "hosts": [
+   "download.blender.org"
+  ],
+  "status": "Preparing…"
+ },
+ "fwd": [
+  {
+   "from": 155853,
+   "to": 166784,
+   "ms": 9,
+   "ok": true
+  },
+  {
+   "from": 166784,
+   "to": 176784,
+   "ms": 2,
+   "ok": true
+  }
+ ],
+ "back": {
+  "from": 177536,
+  "to": 167541,
+  "ms": 3,
+  "ok": true
+ },
+ "pause": {
+  "p": {
+   "state": "PAUSED",
+   "t": 168994
+  },
+  "q": {
+   "state": "PAUSED",
+   "t": 168994
+  }
+ },
+ "resumed": {
+  "state": "PLAYING",
+  "t": 171843
+ },
+ "audioDisabled": true,
+ "at": 171844,
+ "stop": {
+  "ok": true,
+  "ms": 411,
+  "native": "NONE"
+ },
+ "pass": true
+}

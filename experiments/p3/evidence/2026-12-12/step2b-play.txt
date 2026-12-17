@@ -1,0 +1,31 @@
+--- play 2026-12-12T12:55:12.870Z
+{
+ "start": {
+  "label": "Continue 02:41",
+  "ok": true,
+  "ms": 2265,
+  "opens": [
+   "elephantsdream-1024-h264-st-aac.mov"
+  ],
+  "hosts": [
+   "download.blender.org"
+  ],
+  "status": "Preparing…"
+ },
+ "info": [
+  "AUDIO {\"language\":\"eng\",\"channels\":\"2\",\"sample_rate\":\"48000\",\"bit_rate\":\"192165\",\"fourCC\":\"audio/mpeg\"}",
+  "VIDEO {\"fourCC\":\"video/x-h264\",\"Width\":\"1024\",\"Height\":\"576\",\"Bit_rate\":\"3798310\"}"
+ ],
+ "ready": {
+  "ok": true,
+  "ms": 2995
+ },
+ "advanced": 5003,
+ "stop": {
+  "ok": true,
+  "ms": 230,
+  "native": "NONE"
+ },
+ "details": "No artwork\nElephants Dream\n\n2006 · Animation · Science Fiction\n\nBlender Foundation / Netherlands Media Art Institute open movie. Licence: Creative Commons Attribution 2.5 (creativecommons.org/licenses/by/2.5). (c) copyright 2006, Blender Foundation / Netherlands Media Art Institute / www.elephantsdream.org.\n\nContinue 02:41\nAdd to Watchlist\nSources (4)",
+ "pass": true
+}

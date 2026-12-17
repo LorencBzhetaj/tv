@@ -1,0 +1,54 @@
+--- cancel 2026-12-12T12:34:35.179Z
+{
+ "runs": [
+  {
+   "d": 0,
+   "s": "NONE",
+   "closed": true,
+   "ms": 0,
+   "after": "READY",
+   "open": false
+  },
+  {
+   "d": 100,
+   "s": "PLAYING",
+   "closed": true,
+   "ms": 0,
+   "after": "NONE",
+   "open": false
+  },
+  {
+   "d": 400,
+   "s": "IDLE",
+   "closed": true,
+   "ms": 0,
+   "after": "NONE",
+   "open": false
+  },
+  {
+   "d": 900,
+   "s": "IDLE",
+   "closed": true,
+   "ms": 0,
+   "after": "NONE",
+   "open": false
+  },
+  {
+   "d": 1500,
+   "s": "READY",
+   "closed": true,
+   "ms": 0,
+   "after": "NONE",
+   "open": false
+  },
+  {
+   "d": 3000,
+   "s": "PLAYING",
+   "closed": true,
+   "ms": 263,
+   "after": "NONE",
+   "open": false
+  }
+ ],
+ "pass": false
+}

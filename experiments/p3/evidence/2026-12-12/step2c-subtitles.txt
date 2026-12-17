@@ -1,0 +1,50 @@
+--- subtitles 2026-12-12T13:13:01.975Z
+{
+ "start": {
+  "label": "Continue 04:21",
+  "ok": true,
+  "ms": 2900,
+  "opens": [
+   "8533ea43-4271-4a57-9694-e9d0b35e1aa1-800.mp4"
+  ],
+  "hosts": [
+   "video.blender.org"
+  ],
+  "status": "Preparing…"
+ },
+ "info": [
+  "AUDIO {\"language\":\"und\",\"channels\":\"2\",\"sample_rate\":\"44100\",\"bit_rate\":\"125588\",\"fourCC\":\"audio/mpeg\"}",
+  "VIDEO {\"fourCC\":\"video/x-h264\",\"Width\":\"1920\",\"Height\":\"800\",\"Bit_rate\":\"2567590\"}"
+ ],
+ "enabled": true,
+ "off": "Subtitles: Off",
+ "on": "Subtitles: en",
+ "seen": [
+  {
+   "t": 292164,
+   "c": "...and, action!"
+  },
+  {
+   "t": 296694,
+   "c": "Memory overwrite in progress!"
+  },
+  {
+   "t": 299214,
+   "c": "You're a jerk, Thom!"
+  },
+  {
+   "t": 302642,
+   "c": "Ohp- Sorry! Sorry."
+  }
+ ],
+ "offAgain": [
+  "Subtitles: de",
+  ""
+ ],
+ "stop": {
+  "ok": true,
+  "ms": 225,
+  "native": "NONE"
+ },
+ "pass": true
+}

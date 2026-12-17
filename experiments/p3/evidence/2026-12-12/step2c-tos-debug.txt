@@ -1,0 +1,26 @@
+--- p3tosdebug 2026-12-12T13:11:51.646Z
+{
+ "fetches": [
+  [
+   "tears_of_steel_720p.mov",
+   206,
+   "video/quicktime",
+   82
+  ],
+  [
+   "8533ea43-4271-4a57-9694-e9d0b35e1aa1-720.mp4",
+   206,
+   "video/mp4",
+   7647
+  ]
+ ],
+ "statuses": [
+  "Preparing…",
+  "Trying source 2 of 2…"
+ ],
+ "state": "PLAYING",
+ "real": [
+  "tears_of_steel_720p.mov",
+  "8533ea43-4271-4a57-9694-e9d0b35e1aa1-720.mp4"
+ ]
+}

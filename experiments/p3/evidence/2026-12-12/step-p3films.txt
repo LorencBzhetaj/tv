@@ -1,0 +1,78 @@
+--- p3films 2026-12-12T13:18:11.250Z
+{
+ "runs": [
+  {
+   "title": "Cosmos Laundromat: First Cycle",
+   "ok": true,
+   "ms": 1695,
+   "opens": [
+    "f507dfdc-e73e-45a4-9778-d758cbe1ce96-804.mp4"
+   ],
+   "status": "Preparing…",
+   "size": "AUDIO {\"language\":\"und\",\"channels\":\"2\",\"sample_rate\":\"44100\",\"bit_rate\":\"125588\",\"fourCC\":\"audio/mpeg\"},VIDEO {\"fourCC\":\"video/x-h264\",\"Width\":\"1920\",\"Height\":\"804\",\"Bit_rate\":\"2383334\"}",
+   "rate": 1,
+   "seek": true
+  },
+  {
+   "title": "Spring",
+   "ok": true,
+   "ms": 2459,
+   "opens": [
+    "3d95fb3d-c866-42c8-9db1-fe82f48ccb95-804.mp4"
+   ],
+   "status": "Preparing…",
+   "size": "AUDIO {\"language\":\"und\",\"channels\":\"2\",\"sample_rate\":\"44100\",\"bit_rate\":\"128002\",\"fourCC\":\"audio/mpeg\"},VIDEO {\"fourCC\":\"video/x-h264\",\"Width\":\"1920\",\"Height\":\"804\",\"Bit_rate\":\"1769159\"}",
+   "rate": 1,
+   "seek": true
+  },
+  {
+   "title": "Charge",
+   "ok": true,
+   "ms": 1774,
+   "opens": [
+    "01d4421b-55f7-4349-bb6c-b8aa3053ffe4-1080.mp4"
+   ],
+   "status": "Preparing…",
+   "size": "AUDIO {\"language\":\"und\",\"channels\":\"2\",\"sample_rate\":\"48000\",\"bit_rate\":\"196257\",\"fourCC\":\"audio/mpeg\"},VIDEO {\"fourCC\":\"video/x-h264\",\"Width\":\"2580\",\"Height\":\"1080\",\"Bit_rate\":\"2863070\"}",
+   "rate": 1,
+   "seek": true
+  },
+  {
+   "title": "WING IT!",
+   "ok": true,
+   "ms": 2372,
+   "opens": [
+    "9178581e-4d24-4a67-adf2-a30eadfaf32f-1080.mp4"
+   ],
+   "status": "Preparing…",
+   "size": "AUDIO {\"language\":\"und\",\"channels\":\"2\",\"sample_rate\":\"48000\",\"bit_rate\":\"130693\",\"fourCC\":\"audio/mpeg\"},VIDEO {\"fourCC\":\"video/x-h264\",\"Width\":\"1920\",\"Height\":\"1080\",\"Bit_rate\":\"7481551\"}",
+   "rate": 1,
+   "seek": true
+  },
+  {
+   "title": "Glass Half",
+   "ok": true,
+   "ms": 1769,
+   "opens": [
+    "64222c8a-c4c7-4b3b-9850-7fb2078edcf6-1080.mp4"
+   ],
+   "status": "Preparing…",
+   "size": "AUDIO {\"language\":\"und\",\"channels\":\"2\",\"sample_rate\":\"44100\",\"bit_rate\":\"125595\",\"fourCC\":\"audio/mpeg\"},VIDEO {\"fourCC\":\"video/x-h264\",\"Width\":\"1920\",\"Height\":\"1080\",\"Bit_rate\":\"1602123\"}",
+   "rate": 1,
+   "seek": true
+  },
+  {
+   "title": "Caminandes 3: Llamigos",
+   "ok": true,
+   "ms": 1611,
+   "opens": [
+    "23f3ef79-15dc-44c5-aa45-cf92e78a4509-1080.mp4"
+   ],
+   "status": "Preparing…",
+   "size": "AUDIO {\"language\":\"und\",\"channels\":\"2\",\"sample_rate\":\"44100\",\"bit_rate\":\"130151\",\"fourCC\":\"audio/mpeg\"},VIDEO {\"fourCC\":\"video/x-h264\",\"Width\":\"1920\",\"Height\":\"1080\",\"Bit_rate\":\"2580051\"}",
+   "rate": 1,
+   "seek": true
+  }
+ ],
+ "pass": true
+}

@@ -1,0 +1,8 @@
+--- p3boot 2026-12-12T12:33:02.336Z
+{
+ "notice": "[Test] SIMULATED provider data. Used by host tests and by Dev builds made with --provider-fixtures. Not a real provider; nothing here is an account, and no request ever leaves the app for these origins. Media addresses point only at the package 2 approved origins (CC-licensed Blender films).",
+ "log": 0,
+ "rows": [],
+ "addons": "Add-ons: Off",
+ "disclosure": true
+}

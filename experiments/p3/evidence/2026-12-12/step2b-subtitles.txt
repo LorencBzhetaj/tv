@@ -1,0 +1,42 @@
+--- subtitles 2026-12-12T12:55:54.937Z
+{
+ "start": {
+  "label": "Continue 03:55",
+  "ok": true,
+  "ms": 3117,
+  "opens": [
+   "8533ea43-4271-4a57-9694-e9d0b35e1aa1-800.mp4"
+  ],
+  "hosts": [
+   "video.blender.org"
+  ],
+  "status": "Preparing…"
+ },
+ "info": [
+  "AUDIO {\"language\":\"und\",\"channels\":\"2\",\"sample_rate\":\"44100\",\"bit_rate\":\"125588\",\"fourCC\":\"audio/mpeg\"}",
+  "VIDEO {\"fourCC\":\"video/x-h264\",\"Width\":\"1920\",\"Height\":\"800\",\"Bit_rate\":\"2567590\"}"
+ ],
+ "enabled": true,
+ "off": "Subtitles: Off",
+ "on": "Subtitles: en",
+ "seen": [
+  {
+   "t": 242240,
+   "c": "Be honest! Eh- be tender."
+  },
+  {
+   "t": 245260,
+   "c": "Remind her what love is."
+  }
+ ],
+ "offAgain": [
+  "Subtitles: Off",
+  ""
+ ],
+ "stop": {
+  "ok": true,
+  "ms": 0,
+  "native": "NONE"
+ },
+ "pass": false
+}

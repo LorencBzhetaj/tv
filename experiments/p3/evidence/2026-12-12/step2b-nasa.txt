@@ -1,0 +1,34 @@
+--- nasa 2026-12-12T13:04:06.278Z
+{
+ "start": {
+  "label": "Play",
+  "ok": true,
+  "ms": 7556,
+  "opens": [
+   "KSC-20090716-MH-NAS01-0001-Apollo_11_Restored_Moonwalk-HM_795~orig.mp4"
+  ],
+  "hosts": [
+   "images-assets.nasa.gov"
+  ],
+  "status": "Preparing…"
+ },
+ "info": [
+  "AUDIO {\"language\":\"eng\",\"channels\":\"2\",\"sample_rate\":\"48000\",\"bit_rate\":\"317375\",\"fourCC\":\"audio/mpeg\"}",
+  "VIDEO {\"fourCC\":\"video/x-h264\",\"Width\":\"1280\",\"Height\":\"720\",\"Bit_rate\":\"10804546\"}"
+ ],
+ "ready": {
+  "ok": true,
+  "ms": 2515
+ },
+ "advanced": 5005,
+ "seek": {
+  "ok": true,
+  "ms": 2
+ },
+ "stop": {
+  "ok": true,
+  "ms": 0,
+  "native": "NONE"
+ },
+ "pass": true
+}

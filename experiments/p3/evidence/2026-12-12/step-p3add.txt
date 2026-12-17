@@ -1,0 +1,34 @@
+--- p3add 2026-12-12T13:21:27.553Z
+{
+ "steps": [
+  {
+   "name": "Fixture M3U",
+   "tested": "Preferences could not be saved. Changes apply for this session.",
+   "connected": "Preferences could not be saved. Changes apply for this session.",
+   "row": "Fixture M3U · M3U · https://m3u.fixture.lori.test/list.m3u?token=<redacted> · connected"
+  },
+  {
+   "name": "Fixture Xtream",
+   "tested": "Preferences could not be saved. Changes apply for this session.",
+   "connected": "Preferences could not be saved. Changes apply for this session.",
+   "row": "Fixture Xtream · Xtream · https://xtream.fixture.lori.test · connected"
+  },
+  {
+   "name": "Fixture Jellyfin",
+   "signin": "Preferences could not be saved. Changes apply for this session.",
+   "row": "Fixture Jellyfin · Jellyfin · https://jellyfin.fixture.lori.test · connected"
+  }
+ ],
+ "added": [
+  "Fixture M3U · M3U · https://m3u.fixture.lori.test/list.m3u?token=<redacted> · waiting for your permission",
+  "Fixture Xtream · Xtream · https://xtream.fixture.lori.test · waiting for your permission",
+  "Fixture Jellyfin · Jellyfin · https://jellyfin.fixture.lori.test · waiting for your permission"
+ ],
+ "logBefore": 0,
+ "addonFirst": "Add-ons: Off",
+ "addonConfirm": null,
+ "addonOn": null,
+ "addonStatus": "Preferences could not be saved. Changes apply for this session.",
+ "shown": false,
+ "pass": false
+}

@@ -1,0 +1,57 @@
+--- controls 2026-12-12T12:33:23.586Z
+{
+ "start": {
+  "label": "Continue 00:48",
+  "ok": true,
+  "ms": 1945,
+  "opens": [
+   "cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5-720.mp4"
+  ],
+  "hosts": [
+   "video.blender.org"
+  ],
+  "status": "Preparing…"
+ },
+ "fwd": [
+  {
+   "from": 51412,
+   "to": 63291,
+   "ms": 16,
+   "ok": true
+  },
+  {
+   "from": 63291,
+   "to": 80155,
+   "ms": 30,
+   "ok": true
+  }
+ ],
+ "back": {
+  "from": 81605,
+  "to": 86645,
+  "ms": 6866,
+  "ok": true
+ },
+ "pause": {
+  "p": {
+   "state": "PAUSED",
+   "t": 88152
+  },
+  "q": {
+   "state": "PAUSED",
+   "t": 88152
+  }
+ },
+ "resumed": {
+  "state": "PLAYING",
+  "t": 91002
+ },
+ "audioDisabled": true,
+ "at": 91003,
+ "stop": {
+  "ok": true,
+  "ms": 222,
+  "native": "NONE"
+ },
+ "pass": false
+}
