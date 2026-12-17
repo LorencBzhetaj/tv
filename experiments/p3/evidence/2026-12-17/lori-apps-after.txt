@@ -1,0 +1,5 @@
+	'LORI TV AVPlay 09B Test'	 'AvB09LoriX.LORIAVPlay09BTest'
+	'LORI TV AVPlay Test'	 'AvP09LoriT.LORIAVPlayTest'
+	'LORI TV HLS 10A Test'	 'HsA10LoriX.LORIHLS10ATest'
+	'LORI TV Dev'	 'LoriDv0001.LORITVDev'
+	'LORI TV'	 'O12p0Tvvrb.LORITVProduction'

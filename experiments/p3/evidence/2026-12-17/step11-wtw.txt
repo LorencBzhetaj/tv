@@ -1,0 +1,17 @@
+--- wtw
+{
+ "opened": true,
+ "heading": [
+  "Where to watch (GB)"
+ ],
+ "chips": [
+  "YouTube · Subscription",
+  "LORI Test Stream · Free",
+  "LORI Test Store · Rent"
+ ],
+ "attribution": "Streaming availability: JustWatch via TMDB. Opens the provider’s own app.",
+ "primary": null,
+ "availability": "Information only: no authorized source for this title yet.",
+ "notInstalled": "LORI Test Stream is not installed on this TV.",
+ "hidden": false
+}

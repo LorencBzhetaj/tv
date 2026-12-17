@@ -1,0 +1,84 @@
+--- wifiRead 2026-12-17T21:20:00.901Z
+{
+ "since": "2026-12-17T21:17:10.219Z",
+ "now": {
+  "state": "PLAYING",
+  "t": 176164
+ },
+ "online": true,
+ "log": [
+  [
+   503,
+   "online",
+   "PLAYING",
+   11968,
+   "moving",
+   "",
+   "opens 1"
+  ],
+  [
+   123504,
+   "OFFLINE",
+   "PLAYING",
+   134969,
+   "moving",
+   "",
+   "opens 1"
+  ],
+  [
+   150306,
+   "online",
+   "NONE",
+   0,
+   "moving",
+   "Reconnecting…",
+   "opens 1"
+  ],
+  [
+   150502,
+   "online",
+   "NONE",
+   0,
+   "still",
+   "Reconnecting…",
+   "opens 1"
+  ],
+  [
+   151003,
+   "online",
+   "IDLE",
+   0,
+   "still",
+   "Reconnecting…",
+   "opens 2"
+  ],
+  [
+   153717,
+   "online",
+   "READY",
+   159288,
+   "moving",
+   "Reconnecting…",
+   "opens 2"
+  ],
+  [
+   154005,
+   "online",
+   "PLAYING",
+   159516,
+   "moving",
+   "Reconnecting…",
+   "opens 2"
+  ],
+  [
+   157002,
+   "online",
+   "PLAYING",
+   162514,
+   "moving",
+   "",
+   "opens 2"
+  ]
+ ],
+ "pass": true
+}

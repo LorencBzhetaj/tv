@@ -1,0 +1,12 @@
+{
+ "startedAt": "2026-12-17T21:21:27.062Z",
+ "endedAt": "2026-12-17T23:22:06.784Z",
+ "minutes": 120,
+ "savedRows": 76,
+ "fails": 0,
+ "reconnects": 1,
+ "state": "done",
+ "lastBatchAt": "2026-12-17T23:22:06.783Z",
+ "errors": [],
+ "pageRows": 76
+}

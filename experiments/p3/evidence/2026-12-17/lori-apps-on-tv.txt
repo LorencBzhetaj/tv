@@ -1,0 +1,8 @@
+	'LORI TV AVPlay 09B Test'	 'AvB09LoriX.LORIAVPlay09BTest'
+	'LORI TV AVPlay Test'	 'AvP09LoriT.LORIAVPlayTest'
+	'LORI TV HLS 10A Test'	 'HsA10LoriX.LORIHLS10ATest'
+	'LORI TV Dev'	 'LoriDv0001.LORITVDev'
+	'LORI Home'	 'LoriHm0001.LORIHome'
+	'LORI Remote Probe'	 'LoriRp0001.LORIRemoteProbe'
+	'LORI Shaka Lab'	 'LoriShk001.LORIShakaLab'
+	'LORI TV'	 'O12p0Tvvrb.LORITVProduction'
