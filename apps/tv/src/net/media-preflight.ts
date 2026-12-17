@@ -36,6 +36,12 @@ export interface PreflightOptions {
   maxVariants?: number;
 }
 
+/** Pause before the single retry of a dropped connection. */
+export const PREFLIGHT_RETRY_MS = 300;
+/** `requireHls`: see check(). `retryDropped`: one retry per check when a connection is dropped (NETWORK), never after a
+ *  timeout, an HTTP answer or a refused origin, and never once `cancelled` says Back was pressed. */
+export interface PreflightCheckOptions { requireHls?: boolean; retryDropped?: boolean; cancelled?: () => boolean }
+
 const URI_ATTR = /URI="([^"]*)"/g;
 const isHlsType = (t: string | null) => !!t && /mpegurl/i.test(t);
 const looksHls = (url: string) => { try { return /\.m3u8$/i.test(new URL(url).pathname); } catch { return false; } };
@@ -96,10 +102,20 @@ export function createMediaPreflight(o: PreflightOptions) {
 
   return {
     /** `requireHls`: the address has no media extension and is accepted only as a valid, fully checked playlist. */
-    async check(entry: string, opts: { requireHls?: boolean } = {}): Promise<PreflightResult> {
+    async check(entry: string, opts: PreflightCheckOptions = {}): Promise<PreflightResult> {
       if (!o.gateOpen()) return { ok: false, reason: 'NETWORK_GATE_CLOSED' };
+      // video.blender.org drops about 1 connection in 15 (package 2; TV acceptance 2026-12-12, Tears of Steel at 720p).
+      // One retry in the whole check, playlists and variants included, so an outage cannot turn into a request loop.
+      let retries = opts.retryDropped ? 1 : 0;
+      const request = async (url: string, mode: 'hls' | 'probe' | 'file') => {
+        const got = await get(url, mode);
+        if (got !== 'NETWORK' || retries === 0 || opts.cancelled?.()) return got;
+        retries--;
+        await new Promise<void>(r => setTimeout(r, PREFLIGHT_RETRY_MS));
+        return opts.cancelled?.() ? got : get(url, mode);
+      };
       const pre = urlOk(entry); if (pre) return { ok: false, reason: pre };
-      const first = await get(entry, looksHls(entry) ? 'hls' : opts.requireHls ? 'probe' : 'file');
+      const first = await request(entry, looksHls(entry) ? 'hls' : opts.requireHls ? 'probe' : 'file');
       if (typeof first === 'string') return { ok: false, reason: first };
       const final = first.res.url || entry;
       const post = urlOk(final); if (post) return { ok: false, reason: post === 'ORIGIN' ? 'REDIRECT_ORIGIN' : post };
@@ -119,7 +135,7 @@ export function createMediaPreflight(o: PreflightOptions) {
       const bad = checkList(top.uris); if (bad) return { ok: false, reason: bad };
       if (top.variants.length > maxVariants) return { ok: false, reason: 'CHILD_LIMIT' };
       for (const v of top.variants) {
-        const got = await get(v, 'hls');
+        const got = await request(v, 'hls');
         if (typeof got === 'string') return { ok: false, reason: got };
         const vFinal = got.res.url || v;
         const vr = urlOk(vFinal); if (vr) return { ok: false, reason: vr === 'ORIGIN' ? 'REDIRECT_ORIGIN' : vr };
@@ -146,7 +162,7 @@ export function withPreflight<C extends { start(r: { url: string }): Promise<unk
     const mine = ++starts, at = epoch();
     if (!remote(request.url)) return controller.start(request);
     const requireHls = (request as { expectHls?: boolean }).expectHls === true;
-    const r = preflight ? await preflight.check(request.url, { requireHls }) : { ok: false as const, reason: 'NETWORK_GATE_CLOSED' as const };
+    const r = preflight ? await preflight.check(request.url, { requireHls, retryDropped: true, cancelled: () => mine !== starts || at !== epoch() }) : { ok: false as const, reason: 'NETWORK_GATE_CLOSED' as const };
     if (mine !== starts || at !== epoch()) return { ok: false, failure: 'CANCELLED', code: 'released-during-preflight' };
     if (!r.ok) return { ok: false, failure: 'OPEN_FAILED', code: `preflight:${r.reason}` };
     return controller.start({ ...request, url: r.url });
