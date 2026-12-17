@@ -4,7 +4,15 @@
 
 LORI is a Hybrid universal catalog of modern and classic films and series, with automatic source discovery, ranking and fallback across integrated providers and authorized add-ons. It needs no personal IPTV or Jellyfin, and official apps are a secondary option. Blender and public-domain films are validation seeds, not the content limit. Broad commercial-provider integration stays OPEN on the roadmap after package 3: `docs/ROADMAP.md`, "Product direction clarification".
 
-## Package 3 ready for the acceptance build, 2026-12-12 (nothing signed or installed)
+## Package 3 acceptance OPEN: steps 11–13 left, 2026-12-17
+
+- **On the TV:** LORI TV Dev `10eefe1`, sha256 `7fb96586…258f`. Both approved installations are used; another needs the owner's approval. Rollbacks: `8f451e9`, `fdd4cf8`.
+- **Done:** steps 1–10. Report: `docs/PACKAGE-3-ACCEPTANCE-2026-12-17.md`. No real provider is accepted; provider rows are fixtures.
+- **Left:** step 11 (official app and Back) and step 12 (Wi-Fi loss) with the owner; step 13 (two-hour soak). On 2026-12-17 the TV refused the SDB connection at both known addresses.
+- **Not on the TV:** `c28fd59`, one bounded retry when the media check loses its connection. 639 host tests pass.
+- **Next plan, not approved:** package 3B, `docs/PACKAGE-3B-UNIVERSAL-CONTENT-ECOSYSTEM.md`, before package 4. Its first finding: the TV drops the IMDb ids, so add-ons cannot be asked for modern titles.
+
+## Package 3 acceptance build inputs, 2026-12-12
 
 - **Since `5a81f3b`:**
   - HLS addresses without `.m3u8` play only as fully checked playlists;
