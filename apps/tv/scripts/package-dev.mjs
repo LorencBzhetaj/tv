@@ -95,7 +95,10 @@ export const FORBIDDEN_CONTENT = Object.freeze([
 /** `networked` lifts only `fetch(`: media preflight and sidecar subtitles need it. Every other rule stays. */
 export function contentProblems(entries, networked = false) {
   const out = [];
-  for (const { name, text } of entries) for (const [id, needle] of FORBIDDEN_CONTENT) if (!(networked && id === 'fetch') && text.includes(needle)) out.push(`forbidden ${id} in ${name}`);
+  // TMDB episode synopses name a wrestling manager, "Paul Bearer" (3B data, 18 times). Only that exact name is skipped; any
+  // other "Bearer " is refused, and the JWT and key rules still read the whole text.
+  const scan = (id, text) => (id === 'bearer-header' ? text.replaceAll('Paul Bearer ', '') : text);
+  for (const { name, text } of entries) for (const [id, needle] of FORBIDDEN_CONTENT) if (!(networked && id === 'fetch') && scan(id, text).includes(needle)) out.push(`forbidden ${id} in ${name}`);
   return out;
 }
 

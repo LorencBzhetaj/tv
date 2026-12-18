@@ -18,3 +18,10 @@ test('the current Dev stage carries none of the forbidden markers', () => {
   assert.ok(entries.some(e => e.name === 'app.js'));
   assert.deepEqual(contentProblems(entries), []);
 });
+
+test('the name "Paul Bearer" in metadata is not a credential; a real header or token next to it still is', () => {
+  const at = text => contentProblems([{ name: 'app.js', text }], true);
+  assert.deepEqual(at('Paul Bearer comments on the match.'), []);
+  assert.deepEqual(at('Paul Bearer comments. Authorization: Bearer abc'), ['forbidden bearer-header in app.js']);
+  assert.deepEqual(at('Paul Bearer eyJhbGciOi'), ['forbidden jwt-token in app.js']);
+});
