@@ -1,0 +1,213 @@
+{
+ "rows-movies": {
+  "pass": true,
+  "rowsOnTv": 32,
+  "rowsInFile": 32,
+  "mismatched": []
+ },
+ "anime-movies": {
+  "pass": true,
+  "shown": 20,
+  "allJapaneseAnimation": true
+ },
+ "rows-series": {
+  "pass": true,
+  "rowsOnTv": 20,
+  "rowsInFile": 20,
+  "mismatched": []
+ },
+ "anime-series": {
+  "pass": true,
+  "shown": 20,
+  "allJapaneseAnimation": true
+ },
+ "filter-playable": {
+  "pass": true,
+  "shown": 17,
+  "notPlayableShown": 0,
+  "titles": [
+   "Apollo 11 Restored Moonwalk",
+   "Big Buck Bunny",
+   "Caminandes 3: Llamigos",
+   "Charge",
+   "Cosmos Laundromat: First Cycle",
+   "Elephants Dream",
+   "Elephants Dream (2006)",
+   "Fixture Home Video",
+   "Glass Half",
+   "LORI Fixture Film (2026)",
+   "LORI Test Clip",
+   "LORI Track Test",
+   "Sintel",
+   "Spring",
+   "Sprite Fright",
+   "Tears of Steel",
+   "WING IT!"
+  ]
+ },
+ "filter-genre": {
+  "pass": true,
+  "label": "Genre: Adventure",
+  "shown": 87,
+  "inFile": 87,
+  "missing": []
+ },
+ "filter-decade": {
+  "pass": true,
+  "label": "Decade: 2010s",
+  "shown": 49,
+  "inFile": 43,
+  "missing": []
+ },
+ "filter-language": {
+  "pass": true,
+  "label": "Language: JA",
+  "shown": 38,
+  "inFile": 38,
+  "missing": []
+ },
+ "filter-clear": {
+  "pass": true,
+  "all": 249,
+  "after": 249
+ },
+ "region-AL": {
+  "pass": true,
+  "title": "Bad Day",
+  "badge": "Not available",
+  "head": "Where to watch (AL)",
+  "chips": [
+   "Netflix · Subscription · installed"
+  ],
+  "find": false
+ },
+ "region-GB": {
+  "pass": true,
+  "title": "The Shawshank Redemption",
+  "badge": "Not available",
+  "head": "Where to watch (GB)",
+  "chips": [
+   "HBO Max Amazon Channel · Subscription",
+   "Sky Go · Subscription",
+   "Now TV Cinema · Subscription",
+   "HBO Max · Subscription",
+   "Apple TV Store · Rent · installed",
+   "Rakuten TV · Rent",
+   "Amazon Video · Rent",
+   "Sky Store · Rent",
+   "YouTube · Rent · installed",
+   "Apple TV Store · Buy · installed",
+   "Rakuten TV · Buy",
+   "Amazon Video · Buy",
+   "Sky Store · Buy",
+   "YouTube · Buy · installed"
+  ],
+  "find": false
+ },
+ "region-US": {
+  "pass": true,
+  "title": "Recep Ivedik 8 - Part 1: On Tab",
+  "badge": "Not available",
+  "head": "Where to watch (US)",
+  "chips": [
+   "Disney Plus · Subscription · installed",
+   "Hulu · Subscription"
+  ],
+  "find": false
+ },
+ "specials": {
+  "pass": true,
+  "title": "Dexter: Resurrection",
+  "chips": [
+   "Season 1",
+   "Season 2",
+   "Specials"
+  ],
+  "shown": 3,
+  "inFile": 3,
+  "first": "1. Dexter Reawakened2026-02-17 · 21 min"
+ },
+ "seriesUsed": "Dexter: Resurrection",
+ "collection": {
+  "pass": true,
+  "title": "Avengers: Doomsday",
+  "head": "Part of The Avengers Collection",
+  "mates": [
+   "The Avengers",
+   "Avengers: Age of Ultron",
+   "Avengers: Infinity War",
+   "Avengers: Endgame",
+   "Avengers: Secret Wars"
+  ],
+  "inFile": 5
+ },
+ "upcoming-badge": {
+  "pass": true,
+  "title": "Jumanji: Open World",
+  "badge": "Coming 2026-12-23"
+ },
+ "imdb-film": {
+  "pass": true,
+  "addon": {
+   "sw": null,
+   "status": "LORI Fixture Add-on is in use."
+  },
+  "title": "Interstellar",
+  "expected": "tt0816692",
+  "label": "Look for a source",
+  "asked": [
+   "/stream/movie/tt0816692.json"
+  ],
+  "status": "No playable source was found for this title.",
+  "player": false
+ },
+ "imdb-episode": {
+  "pass": true,
+  "title": "Dexter: Resurrection",
+  "expected": [
+   "/stream/series/tt33043892:1:2.json",
+   "/stream/series/tt33043892:0:1.json"
+  ],
+  "episode": [
+   "/stream/series/tt33043892%3A1%3A2.json"
+  ],
+  "special": [
+   "/stream/series/tt33043892%3A0%3A1.json"
+  ],
+  "status": "No playable source was found for this title.",
+  "player": false
+ },
+ "no-imdb-never-sent": {
+  "pass": true,
+  "title": "Avengers: Doomsday World Premiere",
+  "asked": [],
+  "status": "No playable source was found for this title."
+ },
+ "off": null,
+ "subtitle-priority": {
+  "pass": true,
+  "runs": [
+   {
+    "order": "Subtitle languages: Shqip → English → Italiano",
+    "ok": true,
+    "chosen": "Subtitles: en"
+   },
+   {
+    "order": "Subtitle languages: English → Shqip → Italiano",
+    "ok": true,
+    "chosen": "Subtitles: en"
+   },
+   {
+    "order": "Subtitle languages: Italiano → English → Shqip",
+    "ok": true,
+    "chosen": "Subtitles: it"
+   },
+   {
+    "order": "Subtitle languages: Off unless I choose",
+    "ok": true,
+    "chosen": "Subtitles: Off"
+   }
+  ],
+  "endLabel": "Subtitle languages: Shqip → English → Italiano"
+ }
+}

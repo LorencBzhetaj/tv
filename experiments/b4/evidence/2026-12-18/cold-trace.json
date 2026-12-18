@@ -1,0 +1,207 @@
+[
+ {
+  "mode": "early",
+  "attach": 13431,
+  "stateAtAttach": null,
+  "ticks": [
+   [
+    13523,
+    759,
+    "complete",
+    false
+   ],
+   [
+    14282,
+    1808,
+    "complete",
+    true
+   ],
+   [
+    16247,
+    514,
+    "complete",
+    true
+   ]
+  ],
+  "ready": 16760,
+  "nav": [
+   68,
+   423,
+   13359,
+   13360
+  ],
+  "paint": [
+   [
+    "first-paint",
+    429
+   ]
+  ],
+  "bench": {
+   "limit": null,
+   "tmdbWorks": 453,
+   "parseMs": 1767,
+   "catalogMs": 271
+  }
+ },
+ {
+  "mode": "early",
+  "attach": 13114,
+  "stateAtAttach": null,
+  "ticks": [
+   [
+    13227,
+    616,
+    "complete",
+    false
+   ],
+   [
+    13844,
+    1658,
+    "complete",
+    true
+   ],
+   [
+    15651,
+    422,
+    "complete",
+    true
+   ]
+  ],
+  "ready": 16074,
+  "nav": [
+   47,
+   361,
+   13100,
+   13101
+  ],
+  "paint": [
+   [
+    "first-paint",
+    395
+   ]
+  ],
+  "bench": {
+   "limit": null,
+   "tmdbWorks": 453,
+   "parseMs": 1623,
+   "catalogMs": 251
+  }
+ },
+ {
+  "mode": "late8",
+  "attach": 12865,
+  "stateAtAttach": null,
+  "ticks": [
+   [
+    12951,
+    561,
+    "complete",
+    false
+   ],
+   [
+    13513,
+    1768,
+    "complete",
+    true
+   ],
+   [
+    15429,
+    405,
+    "complete",
+    true
+   ]
+  ],
+  "ready": 15835,
+  "nav": [
+   44,
+   364,
+   12858,
+   12859
+  ],
+  "paint": [
+   [
+    "first-paint",
+    402
+   ]
+  ],
+  "bench": {
+   "limit": null,
+   "tmdbWorks": 453,
+   "parseMs": 1735,
+   "catalogMs": 249
+  }
+ },
+ {
+  "mode": "late8",
+  "attach": 13137,
+  "stateAtAttach": null,
+  "ticks": [
+   [
+    13244,
+    631,
+    "complete",
+    false
+   ],
+   [
+    13875,
+    1736,
+    "complete",
+    true
+   ],
+   [
+    15759,
+    409,
+    "complete",
+    true
+   ]
+  ],
+  "ready": 16168,
+  "nav": [
+   46,
+   352,
+   13130,
+   13131
+  ],
+  "paint": [
+   [
+    "first-paint",
+    356
+   ]
+  ],
+  "bench": {
+   "limit": null,
+   "tmdbWorks": 453,
+   "parseMs": 1702,
+   "catalogMs": 247
+  }
+ },
+ {
+  "mode": "late25",
+  "attach": 25304,
+  "stateAtAttach": "ready",
+  "ticks": [],
+  "ready": 25304,
+  "nav": [
+   44,
+   359,
+   13319,
+   13320
+  ],
+  "paint": [
+   [
+    "first-paint",
+    365
+   ],
+   [
+    "first-contentful-paint",
+    16598
+   ]
+  ],
+  "bench": {
+   "limit": null,
+   "tmdbWorks": 453,
+   "parseMs": 1712,
+   "catalogMs": 249
+  }
+ }
+]

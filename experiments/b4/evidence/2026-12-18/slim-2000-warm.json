@@ -1,0 +1,315 @@
+{
+ "label": "slim-2000-warm",
+ "mode": "warm-reload",
+ "works": 2000,
+ "slim": true,
+ "at": "2026-12-18T12:52:24.997Z",
+ "runs": [
+  {
+   "boot": {
+    "state": "ready",
+    "readyMs": 16990,
+    "synth": {
+     "real": 453,
+     "synthetic": 1547,
+     "chars": 7616914,
+     "nativeParseMs": 467,
+     "overheadMs": 1671
+    },
+    "bench": {
+     "limit": null,
+     "tmdbWorks": 2000,
+     "parseMs": 2649,
+     "catalogMs": 458
+    },
+    "appJsMs": null,
+    "appJsBytes": null,
+    "paint": [
+     [
+      "first-paint",
+      356
+     ]
+    ],
+    "adjustedReadyMs": 15319,
+    "adjustedParseMs": 978
+   },
+   "heapBoot": {
+    "usedMb": 12.8,
+    "totalMb": 23,
+    "backingMb": null
+   },
+   "heapEnd": {
+    "usedMb": 12.3,
+    "totalMb": 19,
+    "backingMb": null
+   },
+   "deviceMemory": {
+    "totalMb": 1066,
+    "availableMb": 344
+   },
+   "screens": {
+    "movies": {
+     "ms": 3266,
+     "ok": true,
+     "imagesMs": 3380,
+     "nodes": 7291,
+     "cards": 1447,
+     "imgs": 1411,
+     "inView": 16,
+     "broken": 0,
+     "all": [
+      3171,
+      3266,
+      4436
+     ]
+    },
+    "stepsMovies": {
+     "n": 42,
+     "median": 15,
+     "p95": 84,
+     "max": 124,
+     "moved": 7,
+     "lateImages": 0
+    },
+    "series": {
+     "ms": 3149,
+     "ok": true,
+     "imagesMs": 3223,
+     "nodes": 7071,
+     "cards": 1401,
+     "imgs": 1398,
+     "inView": 16,
+     "broken": 0,
+     "all": [
+      3106,
+      3149,
+      4548
+     ]
+    },
+    "stepsSeries": {
+     "n": 42,
+     "median": 17,
+     "p95": 82,
+     "max": 93,
+     "moved": 7,
+     "lateImages": 0
+    },
+    "home": {
+     "ms": 33,
+     "ok": true,
+     "imagesMs": 34,
+     "nodes": 130,
+     "cards": 34,
+     "imgs": 1,
+     "inView": 0,
+     "broken": 0,
+     "all": [
+      30,
+      33,
+      342
+     ]
+    },
+    "detailsFilm": {
+     "ms": 437,
+     "ok": true,
+     "imagesMs": 437,
+     "nodes": 10,
+     "cards": 0,
+     "imgs": 0,
+     "inView": 0,
+     "broken": 0,
+     "all": [
+      428,
+      437,
+      457
+     ]
+    },
+    "detailsSeries": {
+     "ms": 361,
+     "ok": true,
+     "imagesMs": 361,
+     "nodes": 52,
+     "cards": 0,
+     "imgs": 2,
+     "inView": 2,
+     "broken": 0,
+     "all": [
+      353,
+      361,
+      468
+     ]
+    },
+    "search": {
+     "the": {
+      "ms": 528,
+      "ok": true,
+      "cards": 60
+     },
+     "avengers": {
+      "ms": 377,
+      "ok": true,
+      "cards": 33
+     },
+     "one piece": {
+      "ms": 302,
+      "ok": true,
+      "cards": 5
+     }
+    }
+   }
+  },
+  {
+   "boot": {
+    "state": "ready",
+    "readyMs": 17212,
+    "synth": {
+     "real": 453,
+     "synthetic": 1547,
+     "chars": 7616914,
+     "nativeParseMs": 460,
+     "overheadMs": 1678
+    },
+    "bench": {
+     "limit": null,
+     "tmdbWorks": 2000,
+     "parseMs": 2627,
+     "catalogMs": 468
+    },
+    "appJsMs": null,
+    "appJsBytes": null,
+    "paint": [
+     [
+      "first-paint",
+      272
+     ]
+    ],
+    "adjustedReadyMs": 15534,
+    "adjustedParseMs": 949
+   },
+   "heapBoot": {
+    "usedMb": 11.8,
+    "totalMb": 24,
+    "backingMb": null
+   },
+   "heapEnd": {
+    "usedMb": 12.2,
+    "totalMb": 18,
+    "backingMb": null
+   },
+   "deviceMemory": {
+    "totalMb": 1066,
+    "availableMb": 343
+   },
+   "screens": {
+    "movies": {
+     "ms": 3350,
+     "ok": true,
+     "imagesMs": 3444,
+     "nodes": 7291,
+     "cards": 1447,
+     "imgs": 1411,
+     "inView": 16,
+     "broken": 0,
+     "all": [
+      3104,
+      3350,
+      4450
+     ]
+    },
+    "stepsMovies": {
+     "n": 42,
+     "median": 16,
+     "p95": 92,
+     "max": 122,
+     "moved": 7,
+     "lateImages": 0
+    },
+    "series": {
+     "ms": 3216,
+     "ok": true,
+     "imagesMs": 3290,
+     "nodes": 7071,
+     "cards": 1401,
+     "imgs": 1398,
+     "inView": 16,
+     "broken": 0,
+     "all": [
+      3200,
+      3216,
+      4455
+     ]
+    },
+    "stepsSeries": {
+     "n": 42,
+     "median": 16,
+     "p95": 80,
+     "max": 90,
+     "moved": 7,
+     "lateImages": 0
+    },
+    "home": {
+     "ms": 31,
+     "ok": true,
+     "imagesMs": 31,
+     "nodes": 130,
+     "cards": 34,
+     "imgs": 1,
+     "inView": 0,
+     "broken": 0,
+     "all": [
+      24,
+      31,
+      362
+     ]
+    },
+    "detailsFilm": {
+     "ms": 458,
+     "ok": true,
+     "imagesMs": 458,
+     "nodes": 10,
+     "cards": 0,
+     "imgs": 0,
+     "inView": 0,
+     "broken": 0,
+     "all": [
+      444,
+      458,
+      521
+     ]
+    },
+    "detailsSeries": {
+     "ms": 347,
+     "ok": true,
+     "imagesMs": 347,
+     "nodes": 52,
+     "cards": 0,
+     "imgs": 2,
+     "inView": 2,
+     "broken": 0,
+     "all": [
+      345,
+      347,
+      518
+     ]
+    },
+    "search": {
+     "the": {
+      "ms": 542,
+      "ok": true,
+      "cards": 60
+     },
+     "avengers": {
+      "ms": 382,
+      "ok": true,
+      "cards": 33
+     },
+     "one piece": {
+      "ms": 306,
+      "ok": true,
+      "cards": 5
+     }
+    }
+   }
+  }
+ ]
+}

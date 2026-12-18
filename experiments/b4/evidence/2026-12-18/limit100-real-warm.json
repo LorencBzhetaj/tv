@@ -1,0 +1,287 @@
+{
+ "label": "limit100-real-warm",
+ "mode": "warm-reload",
+ "works": null,
+ "slim": false,
+ "at": "2026-12-18T13:19:49.518Z",
+ "runs": [
+  {
+   "boot": {
+    "state": "ready",
+    "readyMs": 2530,
+    "synth": null,
+    "bench": {
+     "limit": 100,
+     "tmdbWorks": 100,
+     "parseMs": 1137,
+     "catalogMs": 29
+    },
+    "appJsMs": null,
+    "appJsBytes": null,
+    "paint": [
+     [
+      "first-paint",
+      352
+     ]
+    ]
+   },
+   "heapBoot": {
+    "usedMb": 7.1,
+    "totalMb": 21,
+    "backingMb": null
+   },
+   "heapEnd": {
+    "usedMb": 7.3,
+    "totalMb": 11,
+    "backingMb": null
+   },
+   "deviceMemory": {
+    "totalMb": 1066,
+    "availableMb": 487
+   },
+   "screens": {
+    "movies": {
+     "ms": 656,
+     "ok": true,
+     "imagesMs": 668,
+     "nodes": 1185,
+     "cards": 227,
+     "imgs": 206,
+     "inView": 16,
+     "broken": 0,
+     "all": [
+      645,
+      656,
+      823
+     ]
+    },
+    "stepsMovies": {
+     "n": 42,
+     "median": 136,
+     "p95": 252,
+     "max": 303,
+     "moved": 40,
+     "lateImages": 0
+    },
+    "series": {
+     "ms": 566,
+     "ok": true,
+     "imagesMs": 578,
+     "nodes": 903,
+     "cards": 168,
+     "imgs": 165,
+     "inView": 16,
+     "broken": 0,
+     "all": [
+      477,
+      566,
+      652
+     ]
+    },
+    "stepsSeries": {
+     "n": 42,
+     "median": 125,
+     "p95": 244,
+     "max": 534,
+     "moved": 40,
+     "lateImages": 0
+    },
+    "home": {
+     "ms": 37,
+     "ok": true,
+     "imagesMs": 38,
+     "nodes": 130,
+     "cards": 34,
+     "imgs": 1,
+     "inView": 0,
+     "broken": 0,
+     "all": [
+      31,
+      37,
+      270
+     ]
+    },
+    "detailsFilm": {
+     "ms": 433,
+     "ok": true,
+     "imagesMs": 433,
+     "nodes": 10,
+     "cards": 0,
+     "imgs": 0,
+     "inView": 0,
+     "broken": 0,
+     "all": [
+      426,
+      433,
+      497
+     ]
+    },
+    "detailsSeries": {
+     "ms": -1,
+     "missing": "One Piece",
+     "all": [
+      -1,
+      -1,
+      -1
+     ]
+    },
+    "search": {
+     "the": {
+      "ms": 302,
+      "ok": true,
+      "cards": 30
+     },
+     "avengers": {
+      "ms": 199,
+      "ok": true,
+      "cards": 2
+     },
+     "one piece": {
+      "ms": 8048,
+      "ok": false,
+      "cards": 0
+     }
+    }
+   }
+  },
+  {
+   "boot": {
+    "state": "ready",
+    "readyMs": 14829,
+    "synth": null,
+    "bench": {
+     "limit": 100,
+     "tmdbWorks": 100,
+     "parseMs": 1330,
+     "catalogMs": 47
+    },
+    "appJsMs": null,
+    "appJsBytes": null,
+    "paint": [
+     [
+      "first-paint",
+      243
+     ]
+    ]
+   },
+   "heapBoot": {
+    "usedMb": 7.8,
+    "totalMb": 17,
+    "backingMb": null
+   },
+   "heapEnd": {
+    "usedMb": 7.1,
+    "totalMb": 11,
+    "backingMb": null
+   },
+   "deviceMemory": {
+    "totalMb": 1066,
+    "availableMb": 483
+   },
+   "screens": {
+    "movies": {
+     "ms": 661,
+     "ok": true,
+     "imagesMs": 673,
+     "nodes": 1185,
+     "cards": 227,
+     "imgs": 206,
+     "inView": 16,
+     "broken": 0,
+     "all": [
+      649,
+      661,
+      855
+     ]
+    },
+    "stepsMovies": {
+     "n": 42,
+     "median": 136,
+     "p95": 270,
+     "max": 332,
+     "moved": 40,
+     "lateImages": 0
+    },
+    "series": {
+     "ms": 583,
+     "ok": true,
+     "imagesMs": 592,
+     "nodes": 903,
+     "cards": 168,
+     "imgs": 165,
+     "inView": 16,
+     "broken": 0,
+     "all": [
+      528,
+      583,
+      649
+     ]
+    },
+    "stepsSeries": {
+     "n": 42,
+     "median": 127,
+     "p95": 220,
+     "max": 344,
+     "moved": 40,
+     "lateImages": 0
+    },
+    "home": {
+     "ms": 69,
+     "ok": true,
+     "imagesMs": 70,
+     "nodes": 130,
+     "cards": 34,
+     "imgs": 1,
+     "inView": 0,
+     "broken": 0,
+     "all": [
+      32,
+      69,
+      335
+     ]
+    },
+    "detailsFilm": {
+     "ms": 508,
+     "ok": true,
+     "imagesMs": 509,
+     "nodes": 10,
+     "cards": 0,
+     "imgs": 0,
+     "inView": 0,
+     "broken": 0,
+     "all": [
+      428,
+      508,
+      682
+     ]
+    },
+    "detailsSeries": {
+     "ms": -1,
+     "missing": "One Piece",
+     "all": [
+      -1,
+      -1,
+      -1
+     ]
+    },
+    "search": {
+     "the": {
+      "ms": 295,
+      "ok": true,
+      "cards": 30
+     },
+     "avengers": {
+      "ms": 199,
+      "ok": true,
+      "cards": 2
+     },
+     "one piece": {
+      "ms": 8048,
+      "ok": false,
+      "cards": 0
+     }
+    }
+   }
+  }
+ ]
+}

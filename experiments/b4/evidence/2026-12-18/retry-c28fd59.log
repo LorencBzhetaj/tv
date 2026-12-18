@@ -1,0 +1,162 @@
+--- retryOnce
+{
+ "ok": true,
+ "ms": 2758,
+ "opens": [
+  "8533ea43-4271-4a57-9694-e9d0b35e1aa1-720.mp4"
+ ],
+ "log": [
+  {
+   "f": "8533ea43-4271-4a57-9694-e9d0b35e1aa1-720.mp4",
+   "n": 1,
+   "t": 158398
+  },
+  {
+   "f": "8533ea43-4271-4a57-9694-e9d0b35e1aa1-720.mp4",
+   "n": 2,
+   "t": 158700
+  }
+ ],
+ "adv": 96436,
+ "stop": {
+  "ok": true,
+  "ms": 222,
+  "native": "NONE"
+ },
+ "gap": 302,
+ "pass": true
+}
+--- retryBounded
+{
+ "status": "The network is unavailable.",
+ "perFile": {
+  "8533ea43-4271-4a57-9694-e9d0b35e1aa1-720.mp4": 8,
+  "tears_of_steel_720p.mov": 8,
+  "8533ea43-4271-4a57-9694-e9d0b35e1aa1-800.mp4": 8
+ },
+ "total": 24,
+ "opens": 0,
+ "native": "NONE",
+ "stop": {
+  "ok": true,
+  "ms": 0,
+  "native": "NONE"
+ },
+ "pass": false
+}
+--- retryLong
+{
+ "total": 24,
+ "rounds": [
+  [
+   2324,
+   3233,
+   6
+  ],
+  [
+   5031,
+   5939,
+   6
+  ],
+  [
+   9843,
+   10751,
+   6
+  ],
+  [
+   17744,
+   18653,
+   6
+  ]
+ ],
+ "st": [
+  [
+   2410,
+   "Preparing…"
+  ],
+  [
+   2712,
+   "Trying source 2 of 3…"
+  ],
+  [
+   3013,
+   "Trying source 3 of 3…"
+  ],
+  [
+   3315,
+   "The network is unavailable. Playback will retry when it is back."
+  ],
+  [
+   5024,
+   "Preparing…"
+  ],
+  [
+   5425,
+   "Trying source 2 of 3…"
+  ],
+  [
+   5727,
+   "Trying source 3 of 3…"
+  ],
+  [
+   6029,
+   "The network is unavailable. Playback will retry when it is back."
+  ],
+  [
+   9849,
+   "Preparing…"
+  ],
+  [
+   10151,
+   "Trying source 2 of 3…"
+  ],
+  [
+   10453,
+   "Trying source 3 of 3…"
+  ],
+  [
+   10757,
+   "The network is unavailable. Playback will retry when it is back."
+  ],
+  [
+   17793,
+   "Preparing…"
+  ],
+  [
+   18095,
+   "Trying source 2 of 3…"
+  ],
+  [
+   18396,
+   "Trying source 3 of 3…"
+  ],
+  [
+   18698,
+   "The network is unavailable."
+  ]
+ ],
+ "open": true,
+ "opens": 0
+}
+--- serverDown
+{
+ "runs": [
+  {
+   "title": "Elephants Dream",
+   "ok": true,
+   "ms": 3566,
+   "hosts": [
+    "download.blender.org"
+   ]
+  },
+  {
+   "title": "Tears of Steel",
+   "ok": true,
+   "ms": 4170,
+   "hosts": [
+    "download.blender.org"
+   ]
+  }
+ ],
+ "pass": true
+}

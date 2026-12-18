@@ -1,0 +1,14 @@
+{
+ "before": 106,
+ "after": 106,
+ "same": 104,
+ "lost": [
+  "lori-tv/kv/guide/synthetic/g71/c0000"
+ ],
+ "added": [
+  "lori-tv/kv/guide/synthetic/g72/c0000"
+ ],
+ "changed": [
+  "lori-tv/kv/guide/synthetic/current"
+ ]
+}

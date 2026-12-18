@@ -1,0 +1,152 @@
+--- play 2026-12-18T13:06:47.139Z
+{
+ "start": {
+  "label": "Continue 01:30",
+  "ok": true,
+  "ms": 3726,
+  "opens": [
+   "cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5-720.mp4"
+  ],
+  "hosts": [
+   "video.blender.org"
+  ],
+  "status": "Preparing…"
+ },
+ "info": [
+  "AUDIO {\"language\":\"und\",\"channels\":\"2\",\"sample_rate\":\"44100\",\"bit_rate\":\"125588\",\"fourCC\":\"audio/mpeg\"}",
+  "VIDEO {\"fourCC\":\"video/x-h264\",\"Width\":\"1280\",\"Height\":\"720\",\"Bit_rate\":\"1301898\"}"
+ ],
+ "ready": {
+  "ok": true,
+  "ms": 3296
+ },
+ "advanced": 5003,
+ "stop": {
+  "ok": true,
+  "ms": 294,
+  "native": "NONE"
+ },
+ "details": "No artwork\nElephants Dream\n\n2006 · Animation · Science Fiction\n\nBlender Foundation / Netherlands Media Art Institute open movie. Licence: Creative Commons Attribution 2.5 (creativecommons.org/licenses/by/2.5). (c) copyright 2006, Blender Foundation / Netherlands Media Art Institute / www.elephantsdream.org.\n\nContinue 01:30\nAdd to Watchlist\nSources (4)",
+ "pass": true
+}
+--- controls 2026-12-18T13:07:03.029Z
+{
+ "start": {
+  "label": "Continue 01:36",
+  "ok": true,
+  "ms": 2347,
+  "opens": [
+   "cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5-720.mp4"
+  ],
+  "hosts": [
+   "video.blender.org"
+  ],
+  "status": "Preparing…"
+ },
+ "fwd": [
+  {
+   "from": 99284,
+   "to": 111000,
+   "ms": 2,
+   "ok": true
+  },
+  {
+   "from": 111000,
+   "to": 127268,
+   "ms": 8,
+   "ok": true
+  }
+ ],
+ "back": {
+  "from": 128278,
+  "to": 120581,
+  "ms": 4,
+  "ok": true
+ },
+ "pause": {
+  "p": {
+   "state": "PAUSED",
+   "t": 121707
+  },
+  "q": {
+   "state": "PAUSED",
+   "t": 121707
+  }
+ },
+ "resumed": {
+  "state": "PLAYING",
+  "t": 124556
+ },
+ "audioDisabled": true,
+ "at": 124557,
+ "stop": {
+  "ok": true,
+  "ms": 256,
+  "native": "NONE"
+ },
+ "pass": true
+}
+cdp socket closed before the reply
+node:internal/errors:985
+  const err = new Error(message);
+              ^
+
+Error: Command failed: node cdp.mjs 9301 (async () => { 
+const H = window.__p2 || (window.__p2 = (() => {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const $ = id => document.getElementById(id);
+  const nat = () => { try { const a = webapis.avplay; return { state: a.getState(), t: a.getCurrentTime() }; } catch (e) { return { state: 'ERR', err: e && e.name }; } };
+  const key = async (key, keyCode, wait = 300) => {
+    const target = document.activeElement || document.body;
+    for (const type of ['keydown', 'keyup']) { const ev = new KeyboardEvent(type, { key, bubbles: true, cancelable: true }); Object.defineProperty(ev, 'keyCode', { get: () => keyCode }); target.dispatchEvent(ev); }
+    await sleep(wait);
+  };
+  const K = { up: ['ArrowUp', 38], down: ['ArrowDown', 40], left: ['ArrowLeft', 37], right: ['ArrowRight', 39], ok: ['Enter', 13], back: ['XF86Back', 10009] };
+  const press = async (name, n = 1, wait = 300) => { for (let i = 0; i < n; i++) await key(K[name][0], K[name][1], wait); };
+  const waitFor = async (fn, ms = 20000, step = 100) => { const t0 = performance.now(); while (performance.now() - t0 < ms) { const v = fn(); if (v) return { ok: true, ms: Math.round(performance.now() - t0) }; await sleep(step); } return { ok: false, ms }; };
+  const focus = () => document.activeElement && document.activeElement.id;
+  const heading = () => { const h = document.querySelector('#frame-screen h1, #frame-screen h2'); return h && h.textContent; };
+  const cards = prefix => [...document.querySelectorAll('[id^="' + prefix + '"]')].map(n => n.id + ':' + (n.children[1] ? n.children[1].textContent : n.textContent));
+  const cardFor = (prefix, title) => [...document.querySelectorAll('[id^="' + prefix + '"]')].find(n => n.textContent.includes(title));
+  const go = async s => { $('frame-nav-' + s).click(); await sleep(400); await waitFor(() => document.querySelector('#frame-screen [id]'), 3000, 50); };
+  const playerOpen = () => !$('player').hidden;
+  const pstatus = () => { const s = document.querySelector('.player-status'); return s && s.textContent; };
+  const openDetails = async title => { await go('movies'); const c = cardFor('grid-movies-', title); if (!c) return false; c.focus(); await press('ok'); const w = await waitFor(() => $('details-primary') || $('details-watchlist'), 5000, 50); await sleep(150); return w.ok; };
+  const mem = () => (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null);
+  return { sleep, $, nat, key, press, waitFor, focus, heading, cards, cardFor, go, playerOpen, pstatus, openDetails, mem };
+})());
+ 
+const A = webapis.avplay;
+const N = window.__net || (window.__net = { opens: [], rewrite: null, open0: A.open });
+if (!N.hooked) { N.hooked = true; A.open = function (u) { const v = N.rewrite ? N.rewrite(u) : u; N.opens.push({ t: Math.round(performance.now()), u: String(v).split('/').pop(), host: String(v).split('/')[2] }); return N.open0.call(A, v); }; }
+const ED = 'Elephants Dream', TOS = 'Tears of Steel', NASA = 'Apollo 11 Restored Moonwalk', SPRITE = 'Sprite Fright', ALL = [ED, TOS, 'Big Buck Bunny', 'Sintel', SPRITE, NASA];
+const size = () => { const m = /"?Width"?\s*:\s*"?(\d+)[^]*?"?Height"?\s*:\s*"?(\d+)/i.exec(String(info())); return m ? m[1] + 'x' + m[2] : String(info()).slice(0, 200); };
+const setQuality = async v => { await H.go('settings'); H.$('frame-quality').focus(); await H.press('ok', 1, 400); const b = H.$('frame-dialog-quality-' + v); if (!b) throw new Error('no option ' + v); b.focus(); await H.press('ok', 1, 700); return H.$('frame-quality').value; };
+const playing = (ms = 40000, at = 500) => H.waitFor(() => H.nat().state === 'PLAYING' && H.nat().t > at, ms, 50);
+const start = async title => { await H.openDetails(title); N.opens.length = 0; const b = H.$('details-primary'); b.focus(); const label = b.textContent; await H.press('ok', 1, 0); const r = await playing(); return { label, ...r, opens: N.opens.map(o => o.u), hosts: N.opens.map(o => o.host), status: H.pstatus() }; };
+const stop = async () => { await H.press('back', 1, 0); const r = await H.waitFor(() => !H.playerOpen(), 15000, 20); return { ...r, native: H.nat().state }; };
+const info = () => { try { return A.getCurrentStreamInfo().map(s => s.type + ' ' + s.extra_info); } catch (e) { return 'ERR ' + e.name; } };
+const ready = () => H.waitFor(() => H.$('player-forward10') && !H.$('player-forward10').disabled, 20000, 50);
+const btn = async (id, wait = 300) => { H.$(id).focus(); await H.press('ok', 1, wait); };
+ try { const r = { runs: [] }, real = window.fetch; window.fetch = (u, i) => (String(u).includes('//video.blender.org/') ? Promise.reject(new TypeError('simulated outage')) : real(u, i));
+    try { for (const title of [ED, TOS]) { const s = await start(title); await ready(); r.runs.push({ title, ok: s.ok, ms: s.ms, opens: s.opens, hosts: s.hosts }); await stop(); await H.sleep(500); } } finally { window.fetch = real; }
+    r.pass = r.runs.every(x => x.ok && x.hosts.every(h => h === 'download.blender.org')); return r; } catch (e) { return 'THROW ' + (e && (e.stack || e.message || e)); } })()
+cdp socket closed before the reply
+
+    at genericNodeError (node:internal/errors:985:15)
+    at wrappedFn (node:internal/errors:539:14)
+    at checkExecSyncError (node:child_process:925:11)
+    at execFileSync (node:child_process:961:15)
+    at file:///C:/Users/Public/tv/tools/tv-regression/net.mjs:87:59
+    at ModuleJob.run (node:internal/modules/esm/module_job:377:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:671:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  status: 2,
+  signal: null,
+  output: [ null, '', 'cdp socket closed before the reply\n' ],
+  pid: 39488,
+  stdout: '',
+  stderr: 'cdp socket closed before the reply\n'
+}
+
+Node.js v24.11.1

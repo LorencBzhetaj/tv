@@ -4,10 +4,20 @@
 
 LORI is a Hybrid universal catalog of modern and classic films and series, with automatic source discovery, ranking and fallback across integrated providers and authorized add-ons. It needs no personal IPTV or Jellyfin, and official apps are a secondary option. Blender and public-domain films are validation seeds, not the content limit. Broad commercial-provider integration stays OPEN on the roadmap after package 3: `docs/ROADMAP.md`, "Product direction clarification".
 
+## Package 3B B4 measured on the TV, 2026-12-18: NOT ACCEPTED yet
+
+- **On the TV:** LORI TV Dev `26fe8ef`, sha256 `453478ce…f05b`. Rollback `10eefe1`. The approved signing and installation is used; another needs the owner's approval.
+- **Report and B5 design:** `docs/PACKAGE-3B-B4-ACCEPTANCE-2026-12-18.md`.
+- **Two blockers:** the remote cannot enter Movies or Series with 453 titles (fixed in `1ec167f`, not installed); cold start about 18 s because the catalog sits inside `app.js`.
+- **On the TV now:** `bench/catalogLimit` = 100 so the screens are usable. Remove the key for the full catalog.
+- **Correction:** the provider registry is not wired into the TV app. Manager and tests only.
+- **Open:** YouTube Back (`GROUP` launch mode to try, needs the owner at the TV); long Wi-Fi outage (needs the owner); real provider integration.
+- **Tests:** 670 of 670.
+
 ## Package 3B approved and in progress, 2026-12-18 (local only)
 
 - **Owner decisions D1–D7 recorded** in `docs/PACKAGE-3B-UNIVERSAL-CONTENT-ECOSYSTEM.md` §0, with the status of each workstream.
-- **Done locally:** B1 identity, B2 publisher rows, B3 screens and filters, subtitle priority, provider registry (Manager + TV), D5 installed-app marking, B5 row grammar in catalog-api, D6 templates (not sent).
+- **Done locally:** B1 identity, B2 publisher rows, B3 screens and filters, subtitle priority, provider registry (Manager; TV parser only, not wired), D5 installed-app marking, B5 row grammar in catalog-api, D6 templates (not sent).
 - **Prepared:** B4 size key and `tools/tv-regression/b4-bench.mjs`; it needs an approved install.
 - **Tests:** TV 597, catalog-api 13, publisher 14, Manager 26, relay 18, all pass; `tsc` clean.
 - **Stop points:** signing or installing, new network origins, paid commitments, sending letters, VPS, deployment, Git push.
