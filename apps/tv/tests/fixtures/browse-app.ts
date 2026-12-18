@@ -9,6 +9,8 @@ import { createStores } from '../../src/storage/stores';
 import { createRecentSearches } from '../../src/search/index';
 import { nextPreset, presetLabel } from '../../src/player/subtitle-priority';
 
+// `large` reproduces the shape of the 2026-12-18 publication: many full rows on one screen (B4 finding).
+const large = !!(window as unknown as { __large?: boolean }).__large;
 const film = (id: number, title: string, extra: Record<string, unknown> = {}) => ({ workKey: `m:tmdb:${id}`, kind: 'movie', title, playable: false, ...extra });
 const part = parseTmdbPart({ schema: 1, source: 'tmdb', works: [
   film(1, 'Alpha', { year: 1994, genres: ['Drama'], originalLanguage: 'en', imdb: 'tt0000001', collection: { id: 5, name: 'Alpha Saga' } }),
@@ -17,7 +19,8 @@ const part = parseTmdbPart({ schema: 1, source: 'tmdb', works: [
   { workKey: 's:tmdb:9', kind: 'series', title: 'Show', playable: false, imdb: 'tt0000009', lastEpisode: { season: 1, number: 2, airDate: new Date().toISOString().slice(0, 10) },
     seasons: [{ number: 0, name: 'Specials', episodeCount: 1 }, { number: 1, name: 'Season 1', episodeCount: 2 }],
     seasonDetails: [{ number: 0, episodes: [{ number: 1, title: 'Special One' }] }, { number: 1, episodes: [{ number: 1, title: 'Pilot' }, { number: 2, title: 'Two' }] }] },
-], rows: [{ id: 'upcoming-movies', keys: ['m:tmdb:3'] }, { id: 'collection-5', title: 'Alpha Saga', keys: ['m:tmdb:1', 'm:tmdb:2'] }, { id: 'genre-movies-18', title: 'Drama', keys: ['m:tmdb:1', 'm:tmdb:3'] }] });
+], ...(large ? { works: Array.from({ length: 500 }, (_, i) => film(i + 100, `Film ${String(i).padStart(3, '0')}`, { genres: ['Drama'] })) } : {}),
+  rows: large ? Array.from({ length: 26 }, (_, r) => ({ id: `genre-movies-${r + 1}`, title: `Row ${r}`, keys: Array.from({ length: 20 }, (_, i) => `m:tmdb:${100 + ((r * 7 + i) % 500)}`) })) : [{ id: 'upcoming-movies', keys: ['m:tmdb:3'] }, { id: 'collection-5', title: 'Alpha Saga', keys: ['m:tmdb:1', 'm:tmdb:2'] }, { id: 'genre-movies-18', title: 'Drama', keys: ['m:tmdb:1', 'm:tmdb:3'] }] });
 if (!part.ok) throw new Error(part.reason);
 const mine = { id: 'user-lib', entries: [{ workKey: 'm:tmdb:4', kind: 'movie' as const, title: 'Delta Mine', titles: { en: 'Delta Mine' }, aliases: [], description: '', year: 2015, genres: ['Drama'], people: [],
   posterUrl: null, rating: { value: 8, votes: 10 }, availability: 'playable' as const, sourceCount: 1, lanes: ['user' as const], offers: [], series: null }], candidates: new Map(), report: [] };

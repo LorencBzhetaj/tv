@@ -85,3 +85,19 @@ test('settings: subtitle language priority cycles through presets; search says i
   app.get('frame-header-search').fire('click'); await settle();
   assert.match(text(app), /Searching the titles on this TV/);
 });
+
+test('B4 regression: a screen the size of the real publication (26 rows of 20, 500 titles) stays usable with the remote', async () => {
+  const app = await boot(undefined, out, { window: { __large: true } }); await settle();
+  app.get('frame-nav-movies').fire('click'); await settle(60);
+  const at = () => app.document.activeElement?.id ?? '';
+  assert.equal(at(), 'disc-genre-movies-1-0', 'focus enters the content, not the Menu button');
+  const key = (k, code) => { app.document.activeElement.fire('keydown', { key: k, keyCode: code }); app.document.activeElement.fire('keyup', { key: k, keyCode: code }); app.tick(400); };
+  key('ArrowDown', 40); assert.equal(at(), 'disc-genre-movies-2-0');
+  key('ArrowRight', 39); assert.equal(at(), 'disc-genre-movies-2-1');
+  assert.equal(gridTitles(app).length, 60, 'the grid is paged');
+  app.get('grid-more-movies').fire('click'); await settle(60);
+  assert.equal(gridTitles(app).length, 120); assert.equal(at(), 'grid-movies-60', 'focus continues at the first new title');
+  for (let i = 0; i < 6 && app.get('grid-more-movies'); i++) { app.get('grid-more-movies').fire('click'); await settle(60); }
+  assert.equal(gridTitles(app).length, 360, 'bounded'); assert.match(text(app), /360 of 501 titles shown|360 of 50\d titles shown/);
+  assert.ok(/^grid-movies-/.test(at()), 'still navigable at the largest page');
+});

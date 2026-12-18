@@ -33,6 +33,8 @@ import type { PinCheck } from '../profiles/pin';
 
 /** Samsung IME keys (S1 K1-1 measured Done = 65376). */
 export const IME_DONE = 65376, IME_CANCEL = 65385;
+/** Titles added to "All titles" per press, and the most one screen shows. */
+export const GRID_PAGE = 60, GRID_MAX = 360;
 export type Screen = 'home' | 'live' | 'guide' | 'sports' | 'movies' | 'series' | 'search' | 'watchlist' | 'apps' | 'profiles' | 'settings' | 'details' | 'sources';
 export type NavScreen = Exclude<Screen, 'details' | 'sources'>;
 export const NAV_SCREENS: readonly NavScreen[] = ['home', 'live', 'guide', 'sports', 'movies', 'series', 'search', 'watchlist', 'apps', 'profiles', 'settings'];
@@ -127,6 +129,8 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   let screen: Screen = 'home', detailsKey: WorkKey | null = null, query = '', seq = 0, sourcesOpen = false;
   /** 3B browse filters, per screen, kept while the app runs. */
   const browse: Record<'movies' | 'series', BrowseFilter> = { movies: { ...NO_FILTER }, series: { ...NO_FILTER } };
+  /** "All titles" grows by pages (B4): the screen stays bounded whatever the catalog size; filters and search reach the rest. */
+  const gridShown: Record<'movies' | 'series', number> = { movies: GRID_PAGE, series: GRID_PAGE };
   const t = (key: MessageKey) => translate(f.locale(), key);
   const navOf = (x: Screen): NavScreen => (x === 'details' ? (f.navigation.current.state.from as NavScreen | undefined) ?? 'home' : x === 'sources' ? 'settings' : x);
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
@@ -168,7 +172,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   function cardEl(c: Card, id: string) {
     const b = btn(id, '', `card ${c.availability}`);
     const art = el('span', 'art', c.posterUrl ? '' : t('noArtwork')); art.setAttribute('aria-hidden', 'true');
-    if (c.posterUrl && LOCAL_IMAGE.test(c.posterUrl)) { const i = el('img', 'poster'); i.src = c.posterUrl; i.alt = ''; art.append(i); }
+    if (c.posterUrl && LOCAL_IMAGE.test(c.posterUrl)) { const i = el('img', 'poster'); i.loading = 'lazy'; i.decoding = 'async'; i.src = c.posterUrl; i.alt = ''; art.append(i); }
     b.append(art, el('span', 'card-title', c.title));
     if (c.badge) b.append(el('span', 'badge', c.badge));
     else if (c.availability === 'unavailable') b.append(el('span', 'badge muted', t('unavailable')));
@@ -241,7 +245,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       // 3B filters and "What tonight?": a focusable row of chips; each press re-renders with focus kept on the chip.
       const opts = filterOptions(all, xs), bar = el('div', 'chips browse-filters'), fids: string[] = [];
       const chip = (id: string, label: string, on: boolean, act: () => void | Promise<void>) => { const b = btn(id, label, on ? 'chip selected' : 'chip'); b.setAttribute('aria-pressed', String(on)); b.addEventListener('click', () => { void act(); }); bar.append(b); fids.push(id); };
-      const again = (id: string) => () => render(id, true);
+      const again = (id: string) => () => { gridShown[which] = GRID_PAGE; return render(id, true); };
       chip('flt-playable', t('filterPlayable'), filter.playableOnly, () => { filter.playableOnly = !filter.playableOnly; return again('flt-playable')(); });
       if (opts.genres.length) chip('flt-genre', format(f.locale(), 'filterGenre', filter.genre ?? t('filterAny')), filter.genre !== null, () => { filter.genre = cycle(opts.genres, filter.genre); return again('flt-genre')(); });
       if (opts.decades.length) chip('flt-decade', format(f.locale(), 'filterDecade', filter.decade === null ? t('filterAny') : `${filter.decade}s`), filter.decade !== null, () => { filter.decade = cycle(opts.decades, filter.decade); return again('flt-decade')(); });
@@ -276,7 +280,12 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       if (!all.length) f.container.append(el('p', 'empty', t('emptyLibrary')));
       else if (!list.length) f.container.append(el('p', 'empty', t('filterEmpty')));
       else if (shown) f.container.append(el('h2', '', t('allTitles')));
-      rows.push(...grid(list.map(plain), `grid-${screen}`));
+      const visible = Math.min(list.length, gridShown[which]);
+      rows.push(...grid(list.slice(0, visible).map(plain), `grid-${screen}`));
+      if (list.length > visible) {
+        const note = el('p', 'muted', format(f.locale(), visible < GRID_MAX ? 'gridShown' : 'gridLimit', String(visible), String(list.length))); f.container.append(note);
+        if (visible < GRID_MAX) { const b = btn(`grid-more-${which}`, t('gridMore'), 'chip'); b.addEventListener('click', () => { gridShown[which] = Math.min(GRID_MAX, visible + GRID_PAGE); void render(`grid-${which}-${visible}`, true); }); f.container.append(b); rows.push([b.id]); }
+      }
       initial = rows[1]?.[0] ?? null;
     } else if (screen === 'watchlist') {
       const list = watchlist.flatMap(w => { const e = s.catalog.get(w.workKey); return e ? [plain(e)] : []; });

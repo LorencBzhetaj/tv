@@ -7,6 +7,9 @@ export function eligible(element:HTMLElement|null): element is HTMLElement {
   const visibility=element?.ownerDocument?.defaultView?.getComputedStyle(element).visibility;
   return !!element && element.isConnected!==false && visibility!=='hidden' && visibility!=='collapse' && !element.matches(':disabled,[aria-disabled="true"]') && !element.closest('[hidden],[inert]') && element.getClientRects().length>0;
 }
+/** Upper bound of one screen's focus graph. 256 broke Movies and Series on the TV (B4, 2026-12-18): the 453-title catalog puts
+ *  about 700 cards on one screen, register() threw and the remote could not enter the screen. Screens page their grid below this. */
+export const MAX_FOCUS_NODES=1200;
 export class FocusManager {
   private scopes=new Map<string,FocusScope>();private parents:FocusSnapshot[]=[];
   private scopeId='';private currentId:string|null=null;
@@ -15,7 +18,7 @@ export class FocusManager {
   constructor(limit=8) {this.limit=limit;}
   register(scope:FocusScope):void {
     if(!this.scopes.has(scope.id)&&this.scopes.size>=32)throw new Error('Focus registry limit');
-    if(!scope.nodes.length || scope.nodes.length>256 || new Set(scope.nodes.map(n=>n.id)).size!==scope.nodes.length || !scope.nodes.some(n=>n.id===scope.initial) || !scope.nodes.some(n=>n.id===scope.fallback)) throw new Error('Invalid focus scope');
+    if(!scope.nodes.length || scope.nodes.length>MAX_FOCUS_NODES || new Set(scope.nodes.map(n=>n.id)).size!==scope.nodes.length || !scope.nodes.some(n=>n.id===scope.initial) || !scope.nodes.some(n=>n.id===scope.fallback)) throw new Error('Invalid focus scope');
     this.scopes.set(scope.id,scope);
   }
   get activeScope():string { return this.scopeId; }
