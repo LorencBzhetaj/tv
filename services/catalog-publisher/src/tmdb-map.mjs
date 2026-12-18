@@ -11,6 +11,12 @@ const isoDate = d => (/^\d{4}-\d\d-\d\d$/.test(String(d ?? '')) ? d : null);
 const id = v => (Number.isSafeInteger(v) && v > 0 ? v : null);
 export const rating = x => (typeof x?.vote_average === 'number' && x.vote_average >= 0 && x.vote_average <= 10 && Number.isInteger(x.vote_count) && x.vote_count > 0 ? { value: Math.round(x.vote_average * 10) / 10, votes: x.vote_count } : null);
 
+const lang = v => (typeof v === 'string' && /^[a-z]{2}$/.test(v) ? v : null);
+/** TMDB genre id 16 is Animation; with Japanese as the original language it is listed as anime. */
+export const ANIMATION_GENRE = 16;
+export const isAnime = (genres, language) => language === 'ja' && (genres ?? []).some(g => g?.id === ANIMATION_GENRE);
+const episodeMark = e => (Number.isInteger(e?.season_number) && e.season_number >= 0 && Number.isInteger(e?.episode_number) && e.episode_number > 0 ? { season: e.season_number, number: e.episode_number, airDate: isoDate(e.air_date) } : null);
+
 export function imageBase(configuration) {
   const base = configuration?.images?.secure_base_url;
   if (typeof base !== 'string' || !/^https:\/\/[a-z0-9.-]+\/[^\s?#]*$/i.test(base)) throw new Error('TMDB_CONFIGURATION');
@@ -74,19 +80,23 @@ export function mapMovie(m, base, genres) {
     posterUrl: img(base, IMAGE_SIZES.poster, m.poster_path), backdropUrl: img(base, IMAGE_SIZES.backdrop, m.backdrop_path),
     cast: cast(m.credits, base), directors: (m.credits?.crew ?? []).filter(c => c.job === 'Director' && str(c.name)).slice(0, 3).map(c => ({ tmdb: c.id, name: str(c.name, 120) })),
     certification: movieCert(m.release_dates), trailers: trailers(m.videos), rating: rating(m), watch: watchProviders(m['watch/providers']), playable: false, source: 'tmdb',
+    collection: id(m.belongs_to_collection?.id) && str(m.belongs_to_collection?.name) ? { id: m.belongs_to_collection.id, name: str(m.belongs_to_collection.name, 120) } : null,
+    originalLanguage: lang(m.original_language), anime: isAnime(m.genres, m.original_language),
   };
 }
 
 export function mapSeries(t, base, genres) {
   if (!id(t?.id) || !str(t.name)) throw new Error('TMDB_TV_INVALID');
   return {
-    workKey: `s:tmdb:${t.id}`, kind: 'series', tmdb: t.id, title: str(t.name, 300), originalTitle: str(t.original_name, 300) || null,
+    workKey: `s:tmdb:${t.id}`, kind: 'series', tmdb: t.id, imdb: /^tt\d{5,10}$/.test(t.external_ids?.imdb_id ?? '') ? t.external_ids.imdb_id : null, title: str(t.name, 300), originalTitle: str(t.original_name, 300) || null,
     year: year(t.first_air_date), firstAirDate: isoDate(t.first_air_date), overview: str(t.overview),
     genres: (t.genres ?? []).map(g => genres.get(g.id) ?? str(g.name, 60)).filter(Boolean),
     posterUrl: img(base, IMAGE_SIZES.poster, t.poster_path), backdropUrl: img(base, IMAGE_SIZES.backdrop, t.backdrop_path),
     cast: cast(t.credits, base), certification: tvCert(t.content_ratings), trailers: trailers(t.videos), rating: rating(t), watch: watchProviders(t['watch/providers']),
     seasons: (t.seasons ?? []).filter(s => Number.isInteger(s.season_number) && s.season_number >= 0).map(s => ({
       number: s.season_number, name: str(s.name, 120), episodeCount: Number.isInteger(s.episode_count) ? s.episode_count : 0, airDate: isoDate(s.air_date), posterUrl: img(base, IMAGE_SIZES.poster, s.poster_path) })),
+    status: str(t.status, 40) || null, lastEpisode: episodeMark(t.last_episode_to_air), nextEpisode: episodeMark(t.next_episode_to_air),
+    originalLanguage: lang(t.original_language), anime: isAnime(t.genres, t.original_language),
     playable: false, source: 'tmdb',
   };
 }

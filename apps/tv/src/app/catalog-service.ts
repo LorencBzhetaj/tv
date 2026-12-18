@@ -184,12 +184,14 @@ export function localSeries(list: readonly LocalSeries[]): CatalogPart {
 
 export function createCatalogService(parts: readonly CatalogPart[], offers: readonly HandoffOffer[] = [], options: { links?: TitleLinks } = {}) {
   let links: TitleLinks = options.links ?? NO_LINKS;
-  const imdb = new Map<string, WorkKey>();
-  for (const p of parts) for (const [id, k] of p.imdb ?? []) if (!imdb.has(id)) imdb.set(id, k);
   // W2 rule 1 across key schemes: a TMDB key that a verified publication names as its own title is that title.
   const tmdbAlias = new Map<WorkKey, WorkKey>();
   for (const p of parts) for (const [t, k] of p.tmdbAlias ?? []) if (!tmdbAlias.has(t)) tmdbAlias.set(t, k);
   const canon = (k: WorkKey): WorkKey => tmdbAlias.get(k) ?? k;
+  // B1: IMDb id ↔ title, both ways, first part wins (source publications come before TMDB metadata).
+  const imdb = new Map<string, WorkKey>(), imdbByKey = new Map<WorkKey, string>();
+  const addImdb = (id: string, raw: WorkKey) => { const k = canon(raw); if (imdb.has(id) || imdbByKey.has(k)) return; imdb.set(id, k); imdbByKey.set(k, id); };
+  for (const p of parts) for (const [id, k] of p.imdb ?? []) addImdb(id, k);
   const at = <T extends { workKey: WorkKey }>(e: T): T => (canon(e.workKey) === e.workKey ? e : { ...e, workKey: canon(e.workKey) });
   const byKey = new Map<WorkKey, CatalogEntry>();
   const candidates = new Map<WorkKey, Candidate[]>();
@@ -219,7 +221,7 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
   for (const o of offers) { const e = byKey.get(canon(o.workKey)); if (e) { e.offers.push(o); if (e.availability !== 'playable') e.availability = 'handoff'; } }
   const extras = new Map<WorkKey, WorkExtras>();
   let rows: DiscoveryRow[] = [];
-  for (const p of parts) { for (const [raw, x] of p.extras ?? []) { const k = canon(raw); if (!extras.has(k)) extras.set(k, x); } rows.push(...(p.rows ?? []).map(r => ({ ...r, keys: [...new Set(r.keys.map(canon))] }))); }
+  for (const p of parts) { for (const [raw, x] of p.extras ?? []) { const k = canon(raw); if (!extras.has(k)) extras.set(k, x); } for (const r of p.rows ?? []) if (!rows.some(x => x.id === r.id)) rows.push({ ...r, keys: [...new Set(r.keys.map(canon))] }); }
   const sorted = () => [...byKey.values()].sort((a, b) => a.title.localeCompare(b.title, 'en') || a.workKey.localeCompare(b.workKey, 'en'));
   let entries = sorted(), index = createSearchIndex(entries), version = 0;
   const allEpisodes: EpisodeInfo[] = [];
@@ -286,7 +288,7 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
     /** IMDb id → WorkKey from verified publications (add-on items join the same title). */
     byImdb: (id: string): WorkKey | null => imdb.get(id) ?? null,
     /** WorkKey → IMDb id (add-ons are asked by IMDb id). */
-    imdbOf: (k: WorkKey): string | null => { for (const [id, key] of imdb) if (key === k) return id; return null; },
+    imdbOf: (k: WorkKey): string | null => imdbByKey.get(canon(k)) ?? null,
     /** True only when a verified publication allows user add-ons and none forbids them (DEC-32 kill switch). */
     userAddonsAllowed: parts.some(p => p.userAddonsAllowed === true) && !parts.some(p => p.userAddonsAllowed === false),
     detachUser,
@@ -333,8 +335,8 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
         if (prev) { if (fill(prev, e)) dirty = true; continue; }
         byKey.set(e.workKey, { ...e, availability: 'unavailable', sourceCount: 0, lanes: [], offers: [] }); dirty = true;
       }
-      for (const [raw, x] of part.extras ?? []) { const k = canon(raw); if (byKey.has(k) && extras.get(k) !== x) { extras.set(k, x); dirty = true; } }
-      for (const r of part.rows ?? []) { rows = [...rows.filter(x => x.id !== r.id), { id: r.id, keys: [...new Set(r.keys.map(canon))].filter(k => byKey.has(k)) }]; dirty = true; }
+      for (const [raw, x] of part.extras ?? []) { const k = canon(raw); if (byKey.has(k) && extras.get(k) !== x) { extras.set(k, x); if (x.imdb) addImdb(x.imdb, k); dirty = true; } }
+      for (const r of part.rows ?? []) { rows = [...rows.filter(x => x.id !== r.id), { id: r.id, keys: [...new Set(r.keys.map(canon))].filter(k => byKey.has(k)), ...(r.title ? { title: r.title } : {}) }]; dirty = true; }
       if (dirty) changed();
       return dirty;
     },

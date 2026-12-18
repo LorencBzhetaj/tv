@@ -1,5 +1,5 @@
 // Fetches and maps TMDB metadata for a list of work keys (m:tmdb:<id>, s:tmdb:<id>). Series include
-// every regular season with its episodes (capped). Output is metadata only, ready to merge into a
+// every regular season and the specials with their episodes (capped). Output is metadata only, ready to merge into a
 // signed catalog together with TMDB_ATTRIBUTION.
 import { TMDB_ATTRIBUTION } from './tmdb-client.mjs';
 import { imageBase, genreMap, mapMovie, mapSeries, mapSeason } from './tmdb-map.mjs';
@@ -18,7 +18,12 @@ export async function enrich(client, workKeys, o = {}) {
       else {
         const series = mapSeries(await client.tv(Number(m[2])), base, genres);
         series.seasonDetails = [];
-        for (const s of series.seasons.filter(x => x.number > 0).slice(0, maxSeasons)) { const sd = mapSeason(series.tmdb, await client.season(series.tmdb, s.number), base); sd.episodes = sd.episodes.slice(0, maxEpisodes); series.seasonDetails.push(sd); }
+        // Regular seasons in order, then specials (season 0). One failed season is reported; the series stays.
+        const wanted = [...series.seasons.filter(x => x.number > 0).slice(0, maxSeasons), ...series.seasons.filter(x => x.number === 0)];
+        for (const s of wanted) {
+          try { const sd = mapSeason(series.tmdb, await client.season(series.tmdb, s.number), base); sd.episodes = sd.episodes.slice(0, maxEpisodes); series.seasonDetails.push(sd); }
+          catch (e) { failures.push({ key: `${key}#${s.number}`, code: e.code ?? 'SEASON_ERROR' }); }
+        }
         works.push(series);
       }
     } catch (e) { failures.push({ key, code: e.code ?? 'MAP_ERROR' }); }

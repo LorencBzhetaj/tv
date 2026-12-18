@@ -18,6 +18,8 @@ import type { WorkKey } from '../identity/work-key';
 import type { CatalogService } from './catalog-service';
 import type { CatalogFeed } from './catalog-feed';
 import { watchFor } from '../content/tmdb-part';
+import { secureRandomBytes } from '../util/secure-random';
+import { applyFilter, availabilityState, collectionMates, cycle, episodeNews, filterOptions, NO_FILTER, rowsFor, rowTitleKey, seasonOrder, upcomingDate, whatTonight, type BrowseFilter } from './browse';
 import type { LiveService } from '../live/live-service';
 import { quickTiles, quickRing, toggleQuick, QUICK_SWITCH_MAX } from '../live/quick-switch';
 import { sportsList, sportsOf, isStale, mapEventToChannels, watchTarget, type SportsFeed, type SportsTab } from '../sports/sports';
@@ -89,6 +91,12 @@ export interface AppServices {
   connector?: SourceConnector | null;
   /** W2: the owner's "Not the same title" decisions. Null: titles are linked automatically only. */
   titleLinks?: TitleLinkStore | null;
+  /** 3B: whether any source beyond the packaged catalog can be asked for this title (add-ons, user libraries). */
+  canDiscover?: (k: WorkKey) => boolean;
+  /** 3B: asks every source now (shared with Play); resolves to the number of eligible candidates found. */
+  findSources?: (k: WorkKey) => Promise<number>;
+  /** 3B: subtitle language priority (empty: off unless the viewer chooses); Settings cycles the presets. */
+  subtitles?: { get(): readonly string[]; next(): readonly string[]; label(list: readonly string[]): string } | null;
 }
 export interface ScreenFrame {
   container: HTMLElement;
@@ -117,6 +125,8 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   /** Multi-Watch pinned channel ids for the active profile (loaded on every render). */
   let quick: string[] = [];
   let screen: Screen = 'home', detailsKey: WorkKey | null = null, query = '', seq = 0, sourcesOpen = false;
+  /** 3B browse filters, per screen, kept while the app runs. */
+  const browse: Record<'movies' | 'series', BrowseFilter> = { movies: { ...NO_FILTER }, series: { ...NO_FILTER } };
   const t = (key: MessageKey) => translate(f.locale(), key);
   const navOf = (x: Screen): NavScreen => (x === 'details' ? (f.navigation.current.state.from as NavScreen | undefined) ?? 'home' : x === 'sources' ? 'settings' : x);
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
@@ -179,7 +189,20 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     f.container.append(g);
     return rows;
   }
-  const plain = (e: CatalogEntry): Card => ({ workKey: e.workKey, title: e.title, posterUrl: e.posterUrl, availability: e.availability, badge: e.availability === 'handoff' ? e.offers[0]?.appName ?? null : null, progress: null });
+  /** Card badge: the app for an official-app title, "Your source" for a title only the owner's source plays, the date for a coming title. */
+  const plain = (e: CatalogEntry): Card => {
+    const state = availabilityState(e), coming = state === 'none' ? upcomingDate(s.catalog.extras(e.workKey), s.now()) : null;
+    const badge = state === 'app' ? e.offers[0]?.appName ?? null : state === 'source' ? t('stateSource') : coming ? format(f.locale(), 'comingOn', coming) : null;
+    return { workKey: e.workKey, title: e.title, posterUrl: e.posterUrl, availability: e.availability, badge, progress: null };
+  };
+  /** Looks for a source now and plays it when one is found (never shown as Play before that). */
+  async function findAndPlay(entry: CatalogEntry, key: WorkKey, title: string, startMs: number): Promise<void> {
+    if (!s.findSources) return;
+    f.status(t('findingSource'));
+    const n = await s.findSources(key).catch(() => 0);
+    if (n > 0) f.play({ ...entry, title }, { kind: 'play', workKey: key, startMs, label: title });
+    else f.status(t('noSourceFound'));
+  }
 
   async function render(preferred?: string | null, keepScroll = false): Promise<void> {
     const mine = ++seq, profile = s.profileId();
@@ -212,29 +235,49 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     } else if (screen === 'live' || screen === 'guide') {
       f.container.append(el('p', 'empty', t('noChannels')));
     } else if (screen === 'movies' || screen === 'series') {
-      const kind = screen === 'movies' ? 'movie' : 'series';
-      const list = entries.filter(e => e.kind === kind).sort((a, b) => (a.availability === 'playable' ? 0 : 1) - (b.availability === 'playable' ? 0 : 1) || testLast(a) - testLast(b) || a.title.localeCompare(b.title, 'en'));
-      // Discovery rails (TMDB metadata): trending, popular, top rated. Info only; Play appears only with a verified source.
-      const suffix = screen === 'movies' ? '-movies' : '-series', allowed = new Set(entries.map(e => e.workKey));
-      const discovery = s.catalog.discovery.filter(r => r.id.endsWith(suffix));
+      const kind = screen === 'movies' ? 'movie' : 'series', which = screen;
+      const all = entries.filter(e => e.kind === kind), xs = (k: WorkKey) => s.catalog.extras(k);
+      const filter = browse[which], list = applyFilter(all, filter, xs).sort((a, b) => (a.availability === 'playable' ? 0 : 1) - (b.availability === 'playable' ? 0 : 1) || testLast(a) - testLast(b) || a.title.localeCompare(b.title, 'en'));
+      // 3B filters and "What tonight?": a focusable row of chips; each press re-renders with focus kept on the chip.
+      const opts = filterOptions(all, xs), bar = el('div', 'chips browse-filters'), fids: string[] = [];
+      const chip = (id: string, label: string, on: boolean, act: () => void | Promise<void>) => { const b = btn(id, label, on ? 'chip selected' : 'chip'); b.setAttribute('aria-pressed', String(on)); b.addEventListener('click', () => { void act(); }); bar.append(b); fids.push(id); };
+      const again = (id: string) => () => render(id, true);
+      chip('flt-playable', t('filterPlayable'), filter.playableOnly, () => { filter.playableOnly = !filter.playableOnly; return again('flt-playable')(); });
+      if (opts.genres.length) chip('flt-genre', format(f.locale(), 'filterGenre', filter.genre ?? t('filterAny')), filter.genre !== null, () => { filter.genre = cycle(opts.genres, filter.genre); return again('flt-genre')(); });
+      if (opts.decades.length) chip('flt-decade', format(f.locale(), 'filterDecade', filter.decade === null ? t('filterAny') : `${filter.decade}s`), filter.decade !== null, () => { filter.decade = cycle(opts.decades, filter.decade); return again('flt-decade')(); });
+      if (opts.languages.length > 1) chip('flt-lang', format(f.locale(), 'filterLanguage', filter.language?.toUpperCase() ?? t('filterAny')), filter.language !== null, () => { filter.language = cycle(opts.languages, filter.language); return again('flt-lang')(); });
+      chip('flt-tonight', t('whatTonight'), false, async () => {
+        const done = new Set(progress.filter(r => !!r.completedAt).map(r => r.workKey));
+        const pick = whatTonight(list.length ? list : all, done, n => { try { return (secureRandomBytes(1)[0]! / 256) * n; } catch { return 0; } });
+        if (pick) await go('details', pick); else f.status(t('tonightNone'));
+      });
+      if (filter.playableOnly || filter.genre !== null || filter.decade !== null || filter.language !== null) chip('flt-clear', t('filterClear'), false, () => { browse[which] = { ...NO_FILTER }; return again('flt-playable')(); });
+      f.container.append(bar); rows.push(fids);
+      // Discovery rows (TMDB metadata): standard, anime, services, collections, genres. Info only; Play appears only with a verified source.
+      const allowed = new Set(list.map(e => e.workKey)), discovery = rowsFor(s.catalog.discovery, kind);
       if (discovery.length) f.container.append(el('p', 'muted discover-note', t('discoverNote')));
+      let shown = 0;
       for (const r of discovery) {
-        const cards = r.keys.flatMap(k => { const e = s.catalog.get(k); return e && allowed.has(k) ? [plain(e)] : []; });
-        if (cards.length) rows.push(rail(t(r.id.startsWith('trending') ? 'discoverTrending' : r.id.startsWith('popular') ? 'discoverPopular' : 'discoverTopRated'), cards, `disc-${r.id}`));
+        const cards = r.keys.flatMap(k => { const e = s.catalog.get(k); return e && allowed.has(e.workKey) ? [plain(e)] : []; });
+        const key = rowTitleKey(r.id), title = key ? t(key as MessageKey) : r.title ?? r.id;
+        if (cards.length) { rows.push(rail(title, cards, `disc-${r.id}`)); shown++; }
       }
-      // Streaming-service categories (JustWatch via TMDB, subscription/free offers in the display region): a way to
-      // browse; Details shows where to watch and opens the provider's own app.
-      const byService = new Map<string, typeof list>();
-      for (const e of list) for (const o of watchFor(s.catalog.extras(e.workKey))?.offers ?? []) {
-        if (o.type !== 'flatrate' && o.type !== 'free' && o.type !== 'ads') continue;
-        const l = byService.get(o.provider) ?? []; if (!l.includes(e)) l.push(e); byService.set(o.provider, l);
-      }
-      const services = [...byService].filter(([, l]) => l.length >= 2).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).slice(0, 6);
-      if (services.length) f.container.append(el('p', 'muted attribution', t('wtwAttribution')));
-      services.forEach(([name, l], i) => rows.push(rail(name, l.slice(0, 20).map(plain), `svc-${screen}-${i}`)));
-      if (!list.length) f.container.append(el('p', 'empty', t('emptyLibrary')));
-      else if (discovery.length || services.length) f.container.append(el('h2', '', t('allTitles')));
+      // Streaming-service categories built on the TV from "where to watch" when the data has no service rows.
+      if (!discovery.some(r => r.id.startsWith('service-'))) {
+        const byService = new Map<string, typeof list>();
+        for (const e of list) for (const o of watchFor(s.catalog.extras(e.workKey))?.offers ?? []) {
+          if (o.type !== 'flatrate' && o.type !== 'free' && o.type !== 'ads') continue;
+          const l = byService.get(o.provider) ?? []; if (!l.includes(e)) l.push(e); byService.set(o.provider, l);
+        }
+        const services = [...byService].filter(([, l]) => l.length >= 2).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).slice(0, 6);
+        if (services.length) f.container.append(el('p', 'muted attribution', t('wtwAttribution')));
+        services.forEach(([name, l], i) => { rows.push(rail(name, l.slice(0, 20).map(plain), `svc-${screen}-${i}`)); shown++; });
+      } else f.container.append(el('p', 'muted attribution', t('wtwAttribution')));
+      if (!all.length) f.container.append(el('p', 'empty', t('emptyLibrary')));
+      else if (!list.length) f.container.append(el('p', 'empty', t('filterEmpty')));
+      else if (shown) f.container.append(el('h2', '', t('allTitles')));
       rows.push(...grid(list.map(plain), `grid-${screen}`));
+      initial = rows[1]?.[0] ?? null;
     } else if (screen === 'watchlist') {
       const list = watchlist.flatMap(w => { const e = s.catalog.get(w.workKey); return e ? [plain(e)] : []; });
       if (!list.length) f.container.append(el('p', 'empty', t('emptyWatchlist')));
@@ -250,6 +293,12 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
         if (/\bTMDB\b/.test(a)) { const logo = el('img', 'tmdb-logo') as HTMLImageElement; logo.src = 'media/tmdb/logo.svg'; logo.alt = 'TMDB'; about.append(logo); }
         about.append(el('p', 'muted', a));
       } f.container.append(about); }
+      if (s.subtitles) {
+        const sub = s.subtitles, sec = el('section', 'subtitle-priority'), cur = sub.get();
+        const b = btn('settings-subtitles', `${t('subtitleLanguages')}: ${cur.length ? sub.label(cur) : t('subtitlesOffDefault')}`, 'chip');
+        b.addEventListener('click', () => { sub.next(); void render('settings-subtitles', true); });
+        sec.append(el('h3', '', t('subtitleLanguages')), el('p', 'muted', t('subtitleLanguagesCopy')), b); f.container.append(sec); rows = [...rows, [b.id]];
+      }
       if (s.sources) { const b = btn('settings-sources', t('manageSources')); b.addEventListener('click', () => { void go('sources'); }); f.container.append(b); rows = [['settings-sources'], ...rows]; }
       if (!kids) {
         // Phone mirroring (explicit mode): guidance plus Samsung's own receiver; LORI never captures the phone.
@@ -647,6 +696,9 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     if (x?.cast.length) body.append(el('p', 'meta', `${t('cast')}: ${x.cast.slice(0, 12).map(c => c.character ? `${c.name} (${c.character})` : c.name).join(', ')}`));
     else if (e.people.length) body.append(el('p', 'meta', `${t('cast')}: ${e.people.slice(0, 20).join(', ')}`));
     if (e.availability === 'unavailable' && x) body.append(el('p', 'muted', t('metadataOnly')));
+    const coming = upcomingDate(x, s.now()); if (coming) body.append(el('p', 'meta', format(f.locale(), 'comingOn', coming)));
+    const news = e.kind === 'series' ? episodeNews(x, s.now()) : null;
+    if (news) body.append(el('p', 'meta news', news.kind === 'new' ? format(f.locale(), 'newEpisode', news.season, news.number) : format(f.locale(), 'nextEpisode', news.season, news.number, news.date)));
     const action = primaryAction(e, { locale: f.locale(), progress, episodes: s.catalog.episodes });
     const actions = el('div', 'actions'), row: string[] = [];
     if (action.kind === 'unavailable') body.append(el('p', 'availability', action.label));
@@ -657,6 +709,13 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       const playing = ep ? { ...e, title: `${e.title} · S${ep.season} E${ep.number}` } : e;
       p.addEventListener('click', () => { if (action.kind === 'play') f.play(playing, action); else void handoff(e, action.appName); });
       actions.append(p); row.push(p.id);
+    }
+    // 3B: a title with no verified source yet can still be looked up in the owner's sources (add-ons, libraries).
+    if (e.kind === 'movie' && e.availability !== 'playable' && s.findSources && s.canDiscover?.(e.workKey)) {
+      const fb = btn('details-find', t('findSource'), action.kind === 'unavailable' ? 'primary' : '');
+      const start = resumePosition(progress.find(r => r.workKey === e.workKey));
+      fb.addEventListener('click', () => { void findAndPlay(e, e.workKey, e.title, start); });
+      actions.append(fb); row.push(fb.id);
     }
     const w = btn('details-watchlist', inList ? t('removeWatchlist') : t('addWatchlist'));
     w.addEventListener('click', async () => {
@@ -714,18 +773,28 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       sec.append(chipRow, el('p', 'muted attribution', t('wtwAttribution')));
       body.append(sec); if (ids.length) rows.push(ids);
     }
+    const mates = collectionMates(e.workKey, x, s.catalog.discovery, k => !!s.catalog.get(k));
+    if (mates.length && x?.collection) rows.push(rail(format(f.locale(), 'partOf', x.collection.name), mates.map(k => plain(s.catalog.get(k)!)), 'coll', body));
     if (x?.seasons.length) {
       const seasonsRow: string[] = [], bar = el('div', 'season-bar');
-      const chosen = x.seasons.find(z => z.number === detailsSeason) ?? x.seasons[0]!;
-      for (const z of x.seasons) {
-        const b = btn(`season-${z.number}`, z.name || format(f.locale(), 'seasonN', String(z.number)), z === chosen ? 'chip selected' : 'chip');
+      const ordered = seasonOrder(x.seasons), chosen = ordered.find(z => z.number === detailsSeason) ?? ordered[0]!;
+      for (const z of ordered) {
+        const b = btn(`season-${z.number}`, z.number === 0 ? t('specials') : z.name || format(f.locale(), 'seasonN', String(z.number)), z === chosen ? 'chip selected' : 'chip');
         b.addEventListener('click', async () => { detailsSeason = z.number; const key = e.workKey; if (s.feed && !z.episodes.length) await s.feed.season(key, z.number); if (screen === 'details' && detailsKey === key && detailsSeason === z.number) void render(b.id, true); });
         bar.append(b); seasonsRow.push(b.id);
       }
       body.append(bar); rows.push(seasonsRow);
-      // Episodes are focusable rows so the remote can scroll through them (information only, OK does nothing).
-      const list = el('ol', 'episodes');
-      for (const ep of chosen.episodes) { const item = el('li'), li = btn(`episode-${ep.number}`, '', 'episode'); item.append(li); rows.push([li.id]); li.append(el('span', 'episode-title', `${ep.number}. ${ep.title}`), el('span', 'meta', [ep.airDate, ep.runtimeMin ? `${ep.runtimeMin} min` : null].filter(Boolean).join(' · '))); if (ep.overview) li.append(el('span', 'desc', ep.overview)); list.append(item); }
+      // Episodes are focusable rows so the remote can scroll through them. Information only, unless the owner's
+      // sources can be asked: then OK looks for a source for exactly this episode (B1 ids) and plays it if found.
+      const list = el('ol', 'episodes'), series = /^s:tmdb:([1-9][0-9]{0,9})$/.exec(e.workKey)?.[1];
+      for (const ep of chosen.episodes) {
+        const item = el('li'), li = btn(`episode-${ep.number}`, '', 'episode'); item.append(li); rows.push([li.id]);
+        li.append(el('span', 'episode-title', `${ep.number}. ${ep.title}`), el('span', 'meta', [ep.airDate, ep.runtimeMin ? `${ep.runtimeMin} min` : null].filter(Boolean).join(' · ')));
+        if (ep.overview) li.append(el('span', 'desc', ep.overview));
+        const key = series ? `e:tmdb:${series}:${chosen.number}:${ep.number}` : null;
+        if (key && s.findSources && s.canDiscover?.(key)) { li.append(el('span', 'meta', t('findSource'))); li.addEventListener('click', () => { void findAndPlay(e, key, `${e.title} · S${chosen.number} E${ep.number}`, resumePosition(progress.find(r => r.workKey === key))); }); }
+        list.append(item);
+      }
       if (!chosen.episodes.length) list.append(el('li', 'muted', format(f.locale(), 'episodesCount', String(chosen.episodeCount))));
       body.append(list);
     }
@@ -808,6 +877,8 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       oskRows = [[back.id]];
       f.container.append(input, back, results);
     } else { const layout = el('div', 'search-layout'); layout.append(keyboard!, results); f.container.append(input, layout); }
+    // Requirement 3B-1: the local cache is not the searchable catalog. Without the catalog service, say what is searched.
+    if (!s.feed) f.container.append(el('p', 'muted search-scope', t('searchLocalOnly')));
     searchSeq++; if (searchTimer !== null) { clearTimeout(searchTimer); searchTimer = null; }
     const rows = await searchResults(results, () => mine === seq);
     remoteSearch();

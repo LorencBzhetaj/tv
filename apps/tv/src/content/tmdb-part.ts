@@ -14,7 +14,23 @@ export interface WorkExtras {
   directors: string[]; cast: Array<{ name: string; character: string | null }>; trailers: Trailer[]; seasons: SeasonInfo[]; originalTitle: string | null;
   /** Where to watch (TMDB watch providers, data by JustWatch), by region. Information only: never makes a title playable. */
   watch: Record<string, WatchOffer[]>;
+  /** IMDb id (B1): the id add-ons are asked by. Never shown, never makes a title playable. */
+  imdb?: string | null;
+  /** First release (films) or first air date (series), ISO date. Upcoming rows show it. */
+  releaseDate?: string | null;
+  /** Film series this film belongs to (TMDB collection). */
+  collection?: { id: number; name: string } | null;
+  /** ISO 639-1 original language (filters; anime detection). */
+  originalLanguage?: string | null;
+  /** Series status as published (e.g. "Returning Series", "Ended"). */
+  status?: string | null;
+  /** Latest aired and next scheduled episode (series): "New episode" and "Next episode" labels. */
+  lastEpisode?: EpisodeMark | null;
+  nextEpisode?: EpisodeMark | null;
+  /** Japanese animation (genre Animation + original language ja). */
+  anime?: boolean;
 }
+export interface EpisodeMark { season: number; number: number; airDate: string | null }
 export type OfferType = 'flatrate' | 'free' | 'ads' | 'rent' | 'buy';
 export interface WatchOffer { providerId: number; provider: string; type: OfferType }
 /** Display region order until the user's region is a setting: Albania, then UK, then US. */
@@ -23,11 +39,19 @@ export function watchFor(x: Pick<WorkExtras, 'watch'> | null | undefined, region
   for (const r of regions) { const o = x?.watch[r]; if (o?.length) return { region: r, offers: o }; }
   return null;
 }
-export interface DiscoveryRow { id: 'trending-movies' | 'trending-series' | 'popular-movies' | 'popular-series' | 'top_rated-movies' | 'top_rated-series'; keys: WorkKey[] }
+/**
+ * Discovery rows (metadata only). Standard ids have localized titles on the TV; genre, collection and
+ * service rows carry their name from the data. One grammar for the publisher file, the catalog API and the TV.
+ */
+export interface DiscoveryRow { id: string; keys: WorkKey[]; title?: string }
+export const ROW_ID = /^((trending|popular|top_rated|upcoming|now_playing)-movies|(trending|popular|top_rated|on_the_air|airing_today)-series|anime-(movies|series)|genre-(movies|series)-[1-9][0-9]{0,5}|collection-[1-9][0-9]{0,9}|service-(movies|series)-[1-9][0-9]{0,6})$/;
+export const STANDARD_ROW_IDS = Object.freeze(['trending-movies', 'trending-series', 'popular-movies', 'popular-series', 'top_rated-movies', 'top_rated-series',
+  'upcoming-movies', 'now_playing-movies', 'on_the_air-series', 'airing_today-series', 'anime-movies', 'anime-series']);
+/** Whether a row lists films or series (collections are films). */
+export const rowKind = (id: string): 'movie' | 'series' => (/-series($|-)/.test(id) ? 'series' : 'movie');
 export interface TmdbPart extends CatalogPart { rows: DiscoveryRow[]; extras: Map<WorkKey, WorkExtras> }
 
-export const TMDB_LIMITS = { works: 500, rowKeys: 40, text: 2000, title: 300, genres: 12, cast: 20, trailers: 3, seasons: 30, episodes: 60 } as const;
-const ROW_IDS = new Set<DiscoveryRow['id']>(['trending-movies', 'trending-series', 'popular-movies', 'popular-series', 'top_rated-movies', 'top_rated-series']);
+export const TMDB_LIMITS = { works: 2000, rows: 80, rowKeys: 40, text: 2000, title: 300, genres: 12, cast: 20, trailers: 3, seasons: 30, episodes: 60 } as const;
 const KEY = /^(m|s):tmdb:[1-9][0-9]{0,9}$/;
 /** Images must be inside the package (img-src 'self'); anything else is dropped. */
 const LOCAL_IMAGE = /^media\/tmdb\/w[0-9]{2,4}-[A-Za-z0-9_-]{1,80}\.(jpg|jpeg|png|webp)$/;
@@ -35,6 +59,8 @@ const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'o
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const str = (v: unknown, max: number = TMDB_LIMITS.text) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '');
 const int = (v: unknown, min = 0, max = 100000) => (Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? (v as number) : null);
+const IMDB = /^tt\d{5,10}$/;
+const mark = (v: unknown): EpisodeMark | null => (obj(v) && int(v.season, 0, 500) !== null && int(v.number, 1, 5000) !== null ? { season: v.season as number, number: v.number as number, airDate: date(v.airDate) } : null);
 const date = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) ? v : null);
 const img = (v: unknown) => (typeof v === 'string' && LOCAL_IMAGE.test(v) ? v : null);
 
@@ -78,7 +104,15 @@ export function parseWork(w: unknown, image: ImageRule): { ok: true; entry: Cata
     trailers: arr(w.trailers).filter(obj).filter(t => t.site === 'youtube' && typeof t.key === 'string' && /^[A-Za-z0-9_-]{6,20}$/.test(t.key))
       .map(t => ({ site: 'youtube' as const, key: t.key as string, name: str(t.name, 120), type: t.type === 'teaser' ? 'teaser' as const : 'trailer' as const, official: t.official === true })).slice(0, TMDB_LIMITS.trailers),
     watch: parseWatch(w.watch),
-    seasons: arr(w.seasons).filter(obj).filter(s => int(s.number, 1, 500) !== null).slice(0, TMDB_LIMITS.seasons).map(s => {
+    imdb: typeof w.imdb === 'string' && IMDB.test(w.imdb) ? w.imdb : null,
+    releaseDate: date(kind === 'movie' ? w.releaseDate : w.firstAirDate),
+    collection: obj(w.collection) && int(w.collection.id, 1, 1e10) !== null && str(w.collection.name, 120) ? { id: w.collection.id as number, name: str(w.collection.name, 120) } : null,
+    originalLanguage: typeof w.originalLanguage === 'string' && /^[a-z]{2}$/.test(w.originalLanguage) ? w.originalLanguage : null,
+    status: str(w.status, 40) || null,
+    lastEpisode: mark(w.lastEpisode), nextEpisode: mark(w.nextEpisode),
+    anime: w.anime === true,
+    // Season 0 holds specials (B2): kept, listed after the regular seasons by the screens.
+    seasons: arr(w.seasons).filter(obj).filter(s => int(s.number, 0, 500) !== null).slice(0, TMDB_LIMITS.seasons).map(s => {
       const d = details.get(s.number);
       return { number: s.number as number, name: str(s.name, 120), episodeCount: int(s.episodeCount) ?? 0, airDate: date(s.airDate),
         episodes: parseEpisodes(d?.episodes) };
@@ -106,8 +140,13 @@ export function parseTmdbPart(doc: unknown, nowMs?: number): { ok: true; part: T
     if (!r.ok) { report.push(r.reason); continue; }
     entries.push(r.entry); extras.set(r.entry.workKey, r.extras);
   }
-  const rows: DiscoveryRow[] = arr(doc.rows).filter(obj).filter(r => ROW_IDS.has(r.id as DiscoveryRow['id']))
-    .map(r => ({ id: r.id as DiscoveryRow['id'], keys: arr(r.keys).filter((k): k is string => typeof k === 'string' && extras.has(k)).slice(0, TMDB_LIMITS.rowKeys) }));
+  const seen = new Set<string>();
+  const rows: DiscoveryRow[] = arr(doc.rows).filter(obj).filter(r => typeof r.id === 'string' && ROW_ID.test(r.id) && !seen.has(r.id) && !!seen.add(r.id)).slice(0, TMDB_LIMITS.rows)
+    .map(r => { const title = STANDARD_ROW_IDS.includes(r.id as string) ? '' : str(r.title, 80);
+      return { id: r.id as string, keys: arr(r.keys).filter((k): k is string => typeof k === 'string' && extras.has(k) && k.startsWith(rowKind(r.id as string) === 'series' ? 's:' : 'm:')).slice(0, TMDB_LIMITS.rowKeys), ...(title ? { title } : {}) }; });
+  // B1: IMDb id → WorkKey, first title wins (add-ons are asked by this id; it never changes a WorkKey).
+  const imdb = new Map<string, WorkKey>();
+  for (const [k, x] of extras) if (x.imdb && !imdb.has(x.imdb)) imdb.set(x.imdb, k);
   const attribution = arr(doc.attribution).map(a => str(a, 300)).filter(Boolean).slice(0, 3);
-  return { ok: true, part: { id: 'tmdb', entries, candidates: new Map(), report, attribution, rows, extras } };
+  return { ok: true, part: { id: 'tmdb', entries, candidates: new Map(), report, attribution, rows, extras, imdb } };
 }

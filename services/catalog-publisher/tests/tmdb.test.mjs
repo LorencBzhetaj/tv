@@ -112,7 +112,7 @@ test('enrich: movie + series with season episodes, attribution included, failure
   assert.deepEqual(r.works.map(w => w.workKey), ['m:tmdb:194', 's:tmdb:1396']);
   assert.deepEqual(r.works[0].genres, ['Drama']);
   assert.deepEqual(r.works[1].seasonDetails[0].episodes.map(e => e.title), ['Pilot']);
-  assert.deepEqual(r.failures, [{ key: 'm:tmdb:5', code: 'TMDB_NOT_FOUND' }, { key: 'bad', code: 'WORK_KEY' }]);
+  assert.deepEqual(r.failures, [{ key: 's:tmdb:1396#0', code: 'TMDB_NOT_FOUND' }, { key: 'm:tmdb:5', code: 'TMDB_NOT_FOUND' }, { key: 'bad', code: 'WORK_KEY' }], 'a missing specials season is reported; the series stays');
   assert.match(r.attribution[0], /TMDB/);
 });
 

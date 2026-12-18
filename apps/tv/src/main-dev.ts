@@ -5,9 +5,13 @@
 //    production trust anchor. Rights-pending titles stay metadata-only and no media origin is approved;
 //  - the AVPlay session controller on the TV, or an HTML5 <video> stand-in in a desktop browser.
 import { mountFrame, type FrameApi } from './frame';
+import type { WorkKey } from './identity/work-key';
+import type { Candidate } from './providers/contracts';
+import { nextPreset, presetLabel, readSubtitlePriority, saveSubtitlePriority } from './player/subtitle-priority';
 import type { AppServices } from './app/screens';
 import type { PreferenceStorage } from './preferences';
 import { parseTmdbPart, TMDB_NOTICE } from './content/tmdb-part';
+import { BENCH_LIMIT_KEY, limitTmdbDoc, validBenchLimit } from './content/bench-limit';
 import { createCatalogService, loadBundledCatalog, localClips, localSeries, type CatalogPart } from './app/catalog-service';
 import { html5AvPlay } from './app/html5-port';
 import { mediaOriginApproved } from './app/playback';
@@ -98,7 +102,10 @@ async function start(): Promise<void> {
   const bundled = await loadBundledCatalog({ files: JSON.parse(__LORI_BUNDLED_CATALOG__) as Record<string, string> }, { allowTestSignature: true, approvedMediaOrigins: APPROVED_MEDIA_ORIGINS, sha256: sha256Text });
   if (bundled.ok) parts.push(bundled.part); else console.warn('Bundled catalog rejected:', bundled.reason);
   // Metadata only, after the source parts: it fills gaps and adds discovery rails, never sources.
-  try { const doc: unknown = JSON.parse(__LORI_TMDB__); if (doc !== null) { const tm = parseTmdbPart(doc, Date.now()); if (tm.ok) parts.push({ ...tm.part, attribution: [TMDB_NOTICE] }); else console.warn('TMDB metadata rejected:', tm.reason); } } catch { console.warn('TMDB metadata unreadable'); }
+  // B4 benchmark (Dev only): a stored size limit trims the packaged TMDB file; boot timings are exposed for the TV tool.
+  const benchLimit = validBenchLimit(await kv.get<number>(BENCH_LIMIT_KEY).catch(() => undefined)), bench = { limit: benchLimit, tmdbWorks: 0, parseMs: 0, catalogMs: 0 };
+  (window as unknown as { __loriBench?: typeof bench }).__loriBench = bench;
+  try { const t0 = performance.now(), raw: unknown = JSON.parse(__LORI_TMDB__), doc = raw !== null && benchLimit ? limitTmdbDoc(raw, benchLimit) : raw; if (doc !== null) { const tm = parseTmdbPart(doc, Date.now()); bench.parseMs = Math.round(performance.now() - t0); if (tm.ok) bench.tmdbWorks = tm.part.entries.length; if (tm.ok) parts.push({ ...tm.part, attribution: [TMDB_NOTICE] }); else console.warn('TMDB metadata rejected:', tm.reason); } } catch { console.warn('TMDB metadata unreadable'); }
 
   const mediaApproved: ReadonlySet<string> = new Set([...APPROVED_MEDIA_ORIGINS, clipUri, tracksUri, srtUri]);
   let surface: HTMLElement, port;
@@ -154,12 +161,21 @@ async function start(): Promise<void> {
   { const wf = watchFixture(); if (wf) parts.push(wf); } // labelled Where to Watch test data (Dev only)
   const titleLinks = createTitleLinkStore(kv);
   const savedLinks = await titleLinks.load().catch(() => null);
+  const c0 = performance.now();
   const catalog = createCatalogService(parts, [], savedLinks ? { links: savedLinks } : {});
+  bench.catalogMs = Math.round(performance.now() - c0);
   // Package 3, W1: Play asks every source at once. Lane A and attached libraries come from the catalog; providers
   // registered in the engine (user add-ons, W6) answer within the discovery limit or are left out.
   const providerEngine = new ProviderEngine();
   const discovery = createDiscovery({ engine: providerEngine, local: k => catalog.candidates(k) });
-  player.discover = async k => (await discovery.discover(k)).candidates;
+  // 3B "Look for a source": the answer found on the Details screen is handed to the Play that follows it (once,
+  // within 30 s), so the owner's sources are not asked twice for the same press.
+  const found = new Map<WorkKey, { at: number; list: Candidate[] }>();
+  player.discover = async k => { const hit = found.get(k); found.delete(k); if (hit && Date.now() - hit.at < 30000) return hit.list; return (await discovery.discover(k)).candidates; };
+  const findSources = async (k: WorkKey) => { const list = (await discovery.discover(k)).candidates; found.clear(); found.set(k, { at: Date.now(), list }); return list.length; };
+  const canDiscover = (k: WorkKey) => providerEngine.resolvers(k).some(p => p.descriptor.lane !== 'handoff');
+  let subtitleOrder = readSubtitlePriority(storage);
+  const subtitles = { get: () => subtitleOrder, next: () => { subtitleOrder = nextPreset(subtitleOrder); saveSubtitlePriority(storage, subtitleOrder); return subtitleOrder; }, label: presetLabel };
   let frameApi: FrameApi | null = null;
   // W3: saved sources connect only when this package lists their server and the owner allowed it on the TV.
   // Fixture builds add the four simulated origins; requests to them are answered inside the app and never sent.
@@ -178,12 +194,12 @@ async function start(): Promise<void> {
     buildOrigins: sourceOrigins, mediaOrigins: APPROVED_MEDIA_ORIGINS, allowPrivateHttp: () => false, nowMs: () => Date.now(), randomId: () => secureHex(16), onLive: feeds => { services.live = liveWith(feeds); } }) : null;
   // W6: user add-ons, registered in the provider engine; off unless the signed control and the owner's switch allow them.
   const addons = sourcesOn ? createUserAddons({ kv, credentials, engine: providerEngine, transport: addonTransport,
-    buildOrigins: sourceOrigins, mediaOrigins: APPROVED_MEDIA_ORIGINS, controlAllows: () => catalog.userAddonsAllowed, imdbOf: k => catalog.imdbOf(k), now: () => new Date().toISOString() }) : null;
+    buildOrigins: sourceOrigins, mediaOrigins: APPROVED_MEDIA_ORIGINS, controlAllows: () => catalog.userAddonsAllowed, imdbOf: k => catalog.imdbOf(k), now: () => new Date().toISOString(), subtitlePriority: () => subtitleOrder }) : null;
   player.userSource = id => connector?.userSource(id) ?? addons?.userSource(id) ?? null;
   player.credentialAvailable = ref => connector?.credentialAvailable(ref) ?? false;
   player.userAddonsAllowed = () => addons?.allowed() ?? false;
   const services: AppServices = { build: 'dev', online: __LORI_NETWORKED__, live, lineup: { status: lineup.status, sequence: lineup.sequence, channels: lineup.status === 'applied' ? lineup.channels.length : 0, scheme: lineup.scheme }, sports: () => sportsFixture(Date.now()), sources, profiles, apps, handoff, catalog, stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
-    titleLinks, connector, addons, ...(fixtures ? { fixtureNotice: fixtures.notice } : {}), profileId: () => profiles.activeId(), now: () => new Date().toISOString() };
+    titleLinks, connector, addons, findSources, canDiscover, subtitles, ...(fixtures ? { fixtureNotice: fixtures.notice } : {}), profileId: () => profiles.activeId(), now: () => new Date().toISOString() };
   mountFrame(host, services, { storage, player, optionalKeys: ['ChannelUp', 'ChannelDown', 'MediaPlayPause', 'MediaPlay', 'MediaPause', ...(__LORI_REMOTE_RELAY__ ? ['ColorF2Yellow'] : [])], expose: api => { frameApi = api; } });
   // LORI Remote (dev flag only). The network gate stays closed (connect-src 'none') until DEC-24.
   if (__LORI_REMOTE_RELAY__) {

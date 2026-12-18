@@ -1,0 +1,87 @@
+// Package 3B / B3 screens (DOM double; TV checks are separate): filters and "What tonight?", availability
+// badges, upcoming dates, collections, specials, new-episode label, "Look for a source" for films and
+// episodes (never labelled Play), subtitle priority in Settings, search scope note.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { build } from 'esbuild';
+import { boot } from './dom-helper.mjs';
+
+const root = path.resolve(import.meta.dirname, '..');
+const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lori-browse-app-')), 'app.js');
+await build({ entryPoints: [path.join(root, 'tests', 'fixtures', 'browse-app.ts')], outfile: out, bundle: true, format: 'iife', platform: 'browser', target: 'chrome130', logLevel: 'silent' });
+const settle = async (n = 30) => { for (let i = 0; i < n; i++) await new Promise(r => setTimeout(r, 0)); };
+async function start() { const app = await boot(undefined, out); await settle(); return { app, ctl: app.window.__browse }; }
+const buttons = app => app.document.body.querySelectorAll('button');
+const gridTitles = (app, screen = 'movies') => buttons(app).filter(b => (b.id ?? '').startsWith(`grid-${screen}-`)).map(b => b.querySelectorAll('span').find(s => s.className === 'card-title').textContent);
+const text = app => app.document.body.querySelectorAll('p,span,h2,h3').map(x => x.textContent).join('|');
+
+test('movies: filter chips filter the grid; focus starts on the first card; clear restores', async () => {
+  const { app } = await start();
+  app.get('frame-nav-movies').fire('click'); await settle();
+  assert.ok(app.get('flt-playable') && app.get('flt-genre') && app.get('flt-decade') && app.get('flt-tonight'));
+  assert.ok(!/^flt-/.test(app.document.activeElement?.id ?? ''), 'initial focus is content, not the filter row');
+  assert.deepEqual(gridTitles(app), ['Delta Mine', 'Alpha', 'Beta', 'Coming Soon Film']);
+  app.get('flt-playable').fire('click'); await settle();
+  assert.deepEqual(gridTitles(app), ['Delta Mine'], 'only a title with a verified source');
+  assert.equal(app.document.activeElement?.id, 'flt-playable');
+  app.get('flt-clear').fire('click'); await settle();
+  app.get('flt-genre').fire('click'); await settle();
+  assert.match(app.get('flt-genre').textContent, /Genre: Drama/);
+  assert.deepEqual(gridTitles(app), ['Delta Mine', 'Alpha', 'Coming Soon Film']);
+  app.get('flt-decade').fire('click'); app.get('flt-decade'); await settle();
+  assert.match(app.get('flt-decade').textContent, /2020s/);
+  assert.deepEqual(gridTitles(app), ['Coming Soon Film']);
+});
+
+test('movies: badges and rows — "Your source", coming date, named rows, localized standard rows; nothing unplayable gets Play', async () => {
+  const { app } = await start();
+  app.get('frame-nav-movies').fire('click'); await settle();
+  const t = text(app);
+  assert.match(t, /Your source/); assert.match(t, /Coming 2099-01-01/);
+  assert.match(t, /Coming soon\|/, 'upcoming row title'); assert.match(t, /Alpha Saga/); assert.match(t, /Drama/);
+  app.get('flt-tonight').fire('click'); await settle();
+  assert.ok(app.get('details-primary'), 'What tonight opens a playable title');
+  assert.match(app.get('details-primary').textContent, /Play|Continue/);
+});
+
+test('details: a film without a source offers "Look for a source" (not Play); none found says so; collection rail shown', async () => {
+  const { app, ctl } = await start();
+  app.get('frame-nav-movies').fire('click'); await settle();
+  buttons(app).find(b => /^grid-movies-/.test(b.id) && b.querySelectorAll('span').some(x => x.textContent === 'Alpha')).fire('click'); await settle();
+  assert.equal(app.get('details-primary'), null, 'no Play for metadata');
+  const find = app.get('details-find');
+  assert.equal(find.textContent, 'Look for a source');
+  find.fire('click'); await settle();
+  assert.deepEqual([...ctl.asked], ['m:tmdb:1']);
+  assert.match(text(app), /No playable source was found/);
+  assert.match(text(app), /Part of Alpha Saga/);
+  assert.ok(app.get('coll-0'), 'collection mate card');
+});
+
+test('series: specials listed last, new-episode label, episode OK looks for that exact episode', async () => {
+  const { app, ctl } = await start();
+  app.get('frame-nav-series').fire('click'); await settle();
+  buttons(app).find(b => /^grid-series-/.test(b.id)).fire('click'); await settle();
+  const chips = buttons(app).filter(b => /^season-/.test(b.id)).map(b => b.textContent);
+  assert.deepEqual(chips, ['Season 1', 'Specials']);
+  assert.match(text(app), /New episode: S1 E2/);
+  app.get('episode-2').fire('click'); await settle();
+  assert.deepEqual([...ctl.asked], ['e:tmdb:9:1:2']);
+  app.get('season-0').fire('click'); await settle();
+  app.get('episode-1').fire('click'); await settle();
+  assert.deepEqual([...ctl.asked], ['e:tmdb:9:1:2', 'e:tmdb:9:0:1'], 'specials are season 0');
+});
+
+test('settings: subtitle language priority cycles through presets; search says it covers this TV only without the service', async () => {
+  const { app, ctl } = await start();
+  app.get('frame-nav-settings').fire('click'); await settle();
+  assert.match(app.get('settings-subtitles').textContent, /Shqip → English → Italiano/);
+  app.get('settings-subtitles').fire('click'); await settle();
+  assert.deepEqual([...ctl.subtitles], ['en', 'sq', 'it']);
+  assert.match(app.get('settings-subtitles').textContent, /English → Shqip → Italiano/);
+  app.get('frame-header-search').fire('click'); await settle();
+  assert.match(text(app), /Searching the titles on this TV/);
+});

@@ -22,6 +22,7 @@ import { backoffDelayMs, waitForOnline, type NetworkSignal } from '../net/backof
 import type { MediaPreflight } from '../net/media-preflight';
 import type { Candidate, HandoffOffer } from '../providers/contracts';
 import type { GateContext } from '../resolver/gate';
+import { pickSubtitle } from '../player/subtitle-priority';
 import { watchFor } from '../content/tmdb-part';
 
 export interface PlayerHost {
@@ -117,7 +118,12 @@ export function createPlayerView(o: {
   /** A new source starts with subtitles off: the language the viewer chose is put back, or shown as off when this source lacks it. */
   let language: string | null = null;
   const keepSubtitle = () => {
-    if (language === null) return;
+    // 3B: with no choice yet, the first track in the viewer's language priority is turned on (none: stays off).
+    if (language === null) {
+      const list = engine.tracks().text, n = pickSubtitle(list, o.services.subtitles?.get() ?? []);
+      if (n === 'off') return;
+      text = n; language = list[n]!.label; engine.selectSubtitle(list[n]!.index); labels(); return;
+    }
     const list = engine.tracks().text, n = list.findIndex(x => x.label === language);
     text = n < 0 ? 'off' : n; if (n >= 0) engine.selectSubtitle(list[n]!.index);
     labels();

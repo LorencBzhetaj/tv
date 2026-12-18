@@ -8,12 +8,11 @@
 // NETWORK STAYS CLOSED: no entry point creates a real transport until DEC-24 is accepted.
 import type { CatalogClient, RowPage, Source } from '../content/catalog-client';
 import type { CatalogEntry } from '../catalog/unified';
-import type { DiscoveryRow, WorkExtras } from '../content/tmdb-part';
+import { ROW_ID, type DiscoveryRow, type WorkExtras } from '../content/tmdb-part';
 import type { WorkKey } from '../identity/work-key';
 import type { CatalogService } from './catalog-service';
 
 export const FEED_LIMITS = Object.freeze({ works: 1000, rowPages: 3, timeoutMs: 1500 });
-const DISCOVERY = new Set<string>(['trending-movies', 'trending-series', 'popular-movies', 'popular-series', 'top_rated-movies', 'top_rated-series']);
 export type FeedChange = 'rows' | 'search' | 'details';
 
 export interface CatalogFeedOptions {
@@ -65,7 +64,7 @@ export function createCatalogFeed(o: CatalogFeedOptions) {
     for (let page = 0; page < FEED_LIMITS.rowPages && !stopped; page++) {
       const r: { rows: RowPage[]; next: string | null; source: Source } | null = await bounded(o.client.rows(cursor));
       if (!r || stopped || !fresh(r.source)) return;
-      const rows = r.rows.filter(x => DISCOVERY.has(x.id)).map(x => ({ id: x.id as DiscoveryRow['id'], keys: x.items.map(e => e.workKey) }));
+      const rows: DiscoveryRow[] = r.rows.filter(x => ROW_ID.test(x.id)).map(x => ({ id: x.id, keys: x.items.map(e => e.workKey), ...(x.title && x.title !== x.id ? { title: x.title } : {}) }));
       merge('rows', { entries: r.rows.flatMap(x => x.items), rows });
       if (!r.next) return;
       cursor = r.next;

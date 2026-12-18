@@ -102,10 +102,27 @@ export function createTmdbClient(o) {
     configuration: () => get('/configuration', {}),
     genres: kind => get(`/genre/${kind === 'tv' ? 'tv' : 'movie'}/list`),
     movie: id => get(`/movie/${Number(id)}`, { append_to_response: 'credits,videos,images,release_dates,watch/providers', include_image_language: 'en,null', include_video_language: 'en,null' }),
-    tv: id => get(`/tv/${Number(id)}`, { append_to_response: 'credits,videos,images,content_ratings,watch/providers', include_image_language: 'en,null', include_video_language: 'en,null' }),
+    tv: id => get(`/tv/${Number(id)}`, { append_to_response: 'credits,videos,images,content_ratings,watch/providers,external_ids', include_image_language: 'en,null', include_video_language: 'en,null' }),
     season: (id, n) => get(`/tv/${Number(id)}/season/${Number(n)}`),
-    /** Discovery lists (one page): trending (week), popular, top_rated for movie or tv. */
-    list: (kind, which, page = 1) => { const k = kind === 'tv' ? 'tv' : 'movie'; const p = which === 'trending' ? `/trending/${k}/week` : which === 'popular' ? `/${k}/popular` : which === 'top_rated' ? `/${k}/top_rated` : null; if (!p) throw new TmdbError('TMDB_LIST'); return get(p, { page: Math.max(1, Math.min(5, Number(page) || 1)) }); },
+    /** Discovery lists (one page): trending (week), popular, top_rated; upcoming and now_playing (movie, by region); on_the_air and airing_today (tv). */
+    list: (kind, which, page = 1, region = null) => {
+      const k = kind === 'tv' ? 'tv' : 'movie';
+      const ok = which === 'trending' || which === 'popular' || which === 'top_rated' || (k === 'movie' && (which === 'upcoming' || which === 'now_playing')) || (k === 'tv' && (which === 'on_the_air' || which === 'airing_today'));
+      if (!ok) throw new TmdbError('TMDB_LIST');
+      const p = which === 'trending' ? `/trending/${k}/week` : `/${k}/${which}`;
+      return get(p, { page: Math.max(1, Math.min(5, Number(page) || 1)), ...(region && /^[A-Z]{2}$/.test(region) && k === 'movie' ? { region } : {}) });
+    },
+    /** /discover with an allow-listed filter set only: genre, original language, watch provider in a region, sort order. */
+    discover: (kind, f = {}, page = 1) => {
+      const k = kind === 'tv' ? 'tv' : 'movie', q = { page: Math.max(1, Math.min(5, Number(page) || 1)), include_adult: 'false', sort_by: f.sortBy === 'vote_average.desc' ? 'vote_average.desc' : 'popularity.desc' };
+      if (f.genre !== undefined) { if (!Number.isSafeInteger(f.genre) || f.genre <= 0) throw new TmdbError('TMDB_FILTER'); q.with_genres = String(f.genre); }
+      if (f.language !== undefined) { if (!/^[a-z]{2}$/.test(f.language)) throw new TmdbError('TMDB_FILTER'); q.with_original_language = f.language; }
+      if (f.provider !== undefined) { if (!Number.isSafeInteger(f.provider) || f.provider <= 0 || !/^[A-Z]{2}$/.test(f.region ?? '')) throw new TmdbError('TMDB_FILTER'); q.with_watch_providers = String(f.provider); q.watch_region = f.region; q.with_watch_monetization_types = 'flatrate|free|ads'; }
+      if (q.sort_by === 'vote_average.desc') q['vote_count.gte'] = '200';
+      return get(`/discover/${k}`, q);
+    },
+    /** A film series (TMDB collection) and its parts. */
+    collection: id => { if (!Number.isSafeInteger(Number(id)) || Number(id) <= 0) throw new TmdbError('TMDB_COLLECTION'); return get(`/collection/${Number(id)}`); },
     searchMulti: (query, page = 1) => get('/search/multi', { query: String(query).slice(0, 200), page: Math.max(1, Math.min(500, Number(page) || 1)), include_adult: 'false' }),
   };
 }

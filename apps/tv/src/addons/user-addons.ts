@@ -8,6 +8,8 @@
 // media origins, the gate and the media check. LORI never sends player or library events to add-ons. The manifest
 // address can carry a personal token, so it is kept in the credential store and only its origin is shown.
 import type { KeyValueStore } from '../storage/kv';
+import type { SubtitleRef } from '../content/v2';
+import { rankSubtitles } from '../player/subtitle-priority';
 import { newCredentialHandle, type CredentialStore } from '../storage/credentials';
 import type { RandomBytes } from '../util/secure-random';
 import { addonBase, createAddonClient, type AddonClient, type AddonManifest, type AddonTransport } from './stremio-client';
@@ -20,6 +22,20 @@ export interface UserAddon { id: string; name: string; origin: string; credentia
 export type AddonStatus = 'off' | 'blocked-by-control' | 'disabled' | 'not-in-build' | 'needs-approval' | 'ready' | 'connected' | 'failed';
 export type AddAddonError = 'URL_INVALID' | 'NOT_MANIFEST' | 'HTTPS_REQUIRED' | 'LIMIT' | 'DUPLICATE';
 const LIST = 'addons/list', SWITCH = 'addons/enabled', APPROVED = 'addons/approved';
+
+const SUB_LANG = /^[a-z]{2,3}(-[A-Za-z]{2})?$/;
+/** Add-on subtitle entries: https, inside approved origins, a language code, SRT/VTT only, at most 8. */
+export function addonSubtitles(list: ReadonlyArray<{ url: string; lang: string }>, approved: ReadonlySet<string>): SubtitleRef[] {
+  const out: SubtitleRef[] = [];
+  for (const x of list) {
+    let u: URL; try { u = new URL(x.url); } catch { continue; }
+    if (u.protocol !== 'https:' || u.username || u.password || !approved.has(u.origin) || !SUB_LANG.test(x.lang)) continue;
+    const p = u.pathname.toLowerCase(), format = p.endsWith('.srt') ? 'srt' as const : p.endsWith('.vtt') ? 'webvtt' as const : null;
+    if (format && !out.some(s => s.url === u.href)) out.push({ language: x.lang, format, url: u.href, default: false });
+    if (out.length >= 8) break;
+  }
+  return out;
+}
 
 /** Stremio video id for a WorkKey: IMDb ids for movies and episodes (tt…:season:episode). */
 export function stremioId(k: WorkKey, imdbOf: (k: WorkKey) => string | null): { type: 'movie' | 'series'; id: string } | null {
@@ -37,6 +53,8 @@ export function createUserAddons(o: {
   /** The signed control's switch, read each time (a newer control can turn every add-on off). */
   controlAllows: () => boolean;
   imdbOf: (k: WorkKey) => string | null; now: () => string; randomBytes?: RandomBytes;
+  /** 3B: viewer's subtitle language order, used to order the add-on's subtitle files. */
+  subtitlePriority?: () => readonly string[];
 }) {
   const list = async () => (await o.kv.get<UserAddon[]>(LIST).catch(() => undefined)) ?? [];
   const approvals = async () => new Set((await o.kv.get<string[]>(APPROVED).catch(() => undefined)) ?? []);
@@ -74,6 +92,11 @@ export function createUserAddons(o: {
       for (const s of await client.streams(sid.type, sid.id)) {
         const r = filterStream(s, { addonId: a.id, lane: 'user', workKey: k, kind: 'vod', approvedMediaOrigins: o.mediaOrigins, approvedSubtitleOrigins: o.mediaOrigins, allowPrivateHttp: false });
         if ('accept' in r && r.accept) out.push({ ...r.candidate, name: `${label} · ${r.candidate.name}`.slice(0, 160) });
+      }
+      // 3B: the add-on's own subtitles resource, only for a title it can play; files outside the approved origins are dropped.
+      if (out.length && manifest.resources.some(r => r.name === 'subtitles')) {
+        const extra = addonSubtitles(await client.subtitles(sid.type, sid.id).catch(() => []), o.mediaOrigins);
+        if (extra.length) for (const c of out) c.subtitles = rankSubtitles([...c.subtitles, ...extra.filter(x => !c.subtitles.some(y => y.url === x.url))].slice(0, 12), o.subtitlePriority?.() ?? []);
       }
       return out;
     };

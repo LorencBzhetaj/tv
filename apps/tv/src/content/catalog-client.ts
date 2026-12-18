@@ -13,7 +13,7 @@
 import type { KeyValueStore } from '../storage/kv';
 import type { CatalogEntry } from '../catalog/unified';
 import type { WorkKey } from '../identity/work-key';
-import { parseWork, parseEpisodes, type ImageRule, type SeasonInfo, type TmdbPart, type WorkExtras } from './tmdb-part';
+import { ROW_ID as SHARED_ROW_ID, rowKind, parseWork, parseEpisodes, type ImageRule, type SeasonInfo, type TmdbPart, type WorkExtras } from './tmdb-part';
 import { createCatalogCache, verifyPublication, type TrustAnchors } from './catalog-trust';
 
 /** One GET against the catalog origin. `path` always starts with '/v1/'. Throws on network failure. */
@@ -35,7 +35,8 @@ export const CLIENT_LIMITS = Object.freeze({ responseBytes: 512 * 1024, manifest
 export const CLIENT_TTL = Object.freeze({ rows: 3600e3, search: 1800e3, title: 86400e3, season: 86400e3 });
 const ROW_TITLES: Readonly<Record<string, string>> = { 'trending-movies': 'Trending movies', 'trending-series': 'Trending series', 'popular-movies': 'Popular movies', 'popular-series': 'Popular series', 'top_rated-movies': 'Top rated movies', 'top_rated-series': 'Top rated series' };
 
-const ROW_ID = /^((trending|popular|top_rated)-(movies|series)|genre-(movies|series)-[1-9][0-9]{0,5})$/;
+/** Shared row grammar (tmdb-part.ts). */
+const ROW_ID = SHARED_ROW_ID;
 const CURSOR = /^[0-9]{1,3}$/;
 const KEY = /^(m|s):tmdb:[1-9][0-9]{0,9}$/;
 const REF = /^(w185|w300|w342|w780)\/([A-Za-z0-9_-]{1,80}\.(?:jpg|jpeg|png|webp))$/;
@@ -205,7 +206,7 @@ export function createCatalogClient(o: CatalogClientOptions) {
   async function bundledRows(start: number): Promise<{ rows: RowPage[]; next: string | null; source: Source }> {
     stats.bundled++;
     const revoked = await bundledRevoked(), byKey = new Map((fallback?.entries ?? []).map(e => [e.workKey, e]));
-    const all = (fallback?.rows ?? []).map(r => ({ id: r.id, title: ROW_TITLES[r.id] ?? r.id, kind: r.id.endsWith('series') ? 'series' as const : 'movie' as const,
+    const all = (fallback?.rows ?? []).map(r => ({ id: r.id, title: r.title ?? ROW_TITLES[r.id] ?? r.id, kind: rowKind(r.id),
       items: r.keys.filter(k => !revoked.has(k)).map(k => byKey.get(k)).filter((e): e is CatalogEntry => !!e), next: null }));
     return { rows: all.slice(start, start + 4), next: start + 4 < all.length ? String(start + 4) : null, source: 'bundled' };
   }

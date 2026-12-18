@@ -22,7 +22,7 @@ test('parse: entries are metadata only (unavailable, no sources); extras, season
   assert.deepEqual(r.part.rows, [{ id: 'trending-movies', keys: ['m:tmdb:1'] }], 'unknown rows and keys dropped');
   const x = r.part.extras.get('m:tmdb:1');
   assert.equal(x.trailers[0].key, 'abcDEF123_-'); assert.equal(x.certification.rating, 'U'); assert.deepEqual(x.directors, ['Dir']);
-  assert.deepEqual(r.part.extras.get('s:tmdb:9').seasons.map(s => [s.number, s.episodes.map(e => e.title)]), [[1, ['Pilot', 'Two']]], 'specials skipped');
+  assert.deepEqual(r.part.extras.get('s:tmdb:9').seasons.map(s => [s.number, s.episodes.map(e => e.title)]), [[0, []], [1, ['Pilot', 'Two']]], 'specials (season 0) kept since 3B');
 });
 
 test('parse: hostile input — remote/odd images dropped, playable or wrong kind refused, oversize refused, text bounded', () => {
