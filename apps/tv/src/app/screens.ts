@@ -772,6 +772,15 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       });
       sec.append(chipRow, el('p', 'muted attribution', t('wtwAttribution')));
       body.append(sec); if (ids.length) rows.push(ids);
+      // D5: mark the providers whose official app is installed on this TV (read from the TV's app list;
+      // unknown when the list cannot be read). Information only; LORI's own playback stays first.
+      if (s.handoff && ids.length) {
+        const names = wtw.offers.map(o => o.provider), key = e.workKey;
+        void s.handoff.installedNames(names).then(have => {
+          if (!have || screen !== 'details' || detailsKey !== key) return;
+          wtw.offers.forEach((o, i) => { const b = document.getElementById(`wtw-${i}`); if (b && have.has(o.provider) && !b.dataset.installed) { b.dataset.installed = '1'; b.textContent += ` · ${t('appInstalled')}`; } });
+        }).catch(() => {});
+      }
     }
     const mates = collectionMates(e.workKey, x, s.catalog.discovery, k => !!s.catalog.get(k));
     if (mates.length && x?.collection) rows.push(rail(format(f.locale(), 'partOf', x.collection.name), mates.map(k => plain(s.catalog.get(k)!)), 'coll', body));

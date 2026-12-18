@@ -51,7 +51,8 @@ test('pagination: rows, row pages, search, details and seasons from the catalog 
   assert.equal(p1.source, 'network'); assert.equal(p1.next, '4');
   assert.deepEqual(p1.rows.map(r => r.id), ['trending-movies', 'trending-series', 'popular-movies', 'popular-series']);
   assert.equal(p1.rows[0].items[0].posterUrl, `${ORIGIN}/v1/image/w342/p1100.jpg`);
-  assert.equal((await client.rows('8')).next, null);
+  assert.equal((await client.rows('8')).next, '12', '3B rows: 12 standard + 4 genre');
+  assert.equal((await client.rows('12')).next, null);
   const page2 = await client.row('trending-movies', '2');
   assert.equal(page2.items[0].workKey, 'm:tmdb:1200'); assert.equal(page2.next, '3');
   assert.equal((await client.row('trending-movies', '3')).next, null);

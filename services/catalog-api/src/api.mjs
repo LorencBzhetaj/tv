@@ -34,6 +34,13 @@ export const STANDARD_ROWS = Object.freeze({
   'popular-series': { kind: 'tv', path: '/tv/popular', title: 'Popular series' },
   'top_rated-movies': { kind: 'movie', path: '/movie/top_rated', title: 'Top rated movies' },
   'top_rated-series': { kind: 'tv', path: '/tv/top_rated', title: 'Top rated series' },
+  // 3B (B2/B5): new releases and airing series, refreshed with the other rows (refreshAfterSec).
+  'upcoming-movies': { kind: 'movie', path: '/movie/upcoming', title: 'Coming soon' },
+  'now_playing-movies': { kind: 'movie', path: '/movie/now_playing', title: 'New in cinemas' },
+  'on_the_air-series': { kind: 'tv', path: '/tv/on_the_air', title: 'New episodes this week' },
+  'airing_today-series': { kind: 'tv', path: '/tv/airing_today', title: 'Airing today' },
+  'anime-series': { kind: 'tv', path: '/discover/tv', title: 'Anime', params: { with_genres: '16', with_original_language: 'ja', sort_by: 'popularity.desc', include_adult: 'false' } },
+  'anime-movies': { kind: 'movie', path: '/discover/movie', title: 'Anime films', params: { with_genres: '16', with_original_language: 'ja', sort_by: 'popularity.desc', include_adult: 'false', include_video: 'false' } },
 });
 export const DEFAULT_LIMITS = Object.freeze({
   rowsPerPage: 4, maxPages: 20, itemsPerPage: 20, genreRows: 60, queryLength: 100, urlLength: 1024,
@@ -46,7 +53,7 @@ const WORK_KEY = /^(m|s):tmdb:([1-9][0-9]{0,9})$/;
 const STABLE_ID = /^[A-Za-z0-9:._~-]{1,200}$/;
 const ROUTES = [
   ['rows', /^\/v1\/rows$/, ['cursor']],
-  ['row', /^\/v1\/rows\/((?:trending|popular|top_rated)-(?:movies|series)|genre-(?:movies|series)-[1-9][0-9]{0,5})$/, ['cursor']],
+  ['row', /^\/v1\/rows\/((?:trending|popular|top_rated|upcoming|now_playing)-movies|(?:trending|popular|top_rated|on_the_air|airing_today)-series|anime-(?:movies|series)|genre-(?:movies|series)-[1-9][0-9]{0,5})$/, ['cursor']],
   ['search', /^\/v1\/search$/, ['q', 'cursor']],
   ['title', /^\/v1\/title\/((?:m|s):tmdb:[1-9][0-9]{0,9})$/, []],
   ['season', /^\/v1\/title\/(s:tmdb:[1-9][0-9]{0,9})\/season\/(0|[1-9][0-9]{0,2})$/, []],
@@ -195,7 +202,7 @@ export function createCatalogApi(o) {
     return [...Object.entries(STANDARD_ROWS).map(([id, d]) => ({ id, kind: d.kind, title: d.title })), ...genreRows.slice(0, L.genreRows)];
   }
   async function rowDef(id) {
-    if (STANDARD_ROWS[id]) return { ...STANDARD_ROWS[id], params: {} };
+    if (STANDARD_ROWS[id]) return { params: {}, ...STANDARD_ROWS[id] };
     const m = /^genre-(movies|series)-([1-9][0-9]{0,5})$/.exec(id);
     if (!m) return null;
     const g = await genres(), kind = m[1] === 'series' ? 'tv' : 'movie', gid = Number(m[2]);

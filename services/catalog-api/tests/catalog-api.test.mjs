@@ -30,15 +30,18 @@ test('rows: discovery index pages, each row with its first page; genre rows only
   const p1 = await get('/v1/rows');
   assert.equal(p1.status, 200);
   assert.deepEqual(p1.json.rows.map(r => r.id), ['trending-movies', 'trending-series', 'popular-movies', 'popular-series']);
-  assert.equal(p1.json.next, '4'); assert.equal(p1.json.total, 10, '6 standard + 4 genre rows');
+  assert.equal(p1.json.next, '4'); assert.equal(p1.json.total, 16, '12 standard (3B: upcoming, now playing, on the air, airing today, anime) + 4 genre rows');
   const first = p1.json.rows[0];
   assert.equal(first.items.length, 20); assert.equal(first.next, '2');
   assert.deepEqual(first.items[0], { workKey: 'm:tmdb:1100', kind: 'movie', title: 'Movie 1100', year: 2020, overview: 'Overview 1100', genres: ['Action'], posterUrl: 'w342/p1100.jpg', backdropUrl: 'w780/b1100.jpg', rating: { value: 7.1, votes: 10 }, playable: false });
   assert.ok(p1.json.rows.flatMap(r => r.items).every(i => i.playable === false), 'metadata only');
-  const last = await get('/v1/rows?cursor=8');
+  const last = await get('/v1/rows?cursor=14');
   assert.deepEqual(last.json.rows.map(r => [r.id, r.title]), [['genre-series-18', 'Drama series'], ['genre-series-10765', 'Sci-Fi & Fantasy series']]);
   assert.equal(last.json.next, null);
-  assert.equal((await get('/v1/rows?cursor=11')).status, 400);
+  assert.equal((await get('/v1/rows?cursor=17')).status, 400);
+  const mid = await get('/v1/rows?cursor=8');
+  assert.deepEqual(mid.json.rows.map(r => r.id), ['on_the_air-series', 'airing_today-series', 'anime-series', 'anime-movies']);
+  assert.ok(mid.json.rows.every(r => r.items.every(i => i.playable === false)), '3B rows are metadata only');
   assert.equal((await get('/v1/rows?cursor=-1')).json.error, 'BAD_CURSOR');
 });
 
@@ -258,4 +261,12 @@ test('node:http: serves on loopback, refuses request bodies, never exposes the t
     const post = await fetch(`${base}/v1/rows`, { method: 'POST', body: 'x' });
     assert.ok([400, 405].includes(post.status));
   } finally { await new Promise(r => server.close(r)); }
+});
+
+test('3B rows: new releases and anime use fixed TMDB queries; ids outside the grammar are refused', async () => {
+  const { get, tmdb } = await setup();
+  for (const id of ['upcoming-movies', 'now_playing-movies', 'on_the_air-series', 'airing_today-series', 'anime-series', 'anime-movies']) assert.equal((await get(`/v1/rows/${id}`)).status, 200, id);
+  const anime = tmdb.calls.find(c => c.path === '/3/discover/tv' && c.search.includes('with_original_language=ja'));
+  assert.ok(anime && anime.search.includes('with_genres=16') && anime.search.includes('include_adult=false'));
+  for (const id of ['upcoming-series', 'airing_today-movies', 'anime-music', 'collection-10', 'service-movies-8']) assert.equal((await get(`/v1/rows/${id}`)).status, 404, id);
 });

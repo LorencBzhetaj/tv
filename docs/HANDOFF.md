@@ -4,6 +4,15 @@
 
 LORI is a Hybrid universal catalog of modern and classic films and series, with automatic source discovery, ranking and fallback across integrated providers and authorized add-ons. It needs no personal IPTV or Jellyfin, and official apps are a secondary option. Blender and public-domain films are validation seeds, not the content limit. Broad commercial-provider integration stays OPEN on the roadmap after package 3: `docs/ROADMAP.md`, "Product direction clarification".
 
+## Package 3B approved and in progress, 2026-12-18 (local only)
+
+- **Owner decisions D1–D7 recorded** in `docs/PACKAGE-3B-UNIVERSAL-CONTENT-ECOSYSTEM.md` §0, with the status of each workstream.
+- **Done locally:** B1 identity, B2 publisher rows, B3 screens and filters, subtitle priority, provider registry (Manager + TV), D5 installed-app marking, B5 row grammar in catalog-api, D6 templates (not sent).
+- **Prepared:** B4 size key and `tools/tv-regression/b4-bench.mjs`; it needs an approved install.
+- **Tests:** TV 597, catalog-api 13, publisher 14, Manager 26, relay 18, all pass; `tsc` clean.
+- **Stop points:** signing or installing, new network origins, paid commitments, sending letters, VPS, deployment, Git push.
+- **Open on the checklist:** YouTube Back (finding 4); long Wi-Fi outage regression.
+
 ## Package 3 ACCEPTED by the owner, 2026-12-18 (with open items)
 
 - **Owner decision:** package 3 complete with its documented limits and open findings. Keep `c28fd59` for the next integrated Dev build; do not sign or install a separate build. 3B plan presented for D1–D7; no 3B code started.

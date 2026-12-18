@@ -1,6 +1,6 @@
 # Package 3B: universal content ecosystem (implementation plan, revised 2026-12-18)
 
-**Plan only. Nothing here is started.** Package 3 was accepted by the owner on 2026-12-18 as complete with its documented limits and open findings (`docs/PACKAGE-3-ACCEPTANCE-2026-12-17.md`). 3B comes before package 4. The retry fix `c28fd59` goes into the next integrated Dev build; no separate build is signed for it.
+**APPROVED by the owner on 2026-12-18 with D1–D7 and amendments; B1–B3 implemented locally, B4 prepared (see §0).** Package 3 was accepted by the owner on 2026-12-18 as complete with its documented limits and open findings (`docs/PACKAGE-3-ACCEPTANCE-2026-12-17.md`). 3B comes before package 4. The retry fix `c28fd59` goes into the next integrated Dev build; no separate build is signed for it.
 
 **Direction (owner, 2026-12-12 and 2026-12-18):**
 - LORI is a hybrid universal catalog of modern and classic films, series and Live TV.
@@ -9,6 +9,35 @@
 - Personal IPTV or Jellyfin is never required.
 - Official apps are a secondary route.
 - Blender and public-domain films are **validation seeds, not the catalog**.
+
+## 0. Status, 2026-12-18 (local only; nothing signed, installed, pushed or deployed)
+
+**Owner decisions (2026-12-18):**
+- **D1:** extensible multi-provider architecture, authorized provider integrations and opt-in authorized add-ons; no dependency on a single provider.
+- **D2:** local development first; the VPS is not modified or deployed to.
+- **D3:** reuse the Dev signing infrastructure after verification; production trust unchanged.
+- **D4:** no paid licensing commitments now.
+- **D5:** detect compatible installed official apps automatically; handoff stays secondary to LORI playback.
+- **D6:** prepare broadcaster permission templates; send nothing.
+- **D7:** personal, non-commercial TMDB use continues under its terms.
+
+**Amendments kept as acceptance rules:** search coverage is separate from cache size (remote search through the catalog service, B5); discovery, parallel resolution, ranking, health learning, de-duplication and fallback stay automatic; a provider registry in LORI Manager; subtitle discovery with language priority (sq, en, it by default); anime, collections, franchises, specials and exact season/episode ids; automatic refresh of new episodes, upcoming releases and availability; metadata never makes a title playable; **real provider integration remains a deliverable: fixtures and public-domain seeds do not satisfy final acceptance.**
+
+| Workstream | State | Evidence |
+|---|---|---|
+| B1 identity | Done (host) | IMDb ids for films and series reach add-ons as `tt…` and `tt…:s:e`; specials kept as season 0. Tests `p3b-identity-rows` |
+| B2 publisher | Done (PC run) | 52 rows: 10 lists, anime, genres, 12 collections, 12 streaming-service rows (region AL→GB→US). Run 2026-12-18: 453 works (228 films, 225 series), IMDb 223/217, 3,747 seasons (2,734 with episodes, 152 specials), 74 anime, 0 failures, 0 rate limits. Output outside the repo (`~/.lori/catalog-out/tmdb-3b`, 26 MB JSON + 57 MB images). Only 1 upcoming film passed the region filter |
+| B3 screens | Done (host + DOM tests) | Filters (playable now, genre, decade, language), What tonight, named rows, availability badges, coming dates, collections, new/next episode, Look for a source (plays only if a source is found), subtitle language priority; add-on subtitles only from approved https origins |
+| B4 size | Prepared | Dev-only size key `bench/catalogLimit` (50–2000) and `tools/tv-regression/b4-bench.mjs` (500/1000/2000/full: boot, heap, Movies render, focus p95, search). **Needs an approved install to run.** The 453-work file is 26 MB: B4 decides what is bundled |
+| B5 catalog service | Interface ready | catalog-api serves the 3B rows (upcoming, now playing, on the air, airing today, anime) with fixed queries; deployment waits for D2/D3 |
+| Provider registry (req. 3) | Done (host) | Manager: create with written basis and exact origins, activate, deactivate, revoke (final), trust change resets to disabled, health check through the SSRF-safe fetcher, signed-ready `provider-registry.json` with a growing sequence. TV: strict parser, no rollback, a provider runs only inside the package's approved origins |
+| B7 / D5 apps | Done (host) | Installed official apps are detected from the TV app list and marked in Where to watch; handoff after LORI's own playback |
+| D6 letters | Drafted | `docs/templates/BROADCASTER-PERMISSION-REQUEST.md` (EN, SQ, FR). Not sent |
+| B6 / B8 real providers | Waiting | Needs a provider with a written basis (D1) and a signed build listing its origins |
+
+**Acceptance checklist keeps:** finding 4, Back from YouTube lands on Samsung Apps instead of LORI; the long Wi-Fi outage regression not yet repeated on the current build; `c28fd59` goes into the next integrated Dev build.
+
+**Next approval:** sign and install one integrated LORI TV Dev build (`c28fd59` + B1–B4, data kept), then run the B4 benchmark on the TV.
 
 ## 1. The honest frame
 

@@ -15,6 +15,7 @@ import { createSessions, createLoginLimiter, csrfOk, loadAuth, loadViewer, verif
 import { createStore } from './store.mjs';
 import { createImports } from './imports.mjs';
 import { writeExport, listRevisions, readRevision, writeRestorePoint } from './export.mjs';
+import { createProviderStore, PROVIDER_KINDS, PROVIDER_BASES } from './providers.mjs';
 import { InputError } from './validate.mjs';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -53,6 +54,7 @@ export async function createManagerServer({ dataDir, port = 8787, now = Date.now
   const store = await createStore(dataDir, { now });
   const audit = await createAudit(dataDir, { now, secrets: () => store.secretValues() });
   const imports = createImports(store, { now, ...(fetchText ? { fetchText } : {}) });
+  const providers = await createProviderStore(dataDir, { now, ...(fetchText ? { fetchText } : {}) });
   const sessions = createSessions({ now, ...sessionOpts });
   const limiter = createLoginLimiter({ now, ...limiterOpts });
   const statics = Object.fromEntries(Object.entries(STATIC).map(([k, [f, type]]) => [k, { body: fs.readFileSync(path.join(PUBLIC, f)), type }]));
@@ -151,11 +153,23 @@ export async function createManagerServer({ dataDir, port = 8787, now = Date.now
   route('PUT', '/api/media/:id', async ({ body, params }) => { const m = await store.saveMedia(params.id, body); await log('MEDIA_UPDATE', m.id, {}); return ok({ media: m }); });
   route('DELETE', '/api/media/:id', async ({ params }) => { await store.deleteMedia(params.id); await log('MEDIA_DELETE', params.id, {}); return ok({}); });
 
+  // ---- provider registry (3B) ----
+  route('GET', '/api/providers', async () => ok({ providers: providers.list(), kinds: PROVIDER_KINDS, bases: PROVIDER_BASES }));
+  route('PUT', '/api/providers/:id', async ({ body, params }) => {
+    const r = await providers.save(params.id, body);
+    await log('PROVIDER_SAVE', params.id, { kind: r.provider.kind, basis: r.provider.basis });
+    if (r.statusReset) await log('PROVIDER_STATUS_RESET', params.id, { reason: 'basis-or-origins-changed' });
+    return ok(r);
+  });
+  route('POST', '/api/providers/:id/status', async ({ body, params }) => { const p = await providers.setStatus(params.id, body.status); await log(`PROVIDER_${p.status.toUpperCase()}`, params.id, {}); return ok({ provider: p }); });
+  route('POST', '/api/providers/:id/check', async ({ params }) => { const r = await providers.check(params.id); await log('PROVIDER_CHECK', params.id, { ok: r.ok ? 1 : 0, code: r.code ?? '' }, r.ok ? 'ok' : 'failed'); return ok({ health: r }); });
+  route('GET', '/api/providers/registry', async () => ok({ registry: providers.preview() }));
+
   // ---- settings / export ----
   route('GET', '/api/settings', async () => ok({ settings: store.settings() }));
   route('PUT', '/api/settings', async ({ body }) => { const s = await store.saveSettings(body); await log('SETTINGS_UPDATE', null, { addonId: s.addonId, version: s.version }); return ok({ settings: s }); });
   route('POST', '/api/export', async () => {
-    try { const r = await writeExport(store, dataDir, { now }); await log('EXPORT', path.basename(r.dir), r.report); return ok(r); }
+    try { const r = await writeExport(store, dataDir, { now, providers }); await log('EXPORT', path.basename(r.dir), r.report); return ok(r); }
     catch (e) { await log('EXPORT', null, { code: e.code ?? 'EXPORT_FAILED' }, 'failed'); throw e; }
   });
 

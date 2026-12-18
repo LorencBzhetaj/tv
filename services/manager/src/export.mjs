@@ -102,10 +102,13 @@ export function buildExport(store, { now = Date.now } = {}) {
   return { seed, lineup, report };
 }
 
-export async function writeExport(store, dataDir, { now = Date.now } = {}) {
+export async function writeExport(store, dataDir, { now = Date.now, providers = null } = {}) {
   const { seed, lineup, report } = buildExport(store, { now });
-  if (!seed && !lineup) throw new InputError('NOTHING_AUTHORIZED', 409);
+  const registry = providers ? await providers.publish() : null;
+  if (!seed && !lineup && !registry) throw new InputError('NOTHING_AUTHORIZED', 409);
   const files = [];
+  // 3B provider registry: names, basis, exact origins and status only (no credentials exist in it).
+  if (registry) files.push(['provider-registry.json', JSON.stringify(registry, null, 2) + '\n']);
   if (seed) files.push(['lori-manager.seed.json', JSON.stringify(seed, null, 2) + '\n']);
   if (lineup) files.push(['live-lineup.json', JSON.stringify(lineup, null, 2) + '\n']);
   files.push(['report.json', JSON.stringify(report, null, 2) + '\n']);

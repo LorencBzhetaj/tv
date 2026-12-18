@@ -13,8 +13,8 @@ export function defaultRoute(u, state) {
   const list = (make, base) => ({ page, total_pages: 3, results: Array.from({ length: 20 }, (_, i) => make(base + v * 10000 + page * 100 + i)) });
   if (p === '/genre/movie/list') return { body: { genres: [{ id: 28, name: 'Action' }, { id: 18, name: 'Drama' }] } };
   if (p === '/genre/tv/list') return { body: { genres: [{ id: 18, name: 'Drama' }, { id: 10765, name: 'Sci-Fi & Fantasy' }] } };
-  if (p === '/trending/movie/week' || p === '/movie/popular' || p === '/movie/top_rated' || p === '/discover/movie') return { body: list(movie, 1000) };
-  if (p === '/trending/tv/week' || p === '/tv/popular' || p === '/tv/top_rated' || p === '/discover/tv') return { body: list(show, 5000) };
+  if (p === '/trending/movie/week' || p === '/movie/popular' || p === '/movie/top_rated' || p === '/movie/upcoming' || p === '/movie/now_playing' || p === '/discover/movie') return { body: list(movie, 1000) };
+  if (p === '/trending/tv/week' || p === '/tv/popular' || p === '/tv/top_rated' || p === '/tv/on_the_air' || p === '/tv/airing_today' || p === '/discover/tv') return { body: list(show, 5000) };
   if (p === '/search/multi') return { body: { page, total_pages: 2, results: [
     { ...movie(77), media_type: 'movie' }, { ...show(88), media_type: 'tv' }, { id: 9, name: 'A Person', media_type: 'person' },
     { ...movie(66), media_type: 'movie', adult: true }, { media_type: 'movie', id: -1, title: 'bad' }] } };
