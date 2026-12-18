@@ -1,6 +1,8 @@
 # Package 3 acceptance on the TV
 
-**Status: CLOSED with open items.** All 13 steps were run. Real playback passed, including the two-hour soak. Step 11 failed in part (finding 4). Still open: finding 4, a long Wi-Fi outage not repeated on this build, and the retry fix `c28fd59` not installed on the TV.
+**Status: ACCEPTED by the owner on 2026-12-18, with the limits and open findings below.** `c28fd59` goes into the next integrated Dev build; no separate build is signed for it.
+
+**Closed with open items.** All 13 steps were run. Real playback passed, including the two-hour soak. Step 11 failed in part (finding 4). Still open: finding 4, a long Wi-Fi outage not repeated on this build, and the retry fix `c28fd59` not installed on the TV.
 
 - **Build tested:** `10eefe1`, package sha256 `7fb96586…258f`, signed and installed with the owner's approval on 2026-12-12. TV: UE50M70HAUXXH.
 - **Data kept:** 73 stored entries, 10 progress records and 2 profiles before and after the installation.

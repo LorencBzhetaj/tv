@@ -4,7 +4,9 @@
 
 LORI is a Hybrid universal catalog of modern and classic films and series, with automatic source discovery, ranking and fallback across integrated providers and authorized add-ons. It needs no personal IPTV or Jellyfin, and official apps are a secondary option. Blender and public-domain films are validation seeds, not the content limit. Broad commercial-provider integration stays OPEN on the roadmap after package 3: `docs/ROADMAP.md`, "Product direction clarification".
 
-## Package 3 acceptance CLOSED with open items, 2026-12-18
+## Package 3 ACCEPTED by the owner, 2026-12-18 (with open items)
+
+- **Owner decision:** package 3 complete with its documented limits and open findings. Keep `c28fd59` for the next integrated Dev build; do not sign or install a separate build. 3B plan presented for D1–D7; no 3B code started.
 
 - **On the TV:** LORI TV Dev `10eefe1`, sha256 `7fb96586…258f`. Both approved installations are used; another needs the owner's approval. Rollbacks: `8f451e9`, `fdd4cf8`.
 - **Done:** all 13 steps. Report: `docs/PACKAGE-3-ACCEPTANCE-2026-12-17.md`. Two-hour online soak PASS (76 plays, 0 failures, start p95 4.5 s, heap flat at 10 MB). Wi-Fi loss of 27 s PASS. No real provider is accepted; provider rows are fixtures.
@@ -12,7 +14,7 @@ LORI is a Hybrid universal catalog of modern and classic films and series, with 
 - **Not on the TV:** `c28fd59`, one bounded retry when the media check loses its connection. 639 host tests pass.
 - **TV connection:** the TV's DHCP address changed again; pass it through `LORI_TV` only, never in the repo. The owner set the Developer Mode host IP to the PC's current address.
 - **TV clean-up (owner-approved):** only LORI TV Dev should remain. The production identity, LORI Home, LORI Remote Probe and LORI Shaka Lab were removed. Three old test apps (AVPlay Test, AVPlay 09B Test, HLS 10A Test) refused removal from the PC; the owner removes them with the remote.
-- **Next plan, not approved:** package 3B, `docs/PACKAGE-3B-UNIVERSAL-CONTENT-ECOSYSTEM.md`, before package 4. It waits for the owner's decisions D1–D7. Its first finding: the TV drops the IMDb ids, so add-ons cannot be asked for modern titles.
+- **Next plan, awaiting D1–D7:** package 3B (revised 2026-12-18, per workstream), `docs/PACKAGE-3B-UNIVERSAL-CONTENT-ECOSYSTEM.md`, before package 4. It waits for the owner's decisions D1–D7. Its first finding: the TV drops the IMDb ids, so add-ons cannot be asked for modern titles.
 
 ## Package 3 acceptance build inputs, 2026-12-12
 
