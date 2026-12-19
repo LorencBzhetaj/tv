@@ -102,12 +102,14 @@ export function createCatalogClient(o: CatalogClientOptions) {
   // (a lost index entry would escape the LRU bound).
   let queue: Promise<unknown> = Promise.resolve();
   function serial<T>(fn: () => Promise<T>): Promise<T> { const r = queue.then(fn, fn); queue = r.catch(() => undefined); return r; }
-  async function index(): Promise<CacheIndex> { const i = await kv.get<CacheIndex>(INDEX); return i && Array.isArray(i.order) ? i : { order: [] }; }
+  // The order lives in memory and is written with the next stored answer: a cache read must not cost a write.
+  let order: CacheIndex | null = null;
+  async function index(): Promise<CacheIndex> { if (!order) { const i = await kv.get<CacheIndex>(INDEX); order = i && Array.isArray(i.order) ? i : { order: [] }; } return order; }
   const cacheGet = (path: string): Promise<CacheRecord | null> => serial(async () => {
     const r = await kv.get<CacheRecord>(ENTRY + path);
     if (!r || typeof r.body !== 'string' || !Number.isFinite(r.at)) return null;
     const i = await index(), at = i.order.findIndex(([p]) => p === path);
-    if (at >= 0) { const [hit] = i.order.splice(at, 1); i.order.push(hit!); await kv.put(INDEX, i); }
+    if (at >= 0) { const [hit] = i.order.splice(at, 1); i.order.push(hit!); }
     return r;
   });
   const cachePut = (path: string, body: string): Promise<void> => serial(async () => {
@@ -124,7 +126,7 @@ export function createCatalogClient(o: CatalogClientOptions) {
   const cachePurge = (match: (path: string) => boolean): Promise<void> => serial(async () => {
     const i = await index(), keep: Array<[string, number]> = [];
     for (const [p, s] of i.order) { if (match(p)) await kv.delete(ENTRY + p); else keep.push([p, s]); }
-    await kv.put(INDEX, { order: keep });
+    i.order = keep; await kv.put(INDEX, i);
   });
 
   // ---- trust ----------------------------------------------------------------------------------
@@ -174,7 +176,14 @@ export function createCatalogClient(o: CatalogClientOptions) {
   // ---- fetch with cache -------------------------------------------------------------------
   type Fetched = { doc: Record<string, unknown>; source: Source } | { gone: true } | null;
   /** Fresh cache → network → stale cache → null (caller falls back to the bundle). 404/410 → gone. */
-  async function fetchJson(path: string, ttl: number, network: boolean): Promise<Fetched> {
+  const inflight = new Map<string, Promise<Fetched>>();
+  /** Two identical requests at once share one answer. */
+  function fetchJson(path: string, ttl: number, network: boolean): Promise<Fetched> {
+    const key = `${network} ${path}`, running = inflight.get(key); if (running) return running;
+    const p = readJson(path, ttl, network).finally(() => inflight.delete(key));
+    inflight.set(key, p); return p;
+  }
+  async function readJson(path: string, ttl: number, network: boolean): Promise<Fetched> {
     const hit = await cacheGet(path);
     const parse = (body: string) => { try { const d: unknown = JSON.parse(body); return obj(d) && d.schema === 1 ? d : null; } catch { return null; } };
     if (network && hit && now() - hit.at < ttl) { const d = parse(hit.body); if (d) { stats.cacheHits++; return { doc: d, source: 'cache' }; } }

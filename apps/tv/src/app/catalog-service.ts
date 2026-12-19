@@ -11,7 +11,7 @@ import type { EpisodeRef } from '../progress/policy';
 import { createAddonClient, type AddonTransport } from '../addons/stremio-client';
 import { filterStream } from '../addons/stream-filter';
 import { movieKey, seriesKey, episodeKey, providerWorkKey, type WorkKey } from '../identity/work-key';
-import { createSearchIndex } from '../search/index';
+import { createSearchIndex, type SearchDocs } from '../search/index';
 import { verifyPublication } from '../content/catalog-trust';
 import type { DiscoveryRow, WorkExtras } from '../content/tmdb-part';
 import { createTitleIndex, NO_LINKS, type MatchInfo, type TitleLinks } from '../catalog/title-match';
@@ -223,12 +223,19 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
   const extras = new Map<WorkKey, WorkExtras>();
   let rows: DiscoveryRow[] = [];
   for (const p of parts) { for (const [raw, x] of p.extras ?? []) { const k = canon(raw); if (!extras.has(k)) extras.set(k, x); } for (const r of p.rows ?? []) if (!rows.some(x => x.id === r.id)) rows.push({ ...r, keys: [...new Set(r.keys.map(canon))] }); }
-  const sorted = () => [...byKey.values()].sort((a, b) => a.title.localeCompare(b.title, 'en') || a.workKey.localeCompare(b.workKey, 'en'));
+  const collator = new Intl.Collator('en'), searchDocs: SearchDocs = new WeakMap();
+  /** Starts from the previous order, so a few new titles among thousands cost a few comparisons each. */
+  let order: CatalogEntry[] = [];
+  const sorted = () => {
+    const kept = order.filter(e => byKey.get(e.workKey) === e), have = new Set(kept);
+    return (order = [...kept, ...[...byKey.values()].filter(e => !have.has(e))].sort((a, b) => collator.compare(a.title, b.title) || collator.compare(a.workKey, b.workKey)));
+  };
   // Built on first use and after a change (B5): opening a title must not sort and index the whole catalog again.
   let entries: CatalogEntry[] | null = null, index: ReturnType<typeof createSearchIndex> | null = null, version = 0;
   const list = () => (entries ??= sorted());
-  const allEpisodes: EpisodeInfo[] = [];
-  for (const p of parts) for (const e of p.episodes ?? []) if (!allEpisodes.some(x => x.workKey === e.workKey)) allEpisodes.push(e);
+  const firstEpisodes = new Map<WorkKey, EpisodeInfo>();
+  for (const p of parts) for (const e of p.episodes ?? []) if (!firstEpisodes.has(e.workKey)) firstEpisodes.set(e.workKey, e);
+  const allEpisodes = [...firstEpisodes.values()];
   const laneA = new Set([...candidates.values()].flat().map(c => c.catalogSourceId).filter((x): x is string => !!x));
   // Lane B: libraries the user connected. Their candidates are asked for at Play time (the URL may carry a credential).
   const userLibs = new Map<string, { keys: Map<WorkKey, number>; candidates: (k: WorkKey) => Candidate[]; episodes: EpisodeInfo[]; part: CatalogPart;
@@ -306,7 +313,7 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
     get episodes(): EpisodeRef[] { return mergedEpisodes(); },
     /** Episodes of one series in season/episode order, with titles (Details list). */
     episodesOf: (k: WorkKey): EpisodeInfo[] => mergedEpisodes().filter(e => e.seriesKey === k).sort((a, b) => a.season - b.season || a.number - b.number),
-    get index() { return (index ??= createSearchIndex(list())); },
+    get index() { return (index ??= createSearchIndex(list(), searchDocs)); },
     get: (k: WorkKey) => byKey.get(canon(k)),
     /** The title a key stands for (a TMDB key of a LORI film resolves to LORI's key). */
     canonical: canon,
@@ -342,6 +349,14 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
       for (const r of part.rows ?? []) { rows = [...rows.filter(x => x.id !== r.id), { id: r.id, keys: [...new Set(r.keys.map(canon))].filter(k => byKey.has(k)), ...(r.title ? { title: r.title } : {}) }]; dirty = true; }
       if (reindex) changed(); else if (dirty) version++;
       return dirty;
+    },
+    /** Forgets information-only titles (the feed's memory bound). A title with a source or an app offer always stays. */
+    drop(keys: Iterable<WorkKey>): void {
+      const gone = new Set<WorkKey>();
+      for (const raw of keys) { const k = canon(raw), e = byKey.get(k); if (e && !e.sourceCount && !e.offers.length && e.availability === 'unavailable') { byKey.delete(k); extras.delete(k); gone.add(k); } }
+      if (!gone.size) return;
+      rows = rows.map(r => (r.keys.some(k => gone.has(k)) ? { ...r, keys: r.keys.filter(k => !gone.has(k)) } : r));
+      changed();
     },
   };
 }

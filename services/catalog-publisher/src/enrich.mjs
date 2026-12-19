@@ -5,8 +5,8 @@ import { TMDB_ATTRIBUTION } from './tmdb-client.mjs';
 import { imageBase, genreMap, mapMovie, mapSeries, mapSeason } from './tmdb-map.mjs';
 
 export async function enrich(client, workKeys, o = {}) {
-  const maxEpisodes = o.maxEpisodes ?? 60;
-  const maxSeasons = o.maxSeasons ?? 30;
+  const maxEpisodes = o.maxEpisodes ?? 3000;
+  const maxSeasons = o.maxSeasons ?? 100;
   const base = imageBase(await client.configuration());
   const genres = genreMap(await client.genres('movie'), await client.genres('tv'));
   const works = [], failures = [];

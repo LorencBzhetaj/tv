@@ -135,3 +135,65 @@ test('client cache: concurrent lookups keep the LRU index exact and bounded', as
   assert.equal(await s.client.cacheSize(), 4);
   assert.equal((await s.kv.keys('catalog-client/meta:')).length, 4, 'no orphaned entries beyond the bound');
 });
+
+// A catalog of numbered films behind a plain client: paging, the memory bound and restore.
+function numbered(o = {}) {
+  const film = n => { const p = parseTmdbPart({ schema: 1, source: 'tmdb', attribution: [], rows: [], works: [{ workKey: `m:tmdb:${n}`, kind: 'movie', title: `Film ${n}`, playable: false }] }).part; return { e: p.entries[0], x: p.extras.get(`m:tmdb:${n}`) }; };
+  const calls = [], page = (from, count) => Array.from({ length: count }, (_, i) => film(from + i).e);
+  const client = {
+    rows: async () => ({ rows: [{ id: 'popular-movies', title: 'Popular', kind: 'movie', items: page(1000, 5), next: '2' }], next: null, source: 'network' }),
+    row: async (id, cursor) => { calls.push(`${id}/${cursor}`); return { id, title: 'Popular', kind: 'movie', items: page(1000 + (cursor - 1) * 4, 5), next: cursor === '2' ? '3' : null, source: 'network' }; },
+    search: async (q, cursor) => { calls.push(`${q}/${cursor ?? 1}`); const n = Number(q); return { query: q, items: cursor && Number(cursor) < 4 ? page(n, 2) : page(n + (cursor ? 10 : 0), 2), next: cursor === '4' ? null : String(Number(cursor ?? 1) + 1), source: 'network' }; },
+    title: async k => { calls.push(k); if (o.down) throw new Error('offline'); const f = film(Number(k.split(':')[2])); return { entry: f.e, extras: f.x, source: 'network' }; },
+    season: async () => null };
+  const catalog = svc.createCatalogService([verified, bundled]);
+  return { catalog, calls, feed: createCatalogFeed({ client, catalog, ...(o.feed ?? {}) }) };
+}
+
+test('memory bound: 1,500 titles found by search never block the next search; watchlist and sources stay', async () => {
+  const s = numbered({ feed: { maxWorks: 100, protect: async () => new Set(['m:tmdb:2000']) } });
+  for (let i = 0; i < 750; i++) await s.feed.search(String(2000 + i * 2));
+  assert.equal(s.feed.added(), 100); assert.equal(s.feed.stats.capped, 0); assert.ok(s.feed.stats.evicted >= 1400);
+  assert.ok(s.catalog.index.search('Film 3498').hits.some(h => h.entry.workKey === 'm:tmdb:3498'), 'newest search is found');
+  assert.ok(s.catalog.get('m:tmdb:2000'), 'a title on the watchlist is kept');
+  assert.equal(s.catalog.get('m:tmdb:2002'), undefined, 'the oldest is forgotten');
+  assert.ok(s.catalog.get('m:tmdb:77') && s.catalog.get('m:tmdb:1'), 'a playable title and the packaged titles are never evicted');
+  assert.ok(s.catalog.entries.length <= 102);
+});
+
+test('paging: a row continues without repeating titles; search skips at most three pages that bring nothing new', async () => {
+  const s = numbered();
+  await s.feed.start();
+  assert.deepEqual(await s.feed.rowMore('popular-movies'), ['m:tmdb:1005', 'm:tmdb:1006', 'm:tmdb:1007', 'm:tmdb:1008'], 'the overlapping title is not repeated');
+  await s.feed.rowMore('popular-movies');
+  assert.deepEqual(await s.feed.rowMore('popular-movies'), [], 'no further page');
+  assert.deepEqual(s.calls, ['popular-movies/2', 'popular-movies/3']);
+  s.calls.length = 0;
+  await s.feed.search('5000');
+  assert.equal(await s.feed.searchMore(), true);
+  assert.deepEqual(s.calls, ['5000/1', '5000/2', '5000/3', '5000/4']);
+  assert.deepEqual(s.feed.answers('5000').slice(0, 2).map(e => e.workKey), ['m:tmdb:5000', 'm:tmdb:5001'], 'the answer is kept whatever the titles say');
+  assert.deepEqual(s.feed.answers('other'), []);
+  assert.ok(s.catalog.get('m:tmdb:5010')); assert.equal(s.feed.searchState().more, false);
+});
+
+test('restore: titles in use come back after a restart; an unreachable service is not asked again and again', async () => {
+  const s = numbered();
+  await s.feed.restore(['m:tmdb:1', 'm:tmdb:9001', 'm:lori:x']);
+  assert.deepEqual(s.calls, ['m:tmdb:9001']); assert.ok(s.catalog.get('m:tmdb:9001'));
+  const off = numbered({ down: true });
+  await off.feed.restore(Array.from({ length: 40 }, (_, i) => `m:tmdb:${9100 + i}`));
+  assert.ok(off.calls.length <= 6, String(off.calls.length));
+});
+
+test('search index after a change: new, changed and dropped titles are right although unchanged titles are not folded again', async () => {
+  const { catalog } = numbered(), film = (n, x = {}) => parseTmdbPart({ schema: 1, source: 'tmdb', attribution: [], rows: [], works: [{ workKey: `m:tmdb:${n}`, kind: 'movie', title: `Title ${n}`, playable: false, ...x }] }).part.entries[0];
+  const find = q => catalog.index.search(q).hits.map(h => h.entry.workKey);
+  catalog.merge({ entries: [film(300), film(100)] });
+  assert.deepEqual(find('title'), ['m:tmdb:100', 'm:tmdb:300']);
+  catalog.merge({ entries: [film(200, { title: 'Title 200' }), film(100, { genres: ['Western'] })] });
+  assert.deepEqual(find('western'), ['m:tmdb:100'], 'a title that gained a genre is indexed again');
+  assert.deepEqual(catalog.entries.filter(e => /^Title/.test(e.title)).map(e => e.title), ['Title 100', 'Title 200', 'Title 300']);
+  catalog.drop(['m:tmdb:200', 'm:tmdb:77']);
+  assert.deepEqual(find('title'), ['m:tmdb:100', 'm:tmdb:300']); assert.ok(catalog.get('m:tmdb:77'), 'a title with a source is not dropped');
+});

@@ -104,10 +104,17 @@ export function createPlaybackEngine(o: {
     },
     observe: (c, result) => { void learn(c, result); },
     ...(o.offers ? { offers: (k: string) => o.offers!(k as WorkKey) } : {}),
-    verifyStarted: c => shortMedia(o.controller.durationMs?.() ?? 0, (o.catalog.extras?.(c.workKey)?.runtimeMin ?? 0) * 60000, c.kind),
+    verifyStarted: c => shortMedia(o.controller.durationMs?.() ?? 0, expectedMinutes(c.workKey) * 60000, c.kind),
     controller: opener, health: o.stores.health, now: nowMs, ...(o.isOnline ? { isOnline: o.isOnline } : {}),
     onStatus: s => { if (s.type === 'playing' && current) current.sourceId = s.stableSourceId; o.onStatus?.(s); },
   });
+
+  /** Known length of a film, or of an episode from its series' open season; 0 when unknown. */
+  function expectedMinutes(k: WorkKey): number {
+    const m = /^e:tmdb:(\d+):(\d+):(\d+)$/.exec(k);
+    if (!m) return o.catalog.extras?.(k)?.runtimeMin ?? 0;
+    return o.catalog.extras?.(`s:tmdb:${m[1]}` as WorkKey)?.seasons.find(s => s.number === +m[2]!)?.episodes.find(e => e.number === +m[3]!)?.runtimeMin ?? 0;
+  }
 
   // Source learning: measured quality and codec outcome per start, last good source per profile and title.
   async function learn(c: { stableSourceId: string; name: string; groupLabel: string | null; workKey: WorkKey }, result: { ok: true } | { ok: false; failure: import('../player/session-controller').FailureClass; code: string }): Promise<void> {

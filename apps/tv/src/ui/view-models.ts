@@ -72,7 +72,9 @@ const card = (e: CatalogEntry, extra: Partial<Card> = {}): Card => ({ workKey: e
  * Movies and Series, the Watchlist, and "On other apps" (Lane C offers). Unavailable titles are
  * not promoted on Home; Search and Details still show them with their label.
  */
-export function homeModel(entries: readonly CatalogEntry[], input: { continueWatching: readonly ContinueEntry[]; progress: readonly ProgressRecord[]; watchlist: readonly ListEntry[]; episodes?: readonly EpisodeRef[] }): HomeModel {
+export function homeModel(entries: readonly CatalogEntry[], input: { continueWatching: readonly ContinueEntry[]; progress: readonly ProgressRecord[]; watchlist: readonly ListEntry[]; episodes?: readonly EpisodeRef[];
+  /** True when a source for this key can be looked for (a provider is connected): a title in progress keeps its card. */
+  canFind?: (k: WorkKey) => boolean }): HomeModel {
   const by = new Map(entries.map(e => [e.workKey, e]));
   const rec = new Map(input.progress.map(r => [r.workKey, r]));
   const sortTitle = (a: CatalogEntry, b: CatalogEntry) => a.title.localeCompare(b.title, 'en') || a.workKey.localeCompare(b.workKey, 'en');
@@ -81,7 +83,7 @@ export function homeModel(entries: readonly CatalogEntry[], input: { continueWat
   const cont = [...input.continueWatching].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, PROGRESS_RULES.continueMax).flatMap(c => {
     // An episode shows as its series card (Details resumes the right episode); one card per series.
     const ep = by.has(c.workKey) ? null : input.episodes?.find(x => x.workKey === c.workKey) ?? null;
-    const e = by.get(ep ? ep.seriesKey : c.workKey); if (!e || e.availability !== 'playable' || shown.has(e.workKey)) return [];
+    const e = by.get(ep ? ep.seriesKey : c.workKey); if (!e || (e.availability !== 'playable' && !(c.kind === 'resume' && input.canFind?.(c.workKey))) || shown.has(e.workKey)) return [];
     shown.add(e.workKey);
     const r = rec.get(c.workKey);
     return [card(e, { progress: c.kind === 'resume' && r && r.durationMs > 0 ? Math.min(1, r.positionMs / r.durationMs) : null })];

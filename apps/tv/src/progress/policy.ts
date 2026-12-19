@@ -44,6 +44,11 @@ export function episodeRowState(record: ProgressRecord | undefined, words: { wat
 }
 
 export interface EpisodeRef { workKey: WorkKey; seriesKey: WorkKey; season: number; number: number; eligible: boolean }
+/** Episodes known only from progress (played from a source found on demand): their series still gets one card. */
+export function episodesFromProgress(records: readonly ProgressRecord[], known: readonly EpisodeRef[]): EpisodeRef[] {
+  const have = new Set(known.map(e => e.workKey));
+  return records.flatMap(r => { const m = have.has(r.workKey) ? null : /^e:tmdb:(\d+):(\d+):(\d+)$/.exec(r.workKey); return m ? [{ workKey: r.workKey, seriesKey: `s:tmdb:${m[1]}` as WorkKey, season: +m[2]!, number: +m[3]!, eligible: false }] : []; });
+}
 export interface ContinueEntry { workKey: WorkKey; kind: 'resume' | 'next'; positionMs: number; updatedAt: string }
 
 /** Continue Watching: started items, plus the next episode after a recently completed one. */

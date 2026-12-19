@@ -183,3 +183,17 @@ test('P2 integrated regression 2026-12-05: Back before the player opened cancels
   const again = s.engine.play(s.key, 0); await run(s.clock, s.mock, 5000);
   assert.equal((await again).kind, 'playing', 'the next play works');
 });
+
+test('B5: an episode file far shorter than the episode\'s known runtime is refused; an unknown runtime decides nothing', async () => {
+  const s = setup(), key = 'e:tmdb:9:2:3', clip = s.catalog.candidates(s.key)[0];
+  const at = runtimeMin => Object.create(s.catalog, {
+    candidates: { value: () => [{ ...clip, workKey: key }] },
+    extras: { value: k => (k === 's:tmdb:9' ? { runtimeMin: null, seasons: [{ number: 2, episodes: [{ number: 3, runtimeMin }] }] } : null) } });
+  const play = async runtimeMin => {
+    const e = m.createPlaybackEngine({ controller: s.controller, catalog: at(runtimeMin), stores: s.stores, profileId: () => 'default', nowMs: () => s.clock.now() });
+    const pending = e.play(key, 0); await run(s.clock, s.mock, 20000); const r = await pending;
+    const stop = e.stop(); await run(s.clock, s.mock, 2000); await stop; return r.kind;
+  };
+  assert.equal(await play(null), 'playing');
+  assert.equal(await play(6000), 'unavailable');
+});

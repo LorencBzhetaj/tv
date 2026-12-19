@@ -196,7 +196,12 @@ async function start(): Promise<void> {
   const catalogClient = __LORI_CATALOG_SERVICE__ ? createCatalogClient({ origin: __LORI_CATALOG_SERVICE__.origin, kv, nowMs: () => Date.now(), onUpdate: () => refreshRows.run(),
     trust: { allowTestSignature: false, anchors: new Map([[__LORI_CATALOG_SERVICE__.keyId, await importAnchor(__LORI_CATALOG_SERVICE__.publicJwk)]]), sha256: sha256Text },
     transport: createCatalogTransport({ origin: __LORI_CATALOG_SERVICE__.origin, fetch: (u, init) => fetch(u, init), gateOpen: () => true }) }) : null;
-  const remoteFeed = catalogClient ? createCatalogFeed({ client: catalogClient, catalog, maxWorks: Math.max(0, 2000 - (packagedIndex?.part.entries.length ?? 0)) }) : null;
+  /** Titles of the active profile that must stay known: its watchlist and what it is watching (an episode counts as its series). */
+  const ownTitles = async (): Promise<Set<WorkKey>> => {
+    const p = profiles.activeId(), stores = createStores(kv), [w, r] = await Promise.all([stores.watchlist.all(p), stores.progress.all(p)]);
+    return new Set([...r.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), ...w].map(x => { const m = /^e:tmdb:(\d+):/.exec(x.workKey); return (m ? `s:tmdb:${m[1]}` : x.workKey) as WorkKey; }));
+  };
+  const remoteFeed = catalogClient ? createCatalogFeed({ client: catalogClient, catalog, protect: ownTitles, maxWorks: Math.max(0, 2000 - (packagedIndex?.part.entries.length ?? 0)) }) : null;
   // Package 3, W1: Play asks every source at once. Lane A and attached libraries come from the catalog; providers
   // registered in the engine (user add-ons, W6) answer within the discovery limit or are left out.
   const providerEngine = new ProviderEngine();
@@ -247,7 +252,7 @@ async function start(): Promise<void> {
       app: () => frameApi, sources: { addM3u: (n, u) => sources.addM3u(n, u), addXtream: (n, sv, us, pw) => sources.addXtream(n, sv, us, pw) }, persist });
   }
   bootStatus.dataset.state = 'ready';
-  if (remoteFeed) { const read = () => remoteFeed.start().catch(() => undefined); void read().then(() => { refreshRows.run = () => { void read(); }; }); }
+  if (remoteFeed) { const read = () => remoteFeed.start().catch(() => undefined); void read().then(async () => { await ownTitles().then(k => remoteFeed.restore(k)).catch(() => undefined); refreshRows.run = () => { void read(); }; }); }
   catalogClient?.startPolling({ set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as number) });
   if (connector) void connector.connectAll().catch(() => undefined);
   if (addons) void addons.sync().catch(() => undefined);

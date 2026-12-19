@@ -55,6 +55,7 @@ const en = {
   specials: 'Specials', newEpisode: 'New episode: S{0} E{1}', nextEpisode: 'Next episode S{0} E{1} on {2}', partOf: 'Part of {0}',
   findSource: 'Look for a source', findingSource: 'Looking for a source…', noSourceFound: 'No playable source was found for this title.',
   subtitleLanguages: 'Subtitle languages', subtitleLanguagesCopy: 'Order used to pick subtitles automatically.', subtitlesOffDefault: 'Off unless I choose',
+  retry: 'Try again', episodesNotLoaded: 'The episodes could not be loaded.', searchMore: 'More results', searchingCatalog: 'Searching the full catalog…', catalogUnreachable: 'The catalog service did not answer. Showing the titles on this TV.',
   searchLocalOnly: 'Searching the titles on this TV. Searching the whole catalog needs the catalog service.',
 } as const;
 export type Locale = 'en' | 'sq';
@@ -115,6 +116,7 @@ const sq: Record<MessageKey, string> = {
   specials: 'Speciale', newEpisode: 'Episod i ri: S{0} E{1}', nextEpisode: 'Episodi tjetër S{0} E{1} më {2}', partOf: 'Pjesë e {0}',
   findSource: 'Kërko një burim', findingSource: 'Po kërkohet një burim…', noSourceFound: 'Nuk u gjet asnjë burim i luajtshëm për këtë titull.',
   subtitleLanguages: 'Gjuhët e titrave', subtitleLanguagesCopy: 'Rendi për zgjedhjen automatike të titrave.', subtitlesOffDefault: 'Joaktive, përveç kur i zgjedh',
+  retry: 'Provo përsëri', episodesNotLoaded: 'Episodet nuk u ngarkuan.', searchMore: 'Më shumë rezultate', searchingCatalog: 'Po kërkohet në të gjithë katalogun…', catalogUnreachable: 'Shërbimi i katalogut nuk u përgjigj. Shfaqen titujt në këtë TV.',
   searchLocalOnly: 'Po kërkohen titujt në këtë TV. Kërkimi në të gjithë katalogun kërkon shërbimin e katalogut.',
 };
 export const resources: Record<Locale, Readonly<Record<MessageKey, string>>> = { en, sq };

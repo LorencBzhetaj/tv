@@ -25,10 +25,18 @@ if (!part.ok) throw new Error(part.reason);
 const mine = { id: 'user-lib', entries: [{ workKey: 'm:tmdb:4', kind: 'movie' as const, title: 'Delta Mine', titles: { en: 'Delta Mine' }, aliases: [], description: '', year: 2015, genres: ['Drama'], people: [],
   posterUrl: null, rating: { value: 8, votes: 10 }, availability: 'playable' as const, sourceCount: 1, lanes: ['user' as const], offers: [], series: null }], candidates: new Map(), report: [] };
 const catalog = createCatalogService([part.part, mine]);
-const ctl = { asked: [] as string[], answer: 0, subtitles: ['sq', 'en', 'it'] as string[] };
+const w = window as unknown as { __feed?: boolean; __progress?: Array<{ workKey: string; positionMs: number; durationMs: number; state: 'started' | 'completed'; updatedAt: string }> };
+const ctl = { asked: [] as string[], seasons: [] as string[], searches: [] as string[], loads: false, reachable: true, more: false, answer: 0, subtitles: ['sq', 'en', 'it'] as string[] };
 (window as unknown as { __browse: typeof ctl }).__browse = ctl;
 const kv = new MemoryStore();
-mountFrame(document.getElementById('app')!, { build: 'dev', catalog, stores: createStores(kv), recent: createRecentSearches(kv), persistent: false, mediaApproved: new Set<string>(),
+const stores = createStores(kv);
+for (const r of w.__progress ?? []) void stores.progress.put('default', { ...r, workKey: r.workKey as never, lastSourceStableId: null });
+if (w.__feed) { const x = catalog.extras('s:tmdb:9' as never)!; x.seasons = x.seasons.map(z => ({ ...z, episodes: [] })); }
+const feed = { remote: true, details: async () => false, answers: (q: string) => (q === 'casa' ? [catalog.get('s:tmdb:9' as never)!] : []), searchState: () => ({ failed: !ctl.reachable, more: ctl.more }),
+  search: async (q: string) => { ctl.searches.push(q); return false; }, searchMore: async () => { ctl.more = false; return true; },
+  season: async (k: string, n: number) => { ctl.seasons.push(`${k}/${n}`); if (!ctl.loads) return false;
+    const x = catalog.extras(k as never)!; catalog.merge({ entries: [], extras: new Map([[k as never, { ...x, seasons: x.seasons.map(z => (z.number === n ? { ...z, episodes: [{ number: 1, title: 'Loaded', airDate: null, runtimeMin: null, overview: '', stillUrl: null } as never] } : z)) }]]) }); return true; } };
+mountFrame(document.getElementById('app')!, { build: 'dev', catalog, stores, ...(w.__feed ? { feed } : {}), recent: createRecentSearches(kv), persistent: false, mediaApproved: new Set<string>(),
   profileId: () => 'default', now: () => new Date().toISOString(),
   canDiscover: () => true, findSources: async k => { ctl.asked.push(k); return ctl.answer; },
   subtitles: { get: () => ctl.subtitles, next: () => (ctl.subtitles = nextPreset(ctl.subtitles)), label: presetLabel } }, {});

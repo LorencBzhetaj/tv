@@ -129,3 +129,46 @@ test('B5: a season of hundreds of episodes is shown in ranges; every episode is 
   assert.deepEqual([rows()[0], rows().at(-1), rows().length], ['episode-1201', 'episode-1234', 34]);
   assert.equal(app.document.activeElement.id, 'episodes-1200', 'focus stays on the range');
 });
+
+async function startWith(window) { const app = await boot(undefined, out, { window }); await settle(); return { app, ctl: app.window.__browse }; }
+const spans = b => b.querySelectorAll('span').map(x => x.textContent).join(' ');
+const openShow = async app => { app.get('frame-nav-series').fire('click'); await settle(); buttons(app).find(b => /^grid-series-/.test(b.id)).fire('click'); await settle(60); };
+
+test('B5: the open season loads with Details; a failed load says so and Try again loads it', async () => {
+  const { app, ctl } = await startWith({ __feed: true });
+  await openShow(app);
+  assert.deepEqual([...ctl.seasons], ['s:tmdb:9/1'], 'asked without pressing the season');
+  assert.match(app.document.body.querySelectorAll('li').map(x => x.textContent).join('|'), /could not be loaded/);
+  ctl.loads = true;
+  app.get('season-retry').fire('click'); await settle(60);
+  assert.ok(app.get('episode-1')); assert.equal(app.get('season-retry'), null);
+  assert.equal(app.document.activeElement?.id, 'season-1');
+});
+
+test('B5: Details opens on the season last watched and marks the episode; Home keeps the card of a title found on demand', async () => {
+  const { app } = await startWith({ __progress: [{ workKey: 'e:tmdb:9:0:1', positionMs: 600000, durationMs: 2400000, state: 'started', updatedAt: new Date().toISOString() },
+    { workKey: 'm:tmdb:1', positionMs: 1200000, durationMs: 6000000, state: 'started', updatedAt: new Date().toISOString() }] });
+  app.get('frame-nav-home').fire('click'); await settle(60);
+  const cards = buttons(app).filter(b => /^rail-continue-/.test(b.id)).map(spans);
+  assert.equal(cards.length, 2, 'the film and the series'); assert.ok(cards.every(c => /Look for a source/.test(c)), 'never shown as ready to play: ' + cards);
+  await openShow(app);
+  assert.match(app.get('season-0').className, /selected/);
+  assert.match(spans(app.get('episode-1')), /9:50/);
+});
+
+test('B5: search tells "service did not answer" from "nothing found", and offers further pages', async () => {
+  const { app, ctl } = await startWith({ __feed: true });
+  ctl.reachable = false;
+  app.get('frame-header-search').fire('click'); await settle();
+  const type = async q => { const i = app.get('search-input'); i.value = q; i.fire('input'); await new Promise(r => setTimeout(r, 400)); await settle(); };
+  await type('zzz');
+  assert.match(app.get('search-remote').textContent, /did not answer/);
+  ctl.reachable = true; ctl.more = true;
+  await type('alpha');
+  assert.equal(app.get('search-remote').textContent, '');
+  app.get('search-more').fire('click'); await settle(60);
+  assert.equal(app.get('search-more'), null);
+  await type('casa');
+  const hits = buttons(app).filter(b => /^result-/.test(b.id));
+  assert.equal(hits.length, 1, 'a title the service found under another name is shown'); assert.match(spans(hits[0]), /Show/);
+});

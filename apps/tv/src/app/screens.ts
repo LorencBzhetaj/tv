@@ -10,8 +10,8 @@ import type { FocusManager, FocusNode } from '../focus/focus-manager';
 import type { NavigationEntry, NavigationStack } from '../navigation/navigation-stack';
 import { format, translate, type Locale, type MessageKey } from '../locales';
 import type { Stores, ProgressRecord } from '../storage/stores';
-import type { createRecentSearches } from '../search/index';
-import { continueWatching, episodeRowState, resumePosition } from '../progress/policy';
+import type { createRecentSearches, SearchResult } from '../search/index';
+import { continueWatching, episodesFromProgress, episodeRowState, resumePosition } from '../progress/policy';
 import { clock, homeModel, primaryAction, searchModel, nearestSurvivor, sourcesPanel, type Card, type PrimaryAction } from '../ui/view-models';
 import type { CatalogEntry } from '../catalog/unified';
 import type { WorkKey } from '../identity/work-key';
@@ -40,6 +40,10 @@ export const GRID_PAGE = 60, GRID_MAX = 360;
 export const FIRST_ROWS = 5;
 /** Episodes shown at once; longer seasons get a row of ranges (a TMDB season can have hundreds). */
 export const EPISODE_PAGE = 50;
+/** Longest discovery rail once the catalog service has added pages to it. */
+const RAIL_CARDS = 100;
+/** Results the local index returns for one query; further pages are not asked for beyond it. */
+const SEARCH_LIMIT = 60;
 export type Screen = 'home' | 'live' | 'guide' | 'sports' | 'movies' | 'series' | 'search' | 'watchlist' | 'apps' | 'profiles' | 'settings' | 'details' | 'sources';
 export type NavScreen = Exclude<Screen, 'details' | 'sources'>;
 export const NAV_SCREENS: readonly NavScreen[] = ['home', 'live', 'guide', 'sports', 'movies', 'series', 'search', 'watchlist', 'apps', 'profiles', 'settings'];
@@ -156,6 +160,24 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   }
   // A pointer or wheel can scroll without moving the focus.
   f.main.addEventListener('scroll', () => { if (pending.length && f.main.scrollTop + 2 * f.main.clientHeight > f.main.scrollHeight) grow(); });
+  /** Discovery rail of the catalog service: its next page is added when the focus comes near its end. Focus never moves. */
+  function growRail(id: string, ids: string[], shown: Set<WorkKey>, filter: BrowseFilter): void {
+    const feed = s.feed, mine = seq, row = ids.length ? document.getElementById(ids[0]!)?.parentElement : null;
+    if (!feed?.rowMore || !row) return;
+    let busy = false;
+    row.addEventListener('focusin', () => {
+      const at = ids.indexOf((document.activeElement as HTMLElement | null)?.id ?? '');
+      if (busy || at < ids.length - 4 || ids.length >= RAIL_CARDS || shownRows.reduce((n, r) => n + r.length, 0) > 1000) return;
+      busy = true;
+      void feed.rowMore!(id).then(keys => {
+        busy = false;
+        if (mine !== seq || !keys.length) return;
+        const list = applyFilter(keys.flatMap(k => { const e = s.catalog.get(k); return e && !shown.has(e.workKey) ? [e] : []; }), filter, k => s.catalog.extras(k));
+        for (const e of list) { const card = `disc-${id}-${ids.length}`; row.append(cardEl(plain(e), card)); ids.push(card); }
+        if (list.length) graph(shownRows, null);
+      }, () => { busy = false; });
+    });
+  }
   function growSoon(): void { const mine = seq; setTimeout(() => { if (mine === seq) grow(); }, 0); }
 
   function graph(rows: string[][], initial: string | null): { scope: string; start: string } {
@@ -249,7 +271,10 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     const entries = kids ? s.catalog.entries.filter(e => kidsVisible(e, k => s.catalog.certification(k))) : s.catalog.entries;
     if (kids && screen !== 'profiles' && screen !== 'settings' && screen !== 'sources') f.container.append(el('p', 'muted kids-note', format(f.locale(), 'kidsActive', active!.name)));
     if (screen === 'home') {
-      const model = homeModel(entries, { continueWatching: continueWatching(progress, s.catalog.episodes, s.now()), progress, watchlist, episodes: s.catalog.episodes });
+      const known = s.catalog.episodes, episodes = [...known, ...episodesFromProgress(progress, known)];
+      const model = homeModel(entries, { continueWatching: continueWatching(progress, episodes, s.now()), progress, watchlist, episodes, ...(s.findSources && s.canDiscover ? { canFind: s.canDiscover } : {}) });
+      // In progress from a source found on demand: the card says a source is looked for again, never that it is ready to play.
+      for (const r of model.rails) if (r.id === 'continue') for (const c of r.cards) if (c.availability !== 'playable') c.badge = t('findSource');
       for (const r of model.rails) rows.push(rail(t(r.id === 'live' ? 'live' : r.id), r.cards, `rail-${r.id}`));
       if (!model.rails.length) f.container.append(el('p', 'empty', t('emptyLibrary')));
     } else if (screen === 'sports' && s.sports) {
@@ -289,7 +314,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       for (const r of discovery) {
         const cards = r.keys.flatMap(k => { const e = s.catalog.get(k); return e && allowed.has(e.workKey) ? [plain(e)] : []; });
         const key = rowTitleKey(r.id), title = key ? t(key as MessageKey) : r.title ?? r.id;
-        if (cards.length) { steps.push(() => [rail(title, cards, `disc-${r.id}`)]); shown++; }
+        if (cards.length) { steps.push(() => { const ids = rail(title, cards, `disc-${r.id}`); growRail(r.id, ids, allowed, filter); return [ids]; }); shown++; }
       }
       // Streaming-service categories built on the TV from "where to watch" when the data has no service rows.
       if (!discovery.some(r => r.id.startsWith('service-'))) {
@@ -870,11 +895,21 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
         const item = el('li'), li = btn(`episode-${ep.number}`, '', 'episode'); item.append(li); rows.push([li.id]);
         li.append(el('span', 'episode-title', `${ep.number}. ${ep.title}`), el('span', 'meta', [ep.airDate, ep.runtimeMin ? `${ep.runtimeMin} min` : null].filter(Boolean).join(' · ')));
         if (ep.overview) li.append(el('span', 'desc', ep.overview));
-        const key = series ? `e:tmdb:${series}:${chosen.number}:${ep.number}` : null;
+        const key = series ? `e:tmdb:${series}:${chosen.number}:${ep.number}` as WorkKey : null;
+        const state = key ? episodeRowState(progress.find(r => r.workKey === key), { watched: t('watched'), resumeAt: c => format(f.locale(), 'resumeAt', c) }, clock) : '';
+        if (state) li.append(el('span', 'meta', state));
         if (key && s.findSources && s.canDiscover?.(key)) { li.append(el('span', 'meta', t('findSource'))); li.addEventListener('click', () => { void findAndPlay(e, key, `${e.title} · S${chosen.number} E${ep.number}`, resumePosition(progress.find(r => r.workKey === key))); }); }
         list.append(item);
       }
-      if (!chosen.episodes.length) list.append(el('li', 'muted', format(f.locale(), 'episodesCount', String(chosen.episodeCount))));
+      if (!chosen.episodes.length) {
+        list.append(el('li', 'muted', format(f.locale(), 'episodesCount', String(chosen.episodeCount))));
+        if (s.feed && chosen.episodeCount) {
+          const again = btn('season-retry', t('retry'), 'chip'), n = chosen.number;
+          list.append(el('li', 'muted', t('episodesNotLoaded')));
+          again.addEventListener('click', async () => { const got = await s.feed!.season(e.workKey, n); if (screen === 'details' && detailsKey === e.workKey) { if (got) await render(`season-${n}`, true); else f.status(t('episodesNotLoaded')); } });
+          const li = el('li'); li.append(again); list.append(li); rows.push([again.id]);
+        }
+      }
       body.append(list);
     }
     // Episodes from a verified publication or the packaged test series (roadmap 12b): OK plays an episode with a verified source.
@@ -931,6 +966,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     // LORI keyboard: read-only so focusing the field never opens the Samsung IME (TV-verified: no window resize).
     input.readOnly = !nativeKeyboard; input.maxLength = QUERY_MAX;
     const results = el('div', 'search-results'); results.id = 'search-results';
+    const remote = el('p', 'muted search-remote'); remote.id = 'search-remote'; remote.setAttribute('role', 'status');
     input.addEventListener('input', () => { query = input.value; scheduleSearch(); });
     // Remote results that arrived while focus was on a result card are applied when focus returns to the field.
     input.addEventListener('focusin', () => { if (searchStale) { searchStale = false; void refreshSearch(); } });
@@ -954,8 +990,8 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       const back = btn('search-lori-keyboard', t('oskLori'), 'quiet');
       back.addEventListener('click', () => { nativeKeyboard = false; void render('osk-1-0'); });
       oskRows = [[back.id]];
-      f.container.append(input, back, results);
-    } else { const layout = el('div', 'search-layout'); layout.append(keyboard!, results); f.container.append(input, layout); }
+      f.container.append(input, back, remote, results);
+    } else { const layout = el('div', 'search-layout'); layout.append(keyboard!, results); f.container.append(input, remote, layout); }
     // Requirement 3B-1: the local cache is not the searchable catalog. Without the catalog service, say what is searched.
     if (!s.feed || s.feed.remote === false) f.container.append(el('p', 'muted search-scope', t('searchLocalOnly')));
     searchSeq++; if (searchTimer !== null) { clearTimeout(searchTimer); searchTimer = null; }
@@ -1008,7 +1044,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       const index = s.catalog.index;
       const suggestions = index.suggest(q);
       if (suggestions.length) chips(suggestions.map((x, i): [string, string, () => void] => [`suggest-${i}`, x, () => { query = x; void s.recent.add(s.profileId(), x); void render('search-input'); }]));
-      const m = searchModel(index.search(q));
+      const m = searchModel(withAnswers(index.search(q), s.feed?.answers?.(q) ?? []));
       // Programmes on TV (roadmap row 13): mapped guides only, never for a kids profile (live is closed to kids).
       const kidsActive = s.profiles ? !!(await s.profiles.active())?.kids : false;
       if (!current() || q !== query) return [];
@@ -1019,6 +1055,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
         chips([['search-clear', t('clear'), () => { query = ''; void render('search-input'); }], ['search-edit', t('editSearch'), () => { f.focus.focus('search-input'); }]]);
       }
       for (const g of m.groups) rows.push(rail(t(g.id), g.cards, `result-${g.id}`, frag));
+      if (s.feed?.searchMore && s.feed.searchState?.().more && m.groups.reduce((n, g) => n + g.cards.length, 0) < SEARCH_LIMIT) chips([['search-more', t('searchMore'), () => { searchNote('searchingCatalog'); void s.feed!.searchMore!().then(() => { if (q !== query || screen !== 'search') return; searchNote(null); const here = document.activeElement?.id === 'search-more'; void refreshSearch().then(() => { if (!here || screen !== 'search') return; const last = [...document.getElementById('search-results')?.querySelectorAll('button') ?? []].filter(b => b.id.startsWith('result-')).pop(); f.focus.focus(document.getElementById('search-more') ? 'search-more' : last?.id ?? 'search-input'); }); }); }]]);
       if (live && onTv.length) {
         frag.append(el('h2', '', t('onTv')));
         chips(onTv.map((h, i): [string, string, () => void] => [`ontv-${i}`, `${h.live ? t('nowLabel') : hhmm(h.programme.startMs)} · ${h.programme.title} · ${h.channelName}`,
@@ -1044,12 +1081,21 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   function remoteSearch(): void {
     const q = query, screenSeq = seq;
     if (!s.feed || s.feed.remote === false || !normalizedQuery(q) || screen !== 'search') return;
+    searchNote('searchingCatalog');
     void s.feed.search(q).then(changed => {
-      if (!changed || q !== query || screenSeq !== seq || screen !== 'search') return;
+      if (q === query && screen === 'search') searchNote(s.feed?.searchState?.().failed ? 'catalogUnreachable' : null);
+      if ((!changed && !s.feed?.searchState?.().more && !s.feed?.answers?.(q).length) || q !== query || screenSeq !== seq || screen !== 'search') return;
       if (document.getElementById('search-results')?.contains(document.activeElement)) { searchStale = true; return; }
       void refreshSearch();
     });
   }
+  /** Adds the service's answers the local index did not match (a translated or original title), after the local ones. */
+  function withAnswers(local: SearchResult, answers: readonly CatalogEntry[]): SearchResult {
+    const have = new Set(local.hits.map(h => h.entry.workKey)), extra = answers.filter(e => !have.has(e.workKey) && (e.kind === 'movie' || e.kind === 'series'));
+    return extra.length ? { ...local, hits: [...local.hits, ...extra.map(entry => ({ entry, score: 0, matched: 'title' as const }))].slice(0, SEARCH_LIMIT) } : local;
+  }
+  /** One line above the results: still searching, or the service did not answer (not the same as "nothing found"). */
+  function searchNote(key: MessageKey | null): void { const n = document.getElementById('search-remote'); if (n) n.textContent = key ? t(key) : ''; }
   const normalizedQuery = (q: string) => q.trim().length > 0 && q.trim().length <= 100;
   async function refreshSearch(): Promise<void> {
     const mine = ++searchSeq, screenSeq = seq;
@@ -1065,12 +1111,19 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   }
 
 
-  /** Details and the first season's episodes, read before the single render of the Details screen. */
+  /** Details and the open season's episodes, read before the single render of the Details screen. Opens on the season last watched. */
   async function openDetails(key: WorkKey): Promise<void> {
-    if (!s.feed) return;
-    await s.feed.details(key);
-    const ordered = seasonOrder(s.catalog.extras(key)?.seasons ?? []), first = ordered.find(z => z.number === detailsSeason) ?? ordered[0];
-    if (first && !first.episodes.length && first.episodeCount) await s.feed.season(key, first.number);
+    await s.feed?.details(key);
+    const ordered = seasonOrder(s.catalog.extras(key)?.seasons ?? []), id = /^s:tmdb:(\d+)$/.exec(s.catalog.canonical?.(key) ?? key)?.[1];
+    let watched: number | null = null;
+    if (id && detailsSeason === null) {
+      const last = (await s.stores.progress.all(s.profileId()).catch(() => [])).filter(r => r.workKey.startsWith(`e:tmdb:${id}:`)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+      const at = last ? last.workKey.split(':').map(Number) : null;
+      if (at && ordered.some(z => z.number === at[3])) { detailsSeason = at[3]!; watched = at[4]!; }
+    }
+    const first = ordered.find(z => z.number === detailsSeason) ?? ordered[0];
+    if (s.feed && first && !first.episodes.length && first.episodeCount) await s.feed.season(key, first.number);
+    if (watched !== null) { const i = s.catalog.extras(key)?.seasons.find(z => z.number === detailsSeason)?.episodes.findIndex(e => e.number === watched) ?? -1; if (i > 0) episodeFrom = Math.floor(i / EPISODE_PAGE) * EPISODE_PAGE; }
   }
   async function go(next: Screen, key: WorkKey | null = null): Promise<void> {
     closeSources();
@@ -1083,7 +1136,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     if (next !== 'sources') { signInAbort?.abort(); signInAbort = null; addonDisclosureShown = false; }
     screen = next;
     // Dynamic details (bounded by the feed timeout) before the first render, so the screen is built once.
-    if (next === 'details' && key && s.feed) { const mine = seq; await openDetails(key); if (mine !== seq || detailsKey !== key) return; }
+    if (next === 'details' && key) { const mine = seq; await openDetails(key); if (mine !== seq || detailsKey !== key) return; }
     await render();
   }
 
@@ -1091,7 +1144,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   async function restore(entry: NavigationEntry): Promise<void> {
     const prevScreen = screen, prevKey = detailsKey, origin = entry.focus?.node ?? null;
     screen = entry.screen as Screen; detailsKey = (entry.state.workKey as WorkKey | null) ?? null;
-    if (screen === 'details' && detailsKey && s.feed) { const key = detailsKey, mine = seq; await openDetails(key); if (mine !== seq || detailsKey !== key) return; }
+    if (screen === 'details' && detailsKey) { const key = detailsKey, mine = seq; await openDetails(key); if (mine !== seq || detailsKey !== key) return; }
     let preferred = origin;
     if (prevScreen === 'details' && screen === 'watchlist' && prevKey && origin && !(await s.stores.watchlist.has(s.profileId(), prevKey))) {
       const left = (await s.stores.watchlist.all(s.profileId())).length, old = Array.from({ length: left + 1 }, (_, j) => `grid-watchlist-${j}`);

@@ -16,15 +16,19 @@ export function fold(text: string): string {
 }
 const scopeKinds: Record<Scope, ReadonlyArray<CatalogEntry['kind']>> = { all: ['movie', 'series', 'channel'], movies: ['movie'], series: ['series'], channels: ['channel'] };
 
-export function createSearchIndex(entries: readonly CatalogEntry[]) {
-  const docs = entries.filter(e => e.kind !== 'episode').map(e => ({
-    entry: e,
-    titles: [...new Set([e.title, ...Object.values(e.titles)].map(fold).filter(Boolean))],
-    aliases: e.aliases.map(fold).filter(Boolean),
-    people: e.people.map(p => ({ raw: p, folded: fold(p) })),
-    genres: e.genres.map(fold),
-    year: e.year ? String(e.year) : '',
-  }));
+interface Doc { entry: CatalogEntry; titles: string[]; aliases: string[]; people: Array<{ raw: string; folded: string }>; genres: string[]; year: string; from: readonly unknown[] }
+/** Folded text per title, kept between index builds: only new or changed titles are folded again (folding is the slow part on the TV). */
+export type SearchDocs = WeakMap<CatalogEntry, Doc>;
+function docOf(e: CatalogEntry, cache?: SearchDocs): Doc {
+  const from = [e.title, e.titles, e.aliases, e.people, e.genres, e.year], known = cache?.get(e);
+  if (known && known.from.every((x, i) => x === from[i])) return known;
+  const doc: Doc = { entry: e, from, titles: [...new Set([e.title, ...Object.values(e.titles)].map(fold).filter(Boolean))], aliases: e.aliases.map(fold).filter(Boolean),
+    people: e.people.map(p => ({ raw: p, folded: fold(p) })), genres: e.genres.map(fold), year: e.year ? String(e.year) : '' };
+  cache?.set(e, doc);
+  return doc;
+}
+export function createSearchIndex(entries: readonly CatalogEntry[], cache?: SearchDocs) {
+  const docs = entries.filter(e => e.kind !== 'episode').map(e => docOf(e, cache));
   function score(d: (typeof docs)[number], q: string, tokens: string[]): Pick<SearchHit, 'score' | 'matched'> | null {
     if (d.titles.some(t => t === q)) return { score: 100, matched: 'title' };
     if (d.titles.some(t => t.startsWith(q))) return { score: 80, matched: 'title' };

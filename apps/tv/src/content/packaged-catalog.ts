@@ -4,6 +4,7 @@
 // a title or season is opened, and only a bounded number stay in memory.
 // Written by the publisher (pack.mjs). Files are treated as untrusted: fixed names, size caps and
 // the tmdb-part parsing rules. METADATA ONLY: nothing here makes a title playable, and no address is contacted.
+import type { CatalogEntry } from '../catalog/unified';
 import type { CatalogService } from '../app/catalog-service';
 import type { WorkKey } from '../identity/work-key';
 import { packagedImage, parseEpisodes, parseTmdbPart, parseWork, TMDB_LIMITS, type EpisodeInfo, type TmdbPart, type WorkExtras } from './tmdb-part';
@@ -105,7 +106,8 @@ export type PackagedFeed = ReturnType<typeof createPackagedFeed>;
 /** What the screens use: packaged files, the catalog service, or both. */
 export interface ScreenFeed { details(k: WorkKey): Promise<boolean>; season(k: WorkKey, n: number): Promise<boolean>; search(q: string): Promise<boolean>;
   /** False when search covers only the titles on this TV. */
-  remote?: boolean }
+  remote?: boolean;
+  answers?(q: string): CatalogEntry[]; searchMore?(): Promise<boolean>; rowMore?(id: string): Promise<WorkKey[]>; searchState?(): { failed: boolean; more: boolean } }
 /**
  * Packaged files answer first (no waiting); the catalog service answers for every other title and for search. A
  * packaged title is also refreshed from the service in the background: newer metadata shows on its next opening.
@@ -113,7 +115,7 @@ export interface ScreenFeed { details(k: WorkKey): Promise<boolean>; season(k: W
 export function combineFeeds(packaged: PackagedFeed | null, remote: ScreenFeed | null): ScreenFeed | null {
   if (!remote) return packaged;
   if (!packaged) return { ...remote, remote: true };
-  return { remote: true, search: q => remote.search(q),
+  return { ...remote, remote: true,
     details: async k => { if (!packaged.has(k)) return remote.details(k); const c = await packaged.details(k); if (c) void remote.details(k).catch(() => false); return c; },
     season: async (k, n) => (await packaged.season(k, n)) || remote.season(k, n) };
 }
