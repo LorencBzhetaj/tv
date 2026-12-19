@@ -57,12 +57,14 @@ I nderuar ekip i RTSH,
 
 Quhem [OWNER NAME]. Po ndërtoj LORI TV, një aplikacion personal dhe jo-tregtar për televizorin tim Samsung Smart TV në [COUNTRY]. Aplikacioni nuk shitet, nuk reklamohet dhe nuk shpërndahet publikisht.
 
-Dëshiroj të përfshij transmetimin zyrtar publik live të RTSH në listën e kanaleve të aplikacionit dhe ju kërkoj leje me shkrim për këtë.
+E di që RTSH ofron platformën zyrtare RTSH TANI dhe që kushtet e saj lejojnë vetëm përdorim personal brenda saj. Prandaj ju kërkoj leje me shkrim për të përfshirë kanalet live të RTSH në listën e kanaleve të aplikacionit.
 
 Konkretisht:
 1. A mund ta luajë LORI TV transmetimin tuaj zyrtar live brenda aplikacionit?
 2. Cilën adresë transmetimi ose burim zyrtar duhet të përdorë?
-3. A ka kushte për përmendjen e burimit, përdorimin e logos, territorin ose kohëzgjatjen?
+3. Për cilat kanale dhe në cilat vende vlen leja?
+4. A mund të përdorë aplikacioni edhe guidën tuaj të programeve?
+5. A ka kushte për përmendjen e burimit, përdorimin e logos ose kohëzgjatjen?
 
 Aplikacioni do të luajë vetëm transmetimin që ju caktoni, të pandryshuar. Nuk do të heqë reklamat, nuk do të regjistrojë, nuk do të rishpërndajë dhe nuk do të anashkalojë asnjë kufizim aksesi ose territori. Do ta shfaq emrin dhe logon tuaj siç kërkoni dhe do ta heq transmetimin menjëherë me kërkesën tuaj.
 

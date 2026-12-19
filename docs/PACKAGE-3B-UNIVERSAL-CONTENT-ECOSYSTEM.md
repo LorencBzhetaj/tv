@@ -29,15 +29,16 @@
 | B2 publisher | Done (PC run) | 52 rows: 10 lists, anime, genres, 12 collections, 12 streaming-service rows (region AL→GB→US). Run 2026-12-18: 453 works (228 films, 225 series), IMDb 223/217, 3,747 seasons (2,734 with episodes, 152 specials), 74 anime, 0 failures, 0 rate limits. Output outside the repo (`~/.lori/catalog-out/tmdb-3b`, 26 MB JSON + 57 MB images). Only 1 upcoming film passed the region filter |
 | B3 screens | Done (host + DOM tests) | Filters (playable now, genre, decade, language), What tonight, named rows, availability badges, coming dates, collections, new/next episode, Look for a source (plays only if a source is found), subtitle language priority; add-on subtitles only from approved https origins |
 | B4 size | **Measured on the TV, build not accepted** | `docs/PACKAGE-3B-B4-ACCEPTANCE-2026-12-18.md`. Cold start about 18 s because the catalog is inside `app.js`; the remote could not enter Movies or Series with 453 titles (fixed in `1ec167f`, not installed); 2,000 titles with episodes do not start. B5 design and cache limits are in its §5 |
-| B5 catalog service | Interface ready | catalog-api serves the 3B rows (upcoming, now playing, on the air, airing today, anime) with fixed queries; deployment waits for D2/D3 |
-| Provider registry (req. 3) | Manager done (host); **not wired into the TV app** | Manager: create with written basis and exact origins, activate, deactivate, revoke (final), trust change resets to disabled, health check through the SSRF-safe fetcher, signed-ready `provider-registry.json` with a growing sequence. TV: parser, rollback protection and origin check exist with tests, but no TV code calls them yet |
+| B5 catalog | **Done on the PC, not on the TV** | `docs/PACKAGE-3B-B5-REPORT-2026-12-19.md`. Catalog in separate files, complete seasons, bounded memory, paging, universal search through the local service |
+| B5 service hosting | Waiting | catalog-api serves the 3B rows (upcoming, now playing, on the air, airing today, anime) with fixed queries; deployment waits for D2/D3 |
+| Provider registry (req. 3) | Manager done (host); wired into the TV app on 2026-12-19 (PC tested, test signature) | Manager: create with written basis and exact origins, activate, deactivate, revoke (final), trust change resets to disabled, health check through the SSRF-safe fetcher, signed-ready `provider-registry.json` with a growing sequence. TV: the signed registry narrows the approved origins, refuses older files and keeps revocations; shown in Sources |
 | B7 / D5 apps | Done (host) | Installed official apps are detected from the TV app list and marked in Where to watch; handoff after LORI's own playback |
 | D6 letters | Drafted | `docs/templates/BROADCASTER-PERMISSION-REQUEST.md` (EN, SQ, FR). Not sent |
 | B6 / B8 real providers | Waiting | Needs a provider with a written basis (D1) and a signed build listing its origins |
 
 **Acceptance checklist keeps:** finding 4, Back from YouTube lands on Samsung Apps instead of LORI; the long Wi-Fi outage regression not yet repeated on the current build; `c28fd59` goes into the next integrated Dev build.
 
-**Next:** B5 step 1 locally (B4 report §5), then approval for one Dev signing and installation with it and `1ec167f`.
+**Next:** approval for one Dev signing and installation of B5, then TV acceptance (B5 report §8).
 
 ## 1. The honest frame
 

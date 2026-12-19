@@ -258,3 +258,16 @@ Already in place for this direction:
 | Title merging across sources | W2 |
 | Authorized add-ons | W6 |
 | Official-app handoff | W7 |
+
+## Additions from COMPETITIVE-DEEP-04, 2026-12-19
+
+Details: `docs/PACKAGE-3B-B5-REPORT-2026-12-19.md`, sections 4 to 6. Nothing here changes the approved order.
+
+| Phase | Addition | Needs |
+|---|---|---|
+| B6 | Start before the slowest provider; look for sources while Details is open; reason per provider; same height first; same release family; next episode for on-demand series | One real provider |
+| Sports Center | Events without two teams (F1, MotoGP, UFC, tennis), day groups, unknown times, team aliases, tabs with counts | Nothing |
+| Sports Center | TheSportsDB fixtures through the catalog service (covers Kategoria Superiore) | Owner approval of the source |
+| B8 | RTSH TANI by name in the permission letter; recent and hidden channels; dated broadcaster table | Owner sends the letter |
+| Package 5 | SIMKL with code approval; release calendar | Account registration by the owner |
+| Package 6 and 7 | Two-pane Live TV and Sports, "Up to S1E7", weekly list; hold-to-move in LORI Home | Redesign phase |

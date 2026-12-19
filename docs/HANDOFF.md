@@ -4,6 +4,15 @@
 
 LORI is a Hybrid universal catalog of modern and classic films and series, with automatic source discovery, ranking and fallback across integrated providers and authorized add-ons. It needs no personal IPTV or Jellyfin, and official apps are a secondary option. Blender and public-domain films are validation seeds, not the content limit. Broad commercial-provider integration stays OPEN on the roadmap after package 3: `docs/ROADMAP.md`, "Product direction clarification".
 
+## Package 3B B5 done on the PC, 2026-12-19: waiting for one signing and installation
+
+- **Report:** `docs/PACKAGE-3B-B5-REPORT-2026-12-19.md`. Commits `4510ea4`, `82cf18d` (local only).
+- **Done:** catalog in separate files (`app.js` 27.5 MB → 0.33 MB), complete seasons, lazy rows, memory bound of 2,000 titles, paging, universal search through the local catalog service, signed provider registry on the TV side.
+- **Not verified:** everything on the TV. Targets and steps are in the report, sections 2 and 8.
+- **Research COMPETITIVE-DEEP-04:** finished and reviewed; none of the seven platforms is an authorized provider. Output outside the repo: `~/lori-research/COMPETITIVE-DEEP-04`.
+- **Tests:** 693 of 693. They replace `Build/dev` with the offline stage; rebuild the networked stage with `--catalog` afterwards.
+- **Next:** owner approval for one signing and installation; then B6 with one real provider.
+
 ## Package 3B B4 measured on the TV, 2026-12-18: NOT ACCEPTED yet
 
 - **On the TV:** LORI TV Dev `26fe8ef`, sha256 `453478ce…f05b`. Rollback `10eefe1`. The approved signing and installation is used; another needs the owner's approval.
