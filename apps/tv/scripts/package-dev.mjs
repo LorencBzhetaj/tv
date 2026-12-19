@@ -6,7 +6,7 @@
 // or --signer tz (VS Code SDK tz.exe; blocked by Smart App Control since 2026-12-03, see HANDOFF).
 // Both sign with the same registered LORI_TV_Development profile; passwords stay in the SDK's
 // encrypted .pwd files and are never read here.
-// Usage: node scripts/package-dev.mjs [--signer cli|tz] [--tmdb [dir]] [--check-only <wgt>]
+// Usage: node scripts/package-dev.mjs [--signer cli|tz] [--catalog [dir]] [--check-only <wgt>]
 //   Networked Dev (owner-approved profile only): --net-profile <file> --seed <file> [--check-only <wgt>]. The WGT must match
 //   that exact profile; it is written to Build/dev-net-signed so the offline rollback WGT is never overwritten.
 import fs from 'node:fs/promises';
@@ -17,7 +17,7 @@ import { execFileSync } from 'node:child_process';
 import { tz } from './lib.mjs';
 import os from 'node:os';
 import { parseNetProfile, devNetworkConfig, accessXml } from './net-profile.mjs';
-import { buildDevStage, devStage, devFiles, stageFiles, DEFAULT_TMDB_DIR, DEV_ID, DEV_CSP, DEV_PRIVILEGES } from './build-dev-stage.mjs';
+import { buildDevStage, devStage, devFiles, stageFiles, DEFAULT_CATALOG_DIR, DEV_ID, DEV_CSP, DEV_PRIVILEGES } from './build-dev-stage.mjs';
 
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 const YAML = `# LORI TV Dev (P2). Test-only signing profile; separate identity from production.
@@ -135,7 +135,12 @@ export async function checkDevWgt(wgt, profile = null) {
   const xml = readEntry(wgt, 'config.xml');
   if (!xml.includes(`id="${DEV_ID}"`) || xml.includes('O12p0Tvvrb')) problems.push('identity');
   problems.push(...networkProblems(xml, profile));
-  const text = Object.keys(hashes).filter(n => TEXT_ENTRY.test(n) && !n.endsWith('signature1.xml') && !n.endsWith('author-signature.xml')).map(name => ({ name, text: readEntry(wgt, name) }));
+  // An entry identical to the audited stage file is read from the stage: a catalog package has hundreds of data files.
+  const text = [];
+  for (const name of Object.keys(hashes).filter(n => TEXT_ENTRY.test(n) && !n.endsWith('signature1.xml') && !n.endsWith('author-signature.xml'))) {
+    const staged = files.includes(name) ? await fs.readFile(path.join(devStage, name)) : null;
+    text.push({ name, text: staged && sha(staged) === hashes[name] ? staged.toString('utf8') : readEntry(wgt, name) });
+  }
   problems.push(...contentProblems(text, !!profile));
   return { problems, sha256: sha(await fs.readFile(wgt)), entries: Object.keys(hashes).length };
 }
@@ -164,8 +169,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   const profile = netProfile ? packageableProfile(netProfile) : null;
   if (profile && sd < 0) throw new Error('A networked package needs its reviewed seed (--seed).');
   if (!wgt) {
-    const ti = process.argv.indexOf('--tmdb'), tn = process.argv[ti + 1];
-    await buildDevStage({ ...(profile ? { netProfile, seed: path.resolve(process.argv[sd + 1]) } : {}), ...(ti > 0 ? { tmdbDir: tn && !tn.startsWith('--') ? path.resolve(tn) : DEFAULT_TMDB_DIR } : {}), ...(process.argv.includes('--allow-user-addons') ? { userAddons: true } : {}), ...(process.argv.includes('--provider-fixtures') ? { providerFixtures: true } : {}) });
+    const ti = process.argv.indexOf('--catalog'), tn = process.argv[ti + 1];
+    await buildDevStage({ ...(profile ? { netProfile, seed: path.resolve(process.argv[sd + 1]) } : {}), ...(ti > 0 ? { catalogDir: tn && !tn.startsWith('--') ? path.resolve(tn) : DEFAULT_CATALOG_DIR } : {}), ...(process.argv.includes('--allow-user-addons') ? { userAddons: true } : {}), ...(process.argv.includes('--provider-fixtures') ? { providerFixtures: true } : {}) });
     const s = process.argv.indexOf('--signer'), signer = s > 0 ? process.argv[s + 1] : 'cli';
     if (profile && signer !== 'cli') throw new Error('Networked packages are signed with the cli signer only.');
     if (signer === 'tz') {

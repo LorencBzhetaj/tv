@@ -53,7 +53,7 @@ for (const reg of ['AL', 'GB', 'US']) {
 {
   const w = d.works.find(x => x.kind === 'series' && uniq(x.title) && x.imdb && (x.seasonDetails ?? []).some(s => s.number === 0 && s.episodes.length) && (x.seasonDetails ?? []).some(s => s.number === 1 && s.episodes.length > 1));
   const sp = w.seasonDetails.find(s => s.number === 0), r = await ev(`${open('series', w.title)} const ch = [...scr.querySelectorAll('[id^="season-"]')].map(b => b.textContent); H.$('season-0').click(); await H.sleep(1500); return { chips: ch, specials: [...document.querySelectorAll('.episodes li')].length, first: (document.querySelector('.episodes li') || {}).textContent };`);
-  ok('specials', r.chips?.at(-1) === 'Specials' && r.specials === Math.min(60, sp.episodes.length), { title: w.title, chips: r.chips, shown: r.specials, inFile: sp.episodes.length, first: r.first });
+  ok('specials', r.chips?.at(-1) === 'Specials' && r.specials === Math.min(50, sp.episodes.length), { title: w.title, chips: r.chips, shown: r.specials, inFile: sp.episodes.length, first: r.first });
   R.seriesUsed = w.title;
   const c = d.works.find(x => x.collection && uniq(x.title) && row(`collection-${x.collection.id}`)), cr = await ev(`${open('movies', c.title)} return { head: [...scr.querySelectorAll('h2')].map(h => h.textContent).find(x => /Part of/.test(x)) || null, mates: [...scr.querySelectorAll('[id^="coll-"] .card-title')].map(n => n.textContent) };`);
   const want = row(`collection-${c.collection.id}`).keys.filter(k => k !== c.workKey).map(k => work(k).title);

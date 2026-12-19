@@ -28,7 +28,7 @@ const MEASURE = `
   await H.waitFor(() => document.getElementById('boot-status')?.dataset.state === 'ready', 30000, 20);
   const bootMs = nav ? Date.now() - nav : null, bench = window.__loriBench || null;
   const r = { bootMs, bench, heapBoot: H.mem() };
-  const t0 = performance.now(); await H.go('movies'); r.moviesMs = Math.round(performance.now() - t0 - 400);
+  window.__lazyRows = true; const t0 = performance.now(); await H.go('movies'); r.moviesMs = Math.round(performance.now() - t0 - 400);
   r.cards = document.querySelectorAll('[id^="grid-movies-"]').length; r.rails = document.querySelectorAll('[id^="disc-"]').length;
   const first = document.querySelector('[id^="grid-movies-0"]') || document.querySelector('[id^="disc-"]'); if (first) first.focus();
   const steps = [];

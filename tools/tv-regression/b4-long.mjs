@@ -9,7 +9,7 @@ const evr = async e => { for (let i = 0; ; i++) try { return ev(e); } catch (x) 
 if (+nav) {
   await evr(`(async () => { ${prelude} const P = window.__lnav = { running: true, rows: [], errors: [] }; const t0 = performance.now(), until = t0 + ${+nav * 60000};
     const timed = async f => { const a = performance.now(); await f(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return Math.round(performance.now() - a); };
-    const has = (s, ms = 20000) => H.waitFor(() => document.querySelector(s), ms, 10);
+    window.__lazyRows = false; const has = (s, ms = 20000) => H.waitFor(() => document.querySelector(s), ms, 10);
     (async () => { for (let i = 0; performance.now() < until; i++) { try { const r = { at: Math.round((performance.now() - t0) / 1000) };
       r.home = await timed(() => H.go('home')); r.movies = await timed(async () => { await H.go('movies'); await has('[id^="grid-movies-"]'); });
       const m = document.querySelector('main'), steps = Math.ceil(m.scrollHeight / 700); let worst = 0; const s0 = performance.now(); for (let k = 0; k < steps; k++) { const a = performance.now(); m.scrollTop = k * 700; await new Promise(q => requestAnimationFrame(() => requestAnimationFrame(q))); worst = Math.max(worst, performance.now() - a); await H.sleep(60); } r.scrollSteps = steps; r.scrollWorst = Math.round(worst); r.scrollMs = Math.round(performance.now() - s0);

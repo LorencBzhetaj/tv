@@ -72,3 +72,10 @@ test('AC-SRCH-4/6 search model and AC-WL-2 nearest survivor', () => {
   assert.equal(v.nearestSurvivor(['a', 'b', 'c'], 'c'), 'b');
   assert.equal(v.nearestSurvivor(['a'], 'a'), null);
 });
+
+test('search: titles with the same name carry their year; unique names stay as they are', async () => {
+  const { searchModel } = await loadTs('src/ui/view-models.ts');
+  const hit = (workKey, title, year) => ({ entry: { workKey, title, year, posterUrl: null, availability: 'unavailable', offers: [] } });
+  const m = searchModel({ hits: [hit('s:tmdb:121', 'Doctor Who', 1963), hit('s:tmdb:57243', 'Doctor Who', 2005), hit('s:tmdb:1', 'Doctor Foster', 2015)], people: [] });
+  assert.deepEqual(m.groups[0].cards.map(c => c.title), ['Doctor Who (1963)', 'Doctor Who (2005)', 'Doctor Foster']);
+});

@@ -44,7 +44,7 @@ export const STANDARD_ROWS = Object.freeze({
 });
 export const DEFAULT_LIMITS = Object.freeze({
   rowsPerPage: 4, maxPages: 20, itemsPerPage: 20, genreRows: 60, queryLength: 100, urlLength: 1024,
-  jsonBytes: 512 * 1024, imageBytes: 1024 * 1024, episodes: 100, overview: 2000, episodeOverview: 1000,
+  jsonBytes: 512 * 1024, imageBytes: 1024 * 1024, episodes: 3000, overview: 2000, episodeOverview: 1000,
   maxStaleMs: 7 * 86400e3, manifestTtlMs: 24 * 3600e3, refreshAfterSec: 1800, revocations: 5000,
 });
 export const DEFAULT_TTL = Object.freeze({ row: 3600e3, search: 3600e3, title: 86400e3, season: 86400e3, genres: 7 * 86400e3, image: 30 * 86400e3 });
@@ -114,6 +114,17 @@ function sniff(buf) {
   if (buf.length > 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
   if (buf.length > 12 && buf.subarray(0, 4).toString('latin1') === 'RIFF' && buf.subarray(8, 12).toString('latin1') === 'WEBP') return 'image/webp';
   return null;
+}
+
+/** B5: a season is complete. Long ones get shorter synopses until the answer fits, and only then fewer episodes. */
+export function fitEpisodes(list, maxBytes, steps = [1000, 300, 120, 0]) {
+  let out = list;
+  for (const n of steps) {
+    out = list.map(e => ({ ...e, overview: str(e.overview, n) }));
+    if (Buffer.byteLength(JSON.stringify(out)) <= maxBytes) return out;
+  }
+  while (out.length && Buffer.byteLength(JSON.stringify(out)) > maxBytes) out = out.slice(0, Math.floor(out.length * 0.9));
+  return out;
 }
 
 /** Normalizes a search query: NFC, control characters removed, whitespace collapsed, bounded. */
@@ -234,7 +245,7 @@ export function createCatalogApi(o) {
     const id = Number(WORK_KEY.exec(key)[2]);
     const r = await swr(`season:${key}:${n}`, TTL.season, async () => {
       const s = mapSeason(id, await tmdb.season(id, n), '');
-      return { ...s, overview: str(s.overview, L.overview), episodes: s.episodes.slice(0, L.episodes).map(e => ({ ...e, overview: str(e.overview, L.episodeOverview), playable: false })) };
+      return { ...s, overview: str(s.overview, L.overview), episodes: fitEpisodes(s.episodes.slice(0, L.episodes).map(e => ({ ...e, overview: str(e.overview, L.episodeOverview), playable: false })), L.jsonBytes * 0.9) };
     });
     return { season: r.body, stale: r.stale };
   }

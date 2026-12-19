@@ -16,7 +16,8 @@ import { clock, homeModel, primaryAction, searchModel, nearestSurvivor, sourcesP
 import type { CatalogEntry } from '../catalog/unified';
 import type { WorkKey } from '../identity/work-key';
 import type { CatalogService } from './catalog-service';
-import type { CatalogFeed } from './catalog-feed';
+import type { ScreenFeed } from '../content/packaged-catalog';
+import type { ProviderControl } from '../providers/provider-control';
 import { watchFor } from '../content/tmdb-part';
 import { secureRandomBytes } from '../util/secure-random';
 import { applyFilter, availabilityState, collectionMates, cycle, episodeNews, filterOptions, NO_FILTER, rowsFor, rowTitleKey, seasonOrder, upcomingDate, whatTonight, type BrowseFilter } from './browse';
@@ -35,6 +36,10 @@ import type { PinCheck } from '../profiles/pin';
 export const IME_DONE = 65376, IME_CANCEL = 65385;
 /** Titles added to "All titles" per press, and the most one screen shows. */
 export const GRID_PAGE = 60, GRID_MAX = 360;
+/** Rows built when Movies or Series opens; the rest are built one step ahead of the focus (B5: 26 rows took 1.5–3.3 s on the TV). */
+export const FIRST_ROWS = 5;
+/** Episodes shown at once; longer seasons get a row of ranges (a TMDB season can have hundreds). */
+export const EPISODE_PAGE = 50;
 export type Screen = 'home' | 'live' | 'guide' | 'sports' | 'movies' | 'series' | 'search' | 'watchlist' | 'apps' | 'profiles' | 'settings' | 'details' | 'sources';
 export type NavScreen = Exclude<Screen, 'details' | 'sources'>;
 export const NAV_SCREENS: readonly NavScreen[] = ['home', 'live', 'guide', 'sports', 'movies', 'series', 'search', 'watchlist', 'apps', 'profiles', 'settings'];
@@ -73,6 +78,8 @@ export interface AppServices {
   live?: LiveService | null;
   /** Result of applying the signed Manager lineup (roadmap 12b), shown in Settings → Sources. */
   lineup?: { status: string; sequence: number | null; channels: number; scheme: 'test-only' | 'ecdsa-p256-sha256' | null } | null;
+  /** Signed provider registry (providers/provider-control.ts), shown in Settings → Sources. */
+  providers?: Pick<ProviderControl, 'rows' | 'status' | 'sequence' | 'scheme'> | null;
   /** Sports Center feed (fixture until a licensed feed is chosen). Null: the Sports item stays disabled. */
   sports?: (() => SportsFeed) | null;
   /** The user's own sources (M5). Null when this build has no Source Manager. */
@@ -83,8 +90,10 @@ export interface AppServices {
   profiles?: ProfileService | null;
   /** Installed apps launcher (E6 LORI Home). Null without the application API. */
   apps?: AppsService | null;
-  /** Dynamic catalog metadata (catalog-feed). Null while the network gate is closed (DEC-24). */
-  feed?: CatalogFeed | null;
+  /** Catalog service origin whose image proxy may be shown besides package artwork. Absent: package artwork only. */
+  imageOrigin?: string | null;
+  /** Details, seasons and catalog search on demand: packaged files, the catalog service, or both. */
+  feed?: ScreenFeed | null;
   /** Dev builds with --provider-fixtures: the simulated-provider notice shown on Sources. */
   fixtureNotice?: string;
   /** W6: user add-ons (off by default; signed-control kill switch). */
@@ -123,7 +132,7 @@ export interface ScreenFrame {
 }
 
 export function createScreens(f: ScreenFrame, s: AppServices) {
-  let detailsSeason: number | null = null, searchSeq = 0, searchStale = false, nativeKeyboard = false, oskRows: string[][] = [], oskLast = 'osk-1-0', searchTimer: ReturnType<typeof setTimeout> | null = null;
+  let detailsSeason: number | null = null, episodeFrom = 0, searchSeq = 0, searchStale = false, nativeKeyboard = false, oskRows: string[][] = [], oskLast = 'osk-1-0', searchTimer: ReturnType<typeof setTimeout> | null = null;
   /** Multi-Watch pinned channel ids for the active profile (loaded on every render). */
   let quick: string[] = [];
   let screen: Screen = 'home', detailsKey: WorkKey | null = null, query = '', seq = 0, sourcesOpen = false;
@@ -138,13 +147,26 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   const clear = (node: HTMLElement) => { for (const child of [...node.children]) child.remove(); };
   const content = (id: string): FocusNode['element'] => () => document.getElementById(id);
 
+  /** Rows of the open screen that are not built yet, in order. Each step appends its elements and returns its focus rows. */
+  let pending: Array<() => string[][]> = [], shownRows: string[][] = [];
+  /** Builds the next step and extends the focus graph. Focus and scroll stay where they are. */
+  function grow(): boolean {
+    const next = pending.shift(); if (!next) return false;
+    shownRows.push(...next()); graph(shownRows, null); return true;
+  }
+  // A pointer or wheel can scroll without moving the focus.
+  f.main.addEventListener('scroll', () => { if (pending.length && f.main.scrollTop + 2 * f.main.clientHeight > f.main.scrollHeight) grow(); });
+  function growSoon(): void { const mine = seq; setTimeout(() => { if (mine === seq) grow(); }, 0); }
+
   function graph(rows: string[][], initial: string | null): { scope: string; start: string } {
     const scope = `screen-${screen}`, nav = navOf(screen), firstContent = rows[0]?.[0];
     const nodes = f.chrome(scope, firstContent, nav);
     const navId = `frame-nav-${nav}`;
     const cell = (r: number, c: number) => { const row = rows[r]; return row ? row[Math.min(c, row.length - 1)] : undefined; };
     rows.forEach((row, r) => row.forEach((id, c) => {
-      const up = (r ? cell(r - 1, c) : undefined) ?? 'frame-menu', down = cell(r + 1, c);
+      const up = (r ? cell(r - 1, c) : undefined) ?? 'frame-menu';
+      // Near the end of what is built: going down builds one more step (at once on the last row, ahead of time before it).
+      const down = pending.length && rows === shownRows && r >= rows.length - 2 ? () => { if (r >= rows.length - 1) grow(); else growSoon(); return cell(r + 1, c) ?? id; } : cell(r + 1, c);
       nodes.push({ id, region: 'content', element: content(id), neighbors: { left: c ? row[c - 1]! : navId, ...(row[c + 1] ? { right: row[c + 1]! } : {}), up, ...(down ? { down } : {}) } });
     }));
     if (screen === 'search' && !nativeKeyboard && oskRows.length > 1) linkSearchColumns(nodes, rows.slice(1 + oskRows.length));
@@ -169,10 +191,11 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       if (r === 0) for (const id of row) { const n = byId.get(id); if (n) n.neighbors = { ...n.neighbors, up: 'search-input' }; }
     });
   }
+  const imageAllowed = (u: string): boolean => LOCAL_IMAGE.test(u) || (!!s.imageOrigin && u.startsWith(`${s.imageOrigin}/v1/image/`) && /^w[0-9]{3}\/[A-Za-z0-9_-]{1,80}\.(jpg|jpeg|png|webp)$/.test(u.slice(s.imageOrigin.length + 10)));
   function cardEl(c: Card, id: string) {
     const b = btn(id, '', `card ${c.availability}`);
     const art = el('span', 'art', c.posterUrl ? '' : t('noArtwork')); art.setAttribute('aria-hidden', 'true');
-    if (c.posterUrl && LOCAL_IMAGE.test(c.posterUrl)) { const i = el('img', 'poster'); i.loading = 'lazy'; i.decoding = 'async'; i.src = c.posterUrl; i.alt = ''; art.append(i); }
+    if (c.posterUrl && imageAllowed(c.posterUrl)) { const i = el('img', 'poster'); i.loading = 'lazy'; i.decoding = 'async'; i.src = c.posterUrl; i.alt = ''; art.append(i); }
     b.append(art, el('span', 'card-title', c.title));
     if (c.badge) b.append(el('span', 'badge', c.badge));
     else if (c.availability === 'unavailable') b.append(el('span', 'badge muted', t('unavailable')));
@@ -218,6 +241,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     clear(f.container);
     f.showing(screen, navOf(screen));
     let rows: string[][] = [], initial: string | null = null;
+    pending = []; shownRows = [];
     const active = s.profiles ? await s.profiles.active() : null, kids = !!active?.kids;
     if (mine !== seq) return;
     // Kids profiles fail closed (T05-01): only titles with an explicit kids-safe certification. The
@@ -261,10 +285,11 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       const allowed = new Set(list.map(e => e.workKey)), discovery = rowsFor(s.catalog.discovery, kind);
       if (discovery.length) f.container.append(el('p', 'muted discover-note', t('discoverNote')));
       let shown = 0;
+      const steps: Array<() => string[][]> = [];
       for (const r of discovery) {
         const cards = r.keys.flatMap(k => { const e = s.catalog.get(k); return e && allowed.has(e.workKey) ? [plain(e)] : []; });
         const key = rowTitleKey(r.id), title = key ? t(key as MessageKey) : r.title ?? r.id;
-        if (cards.length) { rows.push(rail(title, cards, `disc-${r.id}`)); shown++; }
+        if (cards.length) { steps.push(() => [rail(title, cards, `disc-${r.id}`)]); shown++; }
       }
       // Streaming-service categories built on the TV from "where to watch" when the data has no service rows.
       if (!discovery.some(r => r.id.startsWith('service-'))) {
@@ -274,18 +299,37 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
           const l = byService.get(o.provider) ?? []; if (!l.includes(e)) l.push(e); byService.set(o.provider, l);
         }
         const services = [...byService].filter(([, l]) => l.length >= 2).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).slice(0, 6);
-        if (services.length) f.container.append(el('p', 'muted attribution', t('wtwAttribution')));
-        services.forEach(([name, l], i) => { rows.push(rail(name, l.slice(0, 20).map(plain), `svc-${screen}-${i}`)); shown++; });
+        services.forEach(([name, l], i) => { steps.push(() => { if (!i) f.container.append(el('p', 'muted attribution', t('wtwAttribution'))); return [rail(name, l.slice(0, 20).map(plain), `svc-${which}-${i}`)]; }); shown++; });
       } else f.container.append(el('p', 'muted attribution', t('wtwAttribution')));
       if (!all.length) f.container.append(el('p', 'empty', t('emptyLibrary')));
       else if (!list.length) f.container.append(el('p', 'empty', t('filterEmpty')));
-      else if (shown) f.container.append(el('h2', '', t('allTitles')));
-      const visible = Math.min(list.length, gridShown[which]);
-      rows.push(...grid(list.slice(0, visible).map(plain), `grid-${screen}`));
-      if (list.length > visible) {
+      // "All titles": the grid grows two lines at a time; "Show more" adds a page to the same grid, so nothing is rebuilt.
+      const box = el('div', 'grid'), step = 12;
+      const gridSteps = (from: number, to: number): Array<() => string[][]> => {
+        const out: Array<() => string[][]> = [];
+        for (let a = from; a < to; a += step) out.push(() => {
+          if (!a) { if (shown) f.container.append(el('h2', '', t('allTitles'))); f.container.append(box); }
+          const ids: string[][] = [];
+          list.slice(a, Math.min(to, a + step)).forEach((e, i) => { const id = `grid-${which}-${a + i}`; box.append(cardEl(plain(e), id)); (ids[Math.floor(i / 6)] ??= []).push(id); });
+          return ids;
+        });
+        if (to < list.length) out.push(() => more(to));
+        return out;
+      };
+      const more = (visible: number): string[][] => {
         const note = el('p', 'muted', format(f.locale(), visible < GRID_MAX ? 'gridShown' : 'gridLimit', String(visible), String(list.length))); f.container.append(note);
-        if (visible < GRID_MAX) { const b = btn(`grid-more-${which}`, t('gridMore'), 'chip'); b.addEventListener('click', () => { gridShown[which] = Math.min(GRID_MAX, visible + GRID_PAGE); void render(`grid-${which}-${visible}`, true); }); f.container.append(b); rows.push([b.id]); }
-      }
+        if (visible >= GRID_MAX) return [];
+        const b = btn(`grid-more-${which}`, t('gridMore'), 'chip');
+        b.addEventListener('click', () => {
+          const to = Math.min(list.length, GRID_MAX, visible + GRID_PAGE); gridShown[which] = to;
+          note.remove(); b.remove(); shownRows.pop(); pending.push(...gridSteps(visible, to)); grow(); f.focus.focus(`grid-${which}-${visible}`);
+        });
+        f.container.append(b); return [[b.id]];
+      };
+      steps.push(...gridSteps(0, Math.min(list.length, gridShown[which])));
+      shownRows = rows; pending = steps;
+      // Enough for the first view, plus everything up to the card the viewer comes back to.
+      while (pending.length && (rows.length < FIRST_ROWS || (preferred && !document.getElementById(preferred)))) rows.push(...pending.shift()!());
       initial = rows[1]?.[0] ?? null;
     } else if (screen === 'watchlist') {
       const list = watchlist.flatMap(w => { const e = s.catalog.get(w.workKey); return e ? [plain(e)] : []; });
@@ -450,7 +494,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   /** A4: the add-on disclosure was acknowledged once on this screen visit (the next press turns add-ons on). */
   let addonDisclosureShown = false;
   const sportsState: { tab: SportsTab; sport: string | null } = { tab: 'live', sport: null };
-  const connectKey: Record<ConnectStatus, MessageKey> = { disabled: 'srcDisabled', 'credential-missing': 'srcCredentialMissing', 'not-in-build': 'srcNotInBuild', 'needs-approval': 'srcNeedsApproval', 'needs-sign-in': 'srcNeedsSignIn', ready: 'srcReady', connected: 'srcConnected', failed: 'srcFailed' };
+  const connectKey: Record<ConnectStatus, MessageKey> = { disabled: 'srcDisabled', 'credential-missing': 'srcCredentialMissing', 'not-in-build': 'srcNotInBuild', 'needs-approval': 'srcNeedsApproval', 'needs-sign-in': 'srcNeedsSignIn', ready: 'srcReady', connected: 'srcConnected', failed: 'srcFailed', 'blocked-by-registry': 'srcRegistryBlocked' };
   const statusKey: Record<SourceStatus, MessageKey> = { 'waiting-network': 'srcWaitingNetwork', disabled: 'srcDisabled', 'credential-missing': 'srcCredentialMissing', ready: 'srcReady' };
   const errorKey = (e: AddError): MessageKey => ({ NAME: 'srcErrName', URL_INVALID: 'srcErrUrl', HTTPS_REQUIRED: 'srcErrSecure', CREDENTIALS_IN_URL: 'srcErrUserinfo', PATH_NOT_ALLOWED: 'srcErrServer', QUERY_NOT_ALLOWED: 'srcErrServer', CREDENTIAL_CHARSET: 'srcErrCharset', LIMIT: 'srcErrLimit', DUPLICATE: 'srcErrDuplicate' } as const)[e];
   const shown = (d: string) => { try { return decodeURI(d); } catch { return d; } };
@@ -476,6 +520,12 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     if (s.lineup && s.lineup.status !== 'none') {
       const L = s.lineup, row = el('p', 'source-row', L.status === 'applied' ? `${t('liveLineup')} · ${format(f.locale(), 'lineupApplied', String(L.sequence), String(L.channels))}${L.scheme === 'test-only' ? ` · ${t('lineupTestSigned')}` : ''}` : `${t('liveLineup')} · ${t('lineupNotApplied')}`);
       row.id = 'source-lineup'; built.append(row);
+    }
+    if (s.providers?.sequence) {
+      const P = s.providers, head = el('p', 'source-row', `${t('providers')} · ${format(f.locale(), 'providersVersion', String(P.sequence))}${P.scheme === 'test-only' ? ` · ${t('lineupTestSigned')}` : ''}${P.status.startsWith('rejected') ? ` · ${t('providersRejected')}` : ''}`);
+      head.id = 'source-providers'; built.append(head);
+      const words = { run: 'providerRun', disabled: 'srcRegistryBlocked', revoked: 'providerRevoked', 'not-in-build': 'srcNotInBuild' } as const;
+      for (const p of P.rows()) built.append(el('p', 'source-row muted', `${p.name} · ${t(words[p.decision])}`));
     }
     f.container.append(built);
     if (!list.length) f.container.append(el('p', 'empty', t('srcNone')));
@@ -693,8 +743,8 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     const x = s.catalog.extras(e.workKey);
     const wrap = el('section', 'details'), art = el('div', 'details-art', e.posterUrl ? '' : t('noArtwork')), body = el('div', 'details-body');
     art.setAttribute('aria-hidden', 'true');
-    if (e.posterUrl && LOCAL_IMAGE.test(e.posterUrl)) { const i = el('img', 'poster'); i.src = e.posterUrl; i.alt = ''; art.append(i); }
-    if (x?.backdropUrl && LOCAL_IMAGE.test(x.backdropUrl)) { const b = el('img', 'details-backdrop'); b.src = x.backdropUrl; b.alt = ''; b.setAttribute('aria-hidden', 'true'); f.container.append(b); }
+    if (e.posterUrl && imageAllowed(e.posterUrl)) { const i = el('img', 'poster'); i.src = e.posterUrl; i.alt = ''; art.append(i); }
+    if (x?.backdropUrl && imageAllowed(x.backdropUrl)) { const b = el('img', 'details-backdrop'); b.src = x.backdropUrl; b.alt = ''; b.setAttribute('aria-hidden', 'true'); f.container.append(b); }
     wrap.append(art, body); f.container.append(wrap);
     body.append(el('h2', 'details-title', e.title));
     const meta = [e.year, x?.certification?.rating, x?.runtimeMin ? `${x.runtimeMin} min` : null, ...e.genres, e.rating ? `★ ${e.rating.value.toFixed(1)}` : null].filter(Boolean).join(' · ');
@@ -798,14 +848,25 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       const ordered = seasonOrder(x.seasons), chosen = ordered.find(z => z.number === detailsSeason) ?? ordered[0]!;
       for (const z of ordered) {
         const b = btn(`season-${z.number}`, z.number === 0 ? t('specials') : z.name || format(f.locale(), 'seasonN', String(z.number)), z === chosen ? 'chip selected' : 'chip');
-        b.addEventListener('click', async () => { detailsSeason = z.number; const key = e.workKey; if (s.feed && !z.episodes.length) await s.feed.season(key, z.number); if (screen === 'details' && detailsKey === key && detailsSeason === z.number) void render(b.id, true); });
+        b.addEventListener('click', async () => { detailsSeason = z.number; episodeFrom = 0; const key = e.workKey; if (s.feed && !z.episodes.length) await s.feed.season(key, z.number); if (screen === 'details' && detailsKey === key && detailsSeason === z.number) void render(b.id, true); });
         bar.append(b); seasonsRow.push(b.id);
       }
       body.append(bar); rows.push(seasonsRow);
       // Episodes are focusable rows so the remote can scroll through them. Information only, unless the owner's
       // sources can be asked: then OK looks for a source for exactly this episode (B1 ids) and plays it if found.
       const list = el('ol', 'episodes'), series = /^s:tmdb:([1-9][0-9]{0,9})$/.exec(e.workKey)?.[1];
-      for (const ep of chosen.episodes) {
+      // A long season is paged: one range of episodes on screen, every range one press away.
+      if (episodeFrom >= chosen.episodes.length) episodeFrom = 0;
+      if (chosen.episodes.length > EPISODE_PAGE) {
+        const ranges = el('div', 'chips episode-ranges'), ids: string[] = [];
+        for (let a = 0; a < chosen.episodes.length; a += EPISODE_PAGE) {
+          const part = chosen.episodes.slice(a, a + EPISODE_PAGE), b = btn(`episodes-${a}`, `${part[0]!.number}–${part[part.length - 1]!.number}`, a === episodeFrom ? 'chip selected' : 'chip');
+          b.setAttribute('aria-pressed', String(a === episodeFrom)); b.addEventListener('click', () => { episodeFrom = a; void render(b.id, true); });
+          ranges.append(b); ids.push(b.id);
+        }
+        body.append(ranges); rows.push(ids);
+      }
+      for (const ep of chosen.episodes.slice(episodeFrom, episodeFrom + EPISODE_PAGE)) {
         const item = el('li'), li = btn(`episode-${ep.number}`, '', 'episode'); item.append(li); rows.push([li.id]);
         li.append(el('span', 'episode-title', `${ep.number}. ${ep.title}`), el('span', 'meta', [ep.airDate, ep.runtimeMin ? `${ep.runtimeMin} min` : null].filter(Boolean).join(' · ')));
         if (ep.overview) li.append(el('span', 'desc', ep.overview));
@@ -896,7 +957,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       f.container.append(input, back, results);
     } else { const layout = el('div', 'search-layout'); layout.append(keyboard!, results); f.container.append(input, layout); }
     // Requirement 3B-1: the local cache is not the searchable catalog. Without the catalog service, say what is searched.
-    if (!s.feed) f.container.append(el('p', 'muted search-scope', t('searchLocalOnly')));
+    if (!s.feed || s.feed.remote === false) f.container.append(el('p', 'muted search-scope', t('searchLocalOnly')));
     searchSeq++; if (searchTimer !== null) { clearTimeout(searchTimer); searchTimer = null; }
     const rows = await searchResults(results, () => mine === seq);
     remoteSearch();
@@ -982,7 +1043,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
    */
   function remoteSearch(): void {
     const q = query, screenSeq = seq;
-    if (!s.feed || !normalizedQuery(q) || screen !== 'search') return;
+    if (!s.feed || s.feed.remote === false || !normalizedQuery(q) || screen !== 'search') return;
     void s.feed.search(q).then(changed => {
       if (!changed || q !== query || screenSeq !== seq || screen !== 'search') return;
       if (document.getElementById('search-results')?.contains(document.activeElement)) { searchStale = true; return; }
@@ -1004,18 +1065,25 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   }
 
 
+  /** Details and the first season's episodes, read before the single render of the Details screen. */
+  async function openDetails(key: WorkKey): Promise<void> {
+    if (!s.feed) return;
+    await s.feed.details(key);
+    const ordered = seasonOrder(s.catalog.extras(key)?.seasons ?? []), first = ordered.find(z => z.number === detailsSeason) ?? ordered[0];
+    if (first && !first.episodes.length && first.episodeCount) await s.feed.season(key, first.number);
+  }
   async function go(next: Screen, key: WorkKey | null = null): Promise<void> {
     closeSources();
     f.status('');
     if (next === 'details' || next === 'sources') {
       const from = navOf(screen);
       if (!f.navigation.push({ screen: next, focus: null, state: { workKey: key, from } }, { screen, focus: f.focus.capture(), state: { workKey: detailsKey, from: navOf(screen) } })) return;
-      detailsKey = key; detailsSeason = null; pendingRemove = null; gate = null;
+      detailsKey = key; detailsSeason = null; episodeFrom = 0; pendingRemove = null; gate = null;
     } else { f.navigation.resetTo({ screen: next, focus: null, state: {} }); detailsKey = null; gate = null; pendingRemove = null; appsState.editing = false; appsState.selected = null; }
     if (next !== 'sources') { signInAbort?.abort(); signInAbort = null; addonDisclosureShown = false; }
     screen = next;
     // Dynamic details (bounded by the feed timeout) before the first render, so the screen is built once.
-    if (next === 'details' && key && s.feed) { const mine = seq; await s.feed.details(key); if (mine !== seq || detailsKey !== key) return; }
+    if (next === 'details' && key && s.feed) { const mine = seq; await openDetails(key); if (mine !== seq || detailsKey !== key) return; }
     await render();
   }
 
@@ -1023,6 +1091,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   async function restore(entry: NavigationEntry): Promise<void> {
     const prevScreen = screen, prevKey = detailsKey, origin = entry.focus?.node ?? null;
     screen = entry.screen as Screen; detailsKey = (entry.state.workKey as WorkKey | null) ?? null;
+    if (screen === 'details' && detailsKey && s.feed) { const key = detailsKey, mine = seq; await openDetails(key); if (mine !== seq || detailsKey !== key) return; }
     let preferred = origin;
     if (prevScreen === 'details' && screen === 'watchlist' && prevKey && origin && !(await s.stores.watchlist.has(s.profileId(), prevKey))) {
       const left = (await s.stores.watchlist.all(s.profileId())).length, old = Array.from({ length: left + 1 }, (_, j) => `grid-watchlist-${j}`);
@@ -1050,6 +1119,8 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     /** Re-render in place (language change, playback finished) keeping focus and scroll. */
     refresh: (preferred?: string | null) => render(preferred ?? (document.activeElement as HTMLElement | null)?.id ?? null, true),
     screen: () => screen,
+    /** Builds every remaining row of the open screen (Dev test tools read whole lists). */
+    buildAll: () => { while (grow()) { /* next step */ } },
     nav: () => navOf(screen),
   };
 }

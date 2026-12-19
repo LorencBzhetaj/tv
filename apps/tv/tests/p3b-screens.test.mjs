@@ -92,12 +92,40 @@ test('B4 regression: a screen the size of the real publication (26 rows of 20, 5
   const at = () => app.document.activeElement?.id ?? '';
   assert.equal(at(), 'disc-genre-movies-1-0', 'focus enters the content, not the Menu button');
   const key = (k, code) => { app.document.activeElement.fire('keydown', { key: k, keyCode: code }); app.document.activeElement.fire('keyup', { key: k, keyCode: code }); app.tick(400); };
+  const rails = () => app.document.body.querySelectorAll('section').filter(x => x.className === 'rail').length;
+  assert.ok(rails() <= 6, `only the first rows are built (${rails()})`);
+  assert.equal(gridTitles(app).length, 0, 'the grid is built when the focus comes near');
   key('ArrowDown', 40); assert.equal(at(), 'disc-genre-movies-2-0');
   key('ArrowRight', 39); assert.equal(at(), 'disc-genre-movies-2-1');
+  // Fast presses: every press moves, rows are built ahead, and no row is skipped.
+  for (let r = 3; r <= 26; r++) { key('ArrowDown', 40); assert.equal(at(), `disc-genre-movies-${r}-1`); }
+  key('ArrowDown', 40); assert.equal(at(), 'grid-movies-1');
+  for (let r = 1; r < 10; r++) { key('ArrowDown', 40); assert.equal(at(), `grid-movies-${r * 6 + 1}`); }
+  key('ArrowDown', 40); assert.equal(at(), 'grid-more-movies'); await settle(60);
   assert.equal(gridTitles(app).length, 60, 'the grid is paged');
-  app.get('grid-more-movies').fire('click'); await settle(60);
-  assert.equal(gridTitles(app).length, 120); assert.equal(at(), 'grid-movies-60', 'focus continues at the first new title');
-  for (let i = 0; i < 6 && app.get('grid-more-movies'); i++) { app.get('grid-more-movies').fire('click'); await settle(60); }
-  assert.equal(gridTitles(app).length, 360, 'bounded'); assert.match(text(app), /360 of 501 titles shown|360 of 50\d titles shown/);
+  key('ArrowUp', 38); assert.match(at(), /^grid-movies-5[4-9]$/, 'and back up'); key('ArrowDown', 40);
+  const press = async () => { app.get('grid-more-movies').fire('click'); await settle(60); };
+  await press(); assert.equal(at(), 'grid-movies-60', 'focus continues at the first new title');
+  const toEnd = async () => { for (let n = 0; n < 80 && !app.get('grid-more-movies') && /^grid-movies-/.test(at()); n++) { const was = at(); key('ArrowDown', 40); await settle(3); if (at() === was) break; } };
+  await toEnd(); assert.equal(gridTitles(app).length, 120);
+  for (let n = 0; n < 8 && app.get('grid-more-movies'); n++) { await press(); await toEnd(); }
+  assert.equal(gridTitles(app).length, 360, 'bounded'); assert.match(text(app), /360 of 50\d titles shown/);
   assert.ok(/^grid-movies-/.test(at()), 'still navigable at the largest page');
+  // Coming back from Details: everything up to the card is built again and the card has the focus.
+  const last = at(); app.get(last).fire('click'); await settle(60);
+  assert.ok(app.get('details-watchlist')); app.document.activeElement.fire('keydown', { key: 'Escape' }); app.tick(1000); await settle(60);
+  assert.equal(at(), last);
+});
+
+test('B5: a season of hundreds of episodes is shown in ranges; every episode is reachable', async () => {
+  const app = await boot(undefined, out, { window: { __large: true } }); await settle();
+  app.get('frame-nav-series').fire('click'); await settle(60);
+  buttons(app).find(b => /^grid-series-/.test(b.id) && b.querySelectorAll('span').some(x => x.textContent === 'Long Show')).fire('click'); await settle(60);
+  const rows = () => buttons(app).filter(x => /^episode-/.test(x.id ?? '')).map(x => x.id);
+  assert.equal(rows().length, 50); assert.equal(rows()[0], 'episode-1');
+  const ranges = buttons(app).filter(b => /^episodes-/.test(b.id)).map(b => b.textContent);
+  assert.equal(ranges.length, 25); assert.equal(ranges[0], '1–50'); assert.equal(ranges.at(-1), '1201–1234');
+  app.get('episodes-1200').fire('click'); await settle(60);
+  assert.deepEqual([rows()[0], rows().at(-1), rows().length], ['episode-1201', 'episode-1234', 34]);
+  assert.equal(app.document.activeElement.id, 'episodes-1200', 'focus stays on the range');
 });

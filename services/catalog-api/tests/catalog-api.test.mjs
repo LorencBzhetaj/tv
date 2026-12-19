@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createCatalogApi, clientLimiter, normalizeQuery, ADDON_ID } from '../src/api.mjs';
+import { createCatalogApi, clientLimiter, fitEpisodes, normalizeQuery, ADDON_ID } from '../src/api.mjs';
 import { openBoundedCache } from '../src/bounded-cache.mjs';
 import { createSigner, loadSigner } from '../src/signer.mjs';
 import { serve, loadConfig } from '../src/server.mjs';
@@ -68,6 +68,14 @@ test('search: normalized, paginated, people and adult titles dropped; strict que
   assert.equal(normalizeQuery('a\u0000b'), 'a b');
 });
 
+test('long seasons: every episode stays while the answer fits; synopses shrink first', () => {
+  const list = Array.from({ length: 2868 }, (_, i) => ({ number: i + 1, title: `Episode ${i + 1}`, overview: 'o'.repeat(900) }));
+  const out = fitEpisodes(list, 460 * 1024);
+  assert.equal(out.length, 2868); assert.ok(Buffer.byteLength(JSON.stringify(out)) <= 460 * 1024);
+  assert.equal(fitEpisodes(list.slice(0, 20), 460 * 1024)[0].overview.length, 900);
+  assert.ok(Buffer.byteLength(JSON.stringify(fitEpisodes(list, 10 * 1024))) <= 10 * 1024);
+});
+
 test('details on demand: movie, series, season (bounded episodes); 404; revoked titles hidden everywhere', async () => {
   const { get } = await setup({ revoked: ['m:tmdb:1101', 's:tmdb:42'] });
   const m = await get('/v1/title/m:tmdb:7');
@@ -79,7 +87,7 @@ test('details on demand: movie, series, season (bounded episodes); 404; revoked 
   assert.deepEqual(s.json.work.seasons.map(x => [x.number, x.posterUrl]), [[0, null], [1, 'w342/s1.jpg']]);
   const season = await get('/v1/title/s:tmdb:5/season/1');
   assert.deepEqual(season.json.season.episodes.map(e => [e.workKey, e.stillUrl, e.playable, e.overview.length]), [['e:tmdb:5:1:1', 'w300/e0.jpg', false, 1000], ['e:tmdb:5:1:2', 'w300/e1.jpg', false, 1000]]);
-  assert.equal((await get('/v1/title/s:tmdb:5/season/9')).json.season.episodes.length, 100, 'episodes capped');
+  assert.equal((await get('/v1/title/s:tmdb:5/season/9')).json.season.episodes.length, 150, 'a season is complete (B5)');
   assert.equal((await get('/v1/title/m:tmdb:404')).status, 404);
   assert.equal((await get('/v1/title/s:tmdb:42')).status, 410);
   assert.equal((await get('/v1/title/m:tmdb:7/season/1')).status, 404, 'seasons only for series');

@@ -2,7 +2,8 @@
 // stage only: no packaging, signing, install or launch. Production (Build/package) is untouched.
 //   node scripts/build-dev-stage.mjs            build Build/dev and verify it
 //   node scripts/build-dev-stage.mjs --serve    also serve it on 127.0.0.1:4176 for browser checks
-//   node scripts/build-dev-stage.mjs --tmdb [dir] also package TMDB metadata + artwork published outside the repo
+//   node scripts/build-dev-stage.mjs --net-profile <file> --catalog [dir]
+//                                               also package the starter catalog (catalog-pack.mjs output: data/*.json and
 //                                               (default %USERPROFILE%.loricatalog-out	mdb). Metadata only; the TV
 //                                               never contacts TMDB, images are served from the package.
 // Network: CSP connect-src 'none'; media-src 'self' (packaged clip only); no <access>, no internet
@@ -59,6 +60,27 @@ async function bundledLineup() {
   } finally { await fs.rm(tmp, { recursive: true, force: true }); }
 }
 
+/** Dev provider registry (Manager export format), TEST-ONLY signature; --registry <file> names another export. */
+export const DEFAULT_REGISTRY = path.join(root, 'publisher/registry/dev-registry.json');
+async function bundledRegistry(file) {
+  const lib = await build({ entryPoints: [path.join(root, 'src/providers/provider-control.ts')], bundle: true, platform: 'node', format: 'esm', target: 'node24', write: false });
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'lori-dev-registry-'));
+  try {
+    const out = path.join(tmp, 'r.mjs'); await fs.writeFile(out, lib.outputFiles[0].contents);
+    const { buildRegistryPublication } = await import(pathToFileURL(out).href);
+    const hash = t => crypto.createHash('sha256').update(t, 'utf8').digest('hex');
+    return Object.fromEntries(buildRegistryPublication(await fs.readFile(file, 'utf8'), { generatedAt: GENERATED_AT, sha256: hash, sign: p => ({ scheme: 'test-only', keyId: 'test:unsigned-stub', value: 'TEST-NOT-A-SIGNATURE:' + hash(p) }) }));
+  } finally { await fs.rm(tmp, { recursive: true, force: true }); }
+}
+
+/** Catalog service of a PC preview: only this preview's own loopback origin, which serve() forwards to the local API. */
+export const PREVIEW_ORIGIN = 'http://127.0.0.1:4176';
+function previewService(v) {
+  if (!v) return null;
+  if (v.origin !== PREVIEW_ORIGIN || typeof v.keyId !== 'string' || v.publicJwk?.kty !== 'EC' || 'd' in v.publicJwk) throw new Error('The catalog service is for the loopback preview only (public key, no private part).');
+  return { origin: v.origin, keyId: v.keyId, publicJwk: v.publicJwk };
+}
+
 /** LORI Remote relay origin for a dev build (env LORI_REMOTE_RELAY); empty by default. Only https, or
  *  plain http on loopback. It does NOT open the network gate: CSP stays connect-src 'none' (DEC-24). */
 export function remoteRelayOrigin(value = process.env.LORI_REMOTE_RELAY ?? '') {
@@ -76,7 +98,17 @@ const TMDB_LOGO = 'media/tmdb/logo.svg';
 /** Record of the network profile used by the current stage (absent = offline Dev policy). */
 export const netProfileRecord = path.join(root, 'Build', 'dev-net-profile.json');
 const devNet = profile => devNetworkConfig(profile ? parseNetProfile(profile) : null, { csp: DEV_CSP, privileges: DEV_PRIVILEGES });
-export const DEFAULT_TMDB_DIR = path.join(os.homedir(), '.lori', 'catalog-out', 'tmdb');
+export const DEFAULT_CATALOG_DIR = path.join(os.homedir(), '.lori', 'catalog-out', 'packed');
+/** Starter catalog files (the publisher (pack.mjs)). */
+export const CATALOG_DATA = /^data\/(index|titles\/[0-9]{1,3}|seasons\/[1-9][0-9]{0,9}-[0-9]{1,3})\.json$/;
+/** Reads the packed catalog's file list: data files plus the artwork the index and the titles refer to. */
+async function packedCatalog(dir) {
+  const names = (await fs.readdir(path.join(dir, 'data'), { recursive: true, withFileTypes: true })).filter(e => e.isFile()).map(e => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join('/')).sort();
+  if (!names.includes('data/index.json') || names.some(n => !CATALOG_DATA.test(n))) throw new Error('Not a packed catalog (run catalog-pack.mjs).');
+  const images = new Set();
+  for (const n of names) if (!n.startsWith('data/seasons/')) for (const m of (await fs.readFile(path.join(dir, n), 'utf8')).matchAll(/"(media\/tmdb\/[^"]+)"/g)) { if (!TMDB_IMAGE.test(m[1])) throw new Error(`Unexpected artwork name in ${n}`); images.add(m[1]); }
+  return { data: names, images: [...images].sort() };
+}
 
 export async function buildDevStage(o = {}) {
   const outputRoot = path.join(root, 'Build');
@@ -90,19 +122,22 @@ export async function buildDevStage(o = {}) {
   // --provider-fixtures (SIMULATED providers inside the app) needs add-ons allowed by the control to exercise them.
   const catalog = await bundledCatalog(o.seed ?? DEFAULT_SEED, o.userAddons === true || o.providerFixtures === true);
   const lineup = await bundledLineup();
-  let tmdb = null, tmdbImages = [];
-  if (o.tmdbDir) {
-    tmdb = JSON.parse(await fs.readFile(path.join(o.tmdbDir, 'tmdb.json'), 'utf8'));
-    const refs = new Set((tmdb.works ?? []).flatMap(w => [w.posterUrl, w.backdropUrl]).filter(u => typeof u === 'string' && TMDB_IMAGE.test(u)));
-    tmdbImages = [...refs].sort();
-  }
+  const registry = await bundledRegistry(o.registry ?? DEFAULT_REGISTRY), service = previewService(o.catalogService);
+  // The app reads the catalog files with fetch, which the offline policy (connect-src 'none') refuses: no exception is made.
+  if ((o.catalogDir || service) && !net.networked) throw new Error('A packaged catalog needs a network profile (--net-profile): the offline Dev policy has no connect-src.');
+  const packed = o.catalogDir ? await packedCatalog(o.catalogDir) : null;
   // Built beside the stage, then swapped in: readers (parallel tests) never see a half-written stage.
   const next = `${devStage}.next`;
   await fs.rm(next, { recursive: true, force: true });
   await fs.mkdir(path.join(next, 'assets'), { recursive: true }); await fs.mkdir(path.join(next, 'media'));
   await build({ entryPoints: [path.join(root, 'src', 'main-dev.ts')], outfile: path.join(next, 'app.js'), bundle: true, format: 'iife', platform: 'browser', target: 'chrome130', minify: true, sourcemap: false, legalComments: 'none',
-    define: { __LORI_BUNDLED_CATALOG__: JSON.stringify(JSON.stringify(catalog)), __LORI_BUNDLED_LINEUP__: JSON.stringify(JSON.stringify(lineup)), __LORI_TMDB__: JSON.stringify(JSON.stringify(tmdb)), __LORI_REMOTE_RELAY__: JSON.stringify(remoteRelayOrigin()), __LORI_NETWORKED__: JSON.stringify(net.networked), __LORI_MEDIA_ORIGINS__: JSON.stringify(JSON.stringify(net.mediaOrigins)), __LORI_API_ORIGINS__: JSON.stringify(JSON.stringify(net.apiOrigins)), __LORI_PROVIDER_FIXTURES__: JSON.stringify(o.providerFixtures ? await fs.readFile(path.join(root, 'tests/fixtures/providers.json'), 'utf8') : 'null') } });
-  if (tmdb) { await fs.mkdir(path.join(next, 'media', 'tmdb')); await fs.copyFile(path.join(root, 'assets/tmdb-logo.svg'), path.join(next, TMDB_LOGO)); for (const rel of tmdbImages) await fs.copyFile(path.join(o.tmdbDir, 'images', path.basename(rel)), path.join(next, rel)); }
+    define: { __LORI_BUNDLED_CATALOG__: JSON.stringify(JSON.stringify(catalog)), __LORI_BUNDLED_LINEUP__: JSON.stringify(JSON.stringify(lineup)), __LORI_PACKAGED_CATALOG__: JSON.stringify(!!packed), __LORI_BUNDLED_REGISTRY__: JSON.stringify(JSON.stringify(registry)), __LORI_CATALOG_SERVICE__: JSON.stringify(service), __LORI_REMOTE_RELAY__: JSON.stringify(remoteRelayOrigin()), __LORI_NETWORKED__: JSON.stringify(net.networked), __LORI_MEDIA_ORIGINS__: JSON.stringify(JSON.stringify(net.mediaOrigins)), __LORI_API_ORIGINS__: JSON.stringify(JSON.stringify(net.apiOrigins)), __LORI_PROVIDER_FIXTURES__: JSON.stringify(o.providerFixtures ? await fs.readFile(path.join(root, 'tests/fixtures/providers.json'), 'utf8') : 'null') } });
+  if (packed) {
+    for (const d of ['media/tmdb', 'data/titles', 'data/seasons']) await fs.mkdir(path.join(next, d), { recursive: true });
+    await fs.copyFile(path.join(root, 'assets/tmdb-logo.svg'), path.join(next, TMDB_LOGO));
+    for (const rel of packed.data) await fs.copyFile(path.join(o.catalogDir, rel), path.join(next, rel));
+    for (const rel of packed.images) await fs.copyFile(path.join(o.catalogDir, 'images', path.basename(rel)), path.join(next, rel));
+  }
   await fs.copyFile(path.join(root, 'src/boot.css'), path.join(next, 'boot.css'));
   await fs.copyFile(path.join(root, 'assets/icon.png'), path.join(next, 'assets/icon.png'));
   await fs.writeFile(path.join(next, 'media/lori-test-clip.mp4'), clip);
@@ -129,7 +164,7 @@ ${net.access.length ? accessXml(net.access) + '\n' : ''}${net.privileges.map(p =
 </widget>
 `);
   const hashes = {};
-  for (const name of [...devFiles, ...tmdbImages, ...(tmdb ? [TMDB_LOGO] : [])].sort()) hashes[name] = sha(await fs.readFile(path.join(next, name)));
+  for (const name of [...devFiles, ...(packed ? [...packed.data, ...packed.images, TMDB_LOGO] : [])].sort()) hashes[name] = sha(await fs.readFile(path.join(next, name)));
   await fs.rm(devStage, { recursive: true, force: true }); await fs.rename(next, devStage);
   await fs.writeFile(path.join(outputRoot, 'dev-inventory.json'), JSON.stringify(hashes, null, 2) + '\n');
   if (net.networked) await fs.writeFile(netProfileRecord, JSON.stringify(parseNetProfile(o.netProfile), null, 2) + '\n');
@@ -137,11 +172,11 @@ ${net.access.length ? accessXml(net.access) + '\n' : ''}${net.privileges.map(p =
   return verifyDevStage();
 }
 
-/** Files of the current stage: the fixed set plus any recorded TMDB artwork. */
+/** Files of the current stage: the fixed set plus any recorded catalog data and artwork. */
 export async function stageFiles() {
   const record = JSON.parse(await fs.readFile(path.join(root, 'Build', 'dev-inventory.json'), 'utf8'));
   const extra = Object.keys(record).filter(n => !devFiles.includes(n));
-  if (extra.some(n => n !== TMDB_LOGO && !TMDB_IMAGE.test(n))) throw new Error('Unexpected recorded dev files.');
+  if (extra.some(n => n !== TMDB_LOGO && !TMDB_IMAGE.test(n) && !CATALOG_DATA.test(n))) throw new Error('Unexpected recorded dev files.');
   return { record, files: [...devFiles, ...extra].sort() };
 }
 
@@ -166,15 +201,21 @@ export async function verifyDevStage() {
   return files;
 }
 
-function serve(port = 4176) {
-  const types = { '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.mp4': 'video/mp4', '.txt': 'text/plain', '.xml': 'application/xml' };
+async function serve(api = null, port = 4176) {
+  // Exactly the stage's own policy, so the preview refuses what the TV refuses.
+  const csp = /content="(default-src[^"]*)"/.exec(await fs.readFile(path.join(devStage, 'index.html'), 'utf8'))[1], allowed = new Set((await stageFiles()).files);
+  const types = { '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.mp4': 'video/mp4', '.txt': 'text/plain', '.xml': 'application/xml', '.json': 'application/json' };
   http.createServer(async (req, res) => {
     try {
+      if (api && req.url.startsWith('/v1/') && req.method === 'GET') {
+        const r = await fetch(api + req.url, { redirect: 'error' });
+        res.writeHead(r.status, { 'Content-Type': r.headers.get('content-type') ?? 'application/json' }).end(Buffer.from(await r.arrayBuffer())); return;
+      }
       const rel = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname).replace(/^\/+/, '') || 'index.html';
-      if (!(await stageFiles()).files.includes(rel)) { res.writeHead(404).end(); return; }
+      if (!allowed.has(rel)) { res.writeHead(404).end(); return; }
       const body = await fs.readFile(path.join(devStage, rel));
       const headers = { 'Content-Type': types[path.extname(rel)] ?? 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
-      if (rel === 'index.html') headers['Content-Security-Policy'] = DEV_CSP;
+      if (rel === 'index.html') headers['Content-Security-Policy'] = csp;
       const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
       if (range) {
         const startAt = range[1] ? Number(range[1]) : body.length - Number(range[2]), end = range[1] && range[2] ? Math.min(Number(range[2]), body.length - 1) : body.length - 1;
@@ -185,15 +226,19 @@ function serve(port = 4176) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const i = process.argv.indexOf('--tmdb'), next = process.argv[i + 1], n = process.argv.indexOf('--net-profile');
-  const options = i > 0 ? { tmdbDir: next && !next.startsWith('--') ? path.resolve(next) : DEFAULT_TMDB_DIR } : {};
+  const i = process.argv.indexOf('--catalog'), next = process.argv[i + 1], n = process.argv.indexOf('--net-profile');
+  const options = i > 0 ? { catalogDir: next && !next.startsWith('--') ? path.resolve(next) : DEFAULT_CATALOG_DIR } : {};
   // Only an OWNER-APPROVED origin list (net-profile.mjs); package-dev.mjs checks the WGT against that exact profile.
   if (n > 0) options.netProfile = await fs.readFile(path.resolve(process.argv[n + 1]), 'utf8');
   const sd = process.argv.indexOf('--seed'); if (sd > 0) options.seed = path.resolve(process.argv[sd + 1]);
+  const rg = process.argv.indexOf('--registry'); if (rg > 0) options.registry = path.resolve(process.argv[rg + 1]);
+  // PC preview only: { origin, keyId, publicJwk, api } of a catalog-api running on this computer.
+  const cs = process.argv.indexOf('--catalog-service'), svc = cs > 0 ? JSON.parse(await fs.readFile(path.resolve(process.argv[cs + 1]), 'utf8')) : null;
+  if (svc) { if (!process.argv.includes('--serve') || !/^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(svc.api)) throw new Error('--catalog-service needs --serve and a loopback api address.'); options.catalogService = svc; }
   if (process.argv.includes('--allow-user-addons')) options.userAddons = true;
   if (process.argv.includes('--provider-fixtures')) options.providerFixtures = true;
   const files = await buildDevStage(options);
   const net = options.netProfile ? `NETWORKED from the profile (${parseNetProfile(options.netProfile).origins.length} origins)` : "connect-src 'none', media-src 'self'";
   console.log(`PASS: LORI TV Dev stage (${files.length} files, ${DEV_ID}, ${net}). No package/sign/install.`);
-  if (process.argv.includes('--serve')) serve();
+  if (process.argv.includes('--serve')) await serve(svc?.api ?? null);
 }

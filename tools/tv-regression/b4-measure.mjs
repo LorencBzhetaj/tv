@@ -1,10 +1,9 @@
-// node b4-measure.mjs <port> <outDir> <label> [--cold] [--works N] [--slim] [--runs N]   (Package 3B / B4)
+// node b4-measure.mjs <port> <outDir> <label> [--cold] [--works N] [--runs N]   (Package 3B / B4, adapted to the B5 file catalog)
 // Measures LORI TV Dev on the TV over one persistent inspector connection.
 //   --cold      kill and relaunch the app (launch.sh path); without it the page is reloaded in the same process (warm)
 //   --works N   total titles: the packaged REAL titles, plus SYNTHETIC copies up to N. Synthetic titles exist only in
 //               this page's memory: the tool wraps JSON.parse before the app starts. Nothing is stored or packaged.
 //               Each one is titled "[SYNTHETIC n] ...", has no IMDb id and is in no row. N below the real count trims.
-//   --slim      drops packaged episode details (the proposed B5 index shape); the real package text is still loaded
 // Time spent building synthetic text is measured and subtracted (adjusted* fields). LORI_TV is never written out.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,9 +12,9 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), argv = process.argv.slice(2);
 const [port, outDir, label] = argv, opt = k => { const i = argv.indexOf(k); return i > 0 ? Number(argv[i + 1]) : null; };
-if (!port || !outDir || !label) { console.error('usage: b4-measure.mjs <port> <outDir> <label> [--cold] [--works N] [--slim] [--runs N]'); process.exit(64); }
-const cold = argv.includes('--cold'), works = opt('--works'), slim = argv.includes('--slim'), runs = opt('--runs') ?? 1;
-if (cold && (works || slim)) { console.error('a cold start runs the packaged catalog only'); process.exit(64); }
+if (!port || !outDir || !label) { console.error('usage: b4-measure.mjs <port> <outDir> <label> [--cold] [--works N] [--runs N]'); process.exit(64); }
+const cold = argv.includes('--cold'), works = opt('--works'), runs = opt('--runs') ?? 1;
+if (cold && works) { console.error('a cold start runs the packaged catalog only'); process.exit(64); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function attach() {
@@ -31,18 +30,17 @@ async function attach() {
   return { call, ev, close: () => ws.close() };
 }
 
-// Runs before the app's script. Records when boot becomes ready; optionally reshapes the packaged TMDB text.
+// Runs before the app's script. Records when boot becomes ready; optionally resizes the packaged catalog index.
 const hook = `(() => {
   const B = window.__b4 = { readyMs: null, synth: null };
   const look = () => { const n = document.getElementById('boot-status'); if (n && n.dataset.state === 'ready') { B.readyMs = performance.now(); return; } requestAnimationFrame(look); }; requestAnimationFrame(look);
-  const want = ${JSON.stringify(works)}, slim = ${slim}; if (!want && !slim) return;
+  const want = ${JSON.stringify(works)}; if (!want) return;
   const parse = JSON.parse;
   JSON.parse = function (s, r) {
-    if (typeof s !== 'string' || s.length < 100000 || !s.startsWith('{"schema":1,"source":"tmdb"')) return parse.call(JSON, s, r);
+    if (typeof s !== 'string' || s.length < 100000 || !s.startsWith('{"schema":2,"source":"tmdb"')) return parse.call(JSON, s, r);
     JSON.parse = parse; const t0 = performance.now(); let d = parse(s); const real = d.works.length;
-    if (slim) d.works = d.works.map(w => { const { seasonDetails, ...x } = w; return x; });
     const n = want || real, base = d.works; d.works = base.slice(0, n);
-    for (let i = 0; d.works.length < n; i++) { const w = base[i % base.length], id = 900000000 + i, k = w.workKey[0] + ':tmdb:' + id; d.works.push({ ...w, workKey: k, tmdb: id, imdb: null, collection: null, title: '[SYNTHETIC ' + (i + 1) + '] ' + w.title }); }
+    for (let i = 0; d.works.length < n; i++) { const w = base[i % base.length], id = 900000000 + i, k = w.workKey[0] + ':tmdb:' + id; d.works.push({ ...w, workKey: k, imdb: null, collection: null, title: '[SYNTHETIC ' + (i + 1) + '] ' + w.title }); }
     const text = JSON.stringify(d); d = null; const t1 = performance.now(), out = parse(text), t2 = performance.now();
     B.synth = { real: Math.min(real, n), synthetic: Math.max(0, n - real), chars: text.length, nativeParseMs: Math.round(t2 - t1), overheadMs: Math.round(t1 - t0) };
     return out;
@@ -62,12 +60,12 @@ const MEASURE = `(async () => {
   const steps = async plan => { const a = []; let moved = 0, late = 0; for (const k of plan) { const b = document.activeElement, t = performance.now(); key(...D[k]); await raf2(); a.push(performance.now() - t); if (document.activeElement !== b) moved++; if (inView().some(i => !i.complete)) late++; }
     a.sort((x, y) => x - y); return { n: a.length, median: Math.round(a[a.length >> 1]), p95: Math.round(a[Math.floor(a.length * .95)]), max: Math.round(a.at(-1)), moved, lateImages: late }; };
   const R = {}; const med = async f => { const x = []; for (let i = 0; i < 3; i++) { x.push(await f()); } x.sort((a, b) => a.ms - b.ms); return { ...x[1], all: x.map(y => y.ms) }; };
-  R.movies = await med(async () => { await nav('home', '[id^="rail-"]'); return nav('movies', '[id^="grid-movies-"]'); });
+  R.movies = await med(async () => { await nav('home', '[id^="rail-"]'); return nav('movies', '[id^="disc-"], [id^="grid-movies-"]'); });
   const first = q('[id^="disc-"]') || q('[id^="grid-movies-"]'); first.focus(); R.stepsMovies = await steps([...'rrrrrddddllddrrruudddddrrldddddddddddddddd']);
-  R.series = await med(async () => { await nav('home', '[id^="rail-"]'); return nav('series', '[id^="grid-series-"]'); });
+  R.series = await med(async () => { await nav('home', '[id^="rail-"]'); return nav('series', '[id^="disc-"], [id^="grid-series-"]'); });
   (q('[id^="disc-"]') || q('[id^="grid-series-"]')).focus(); R.stepsSeries = await steps([...'rrrrrddddllddrrruudddddrrldddddddddddddddd']);
   R.home = await med(async () => { await nav('settings', 'button, select'); return nav('home', '[id^="rail-"]'); });
-  const detail = async (sc, pre, title) => { await nav(sc, '[id^="' + pre + '"]'); const c = [...document.querySelectorAll('[id^="' + pre + '"]')].find(n => n.querySelector('.card-title') && n.querySelector('.card-title').textContent === title); return c ? open('details', () => c.click(), '#details-primary, #details-watchlist') : { ms: -1, missing: title }; };
+  const detail = async (sc, pre, title) => { await nav(sc, '.card'); window.__loriBench.buildAll(); await raf2(); const c = [...document.querySelectorAll('[id^="' + pre + '"]')].find(n => n.querySelector('.card-title') && n.querySelector('.card-title').textContent === title); return c ? open('details', () => c.click(), '#details-primary, #details-watchlist') : { ms: -1, missing: title }; };
   R.detailsFilm = await med(() => detail('movies', 'grid-movies-', 'Elephants Dream'));
   R.detailsSeries = await med(() => detail('series', 'grid-series-', 'One Piece'));
   await nav('search', '#search-input'); const inp = $('search-input'); R.search = {};
@@ -80,7 +78,7 @@ const READY = `(async () => { const at0 = performance.now(), already = document.
 
 async function connectWithin(ms) { const t = Date.now(); for (;;) { try { return await attach(); } catch (e) { if (Date.now() - t > ms) throw e; await sleep(60); } } }
 fs.mkdirSync(outDir, { recursive: true });
-const out = { label, mode: cold ? 'cold' : 'warm-reload', works, slim, at: new Date().toISOString(), runs: [] };
+const out = { label, mode: cold ? 'cold' : 'warm-reload', works, at: new Date().toISOString(), runs: [] };
 for (let i = 0; i < runs; i++) {
   let c, boot;
   if (cold) {

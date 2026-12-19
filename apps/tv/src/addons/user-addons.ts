@@ -19,7 +19,7 @@ import { parseWorkKey, type WorkKey } from '../identity/work-key';
 
 export const USER_ADDON_LIMIT = 10;
 export interface UserAddon { id: string; name: string; origin: string; credentialRef: string; enabled: boolean; addedAt: string }
-export type AddonStatus = 'off' | 'blocked-by-control' | 'disabled' | 'not-in-build' | 'needs-approval' | 'ready' | 'connected' | 'failed';
+export type AddonStatus = 'off' | 'blocked-by-control' | 'disabled' | 'not-in-build' | 'needs-approval' | 'ready' | 'connected' | 'failed' | 'blocked-by-registry';
 export type AddAddonError = 'URL_INVALID' | 'NOT_MANIFEST' | 'HTTPS_REQUIRED' | 'LIMIT' | 'DUPLICATE';
 const LIST = 'addons/list', SWITCH = 'addons/enabled', APPROVED = 'addons/approved';
 
@@ -52,6 +52,8 @@ export function createUserAddons(o: {
   buildOrigins: ReadonlySet<string>; mediaOrigins: ReadonlySet<string>;
   /** The signed control's switch, read each time (a newer control can turn every add-on off). */
   controlAllows: () => boolean;
+  /** Signed provider registry: true when this server's provider is switched off or revoked. Read each time. */
+  registryBlocks?: (origin: string) => boolean;
   imdbOf: (k: WorkKey) => string | null; now: () => string; randomBytes?: RandomBytes;
   /** 3B: viewer's subtitle language order, used to order the add-on's subtitle files. */
   subtitlePriority?: () => readonly string[];
@@ -69,6 +71,7 @@ export function createUserAddons(o: {
     if (!switchedOn) return 'off';
     if (!a.enabled) return 'disabled';
     if (!o.buildOrigins.has(a.origin)) return 'not-in-build';
+    if (o.registryBlocks?.(a.origin)) return 'blocked-by-registry';
     if (!(await approvals()).has(`${a.id} ${a.origin}`)) return 'needs-approval';
     if (registered.has(a.id)) return 'connected';
     return failures.has(a.id) ? 'failed' : 'ready';
@@ -86,7 +89,7 @@ export function createUserAddons(o: {
       formats: ['mp4', 'hls'], auth: 'none', idTriggers: ['imdb', 'tmdb', 'provider'], /* asked for any title; answers only when LORI knows its IMDb id */ origins: { api: [a.origin], media: [...o.mediaOrigins].sort(), artwork: [], subtitles: [...o.mediaOrigins].sort() } };
     const label = `${manifest.name} (${new URL(a.origin).host})`;
     const resolve = async (k: WorkKey): Promise<Candidate[]> => {
-      if (!o.controlAllows() || !switchedOn) return [];
+      if (!o.controlAllows() || !switchedOn || o.registryBlocks?.(a.origin)) return [];
       const sid = stremioId(k, o.imdbOf); if (!sid || !(await client.supports('stream', sid.type, sid.id))) return [];
       const out: Candidate[] = [];
       for (const s of await client.streams(sid.type, sid.id)) {

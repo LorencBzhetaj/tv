@@ -10,7 +10,8 @@ import type { Candidate } from './providers/contracts';
 import { nextPreset, presetLabel, readSubtitlePriority, saveSubtitlePriority } from './player/subtitle-priority';
 import type { AppServices } from './app/screens';
 import type { PreferenceStorage } from './preferences';
-import { parseTmdbPart, TMDB_NOTICE } from './content/tmdb-part';
+import { TMDB_NOTICE } from './content/tmdb-part';
+import { combineFeeds, createPackagedFeed, packagedReader, parsePackagedIndex, type PackagedIndex } from './content/packaged-catalog';
 import { BENCH_LIMIT_KEY, limitTmdbDoc, validBenchLimit } from './content/bench-limit';
 import { createCatalogService, loadBundledCatalog, localClips, localSeries, type CatalogPart } from './app/catalog-service';
 import { html5AvPlay } from './app/html5-port';
@@ -42,6 +43,11 @@ import { readPreferences } from './preferences';
 import { mountRelayBridge } from './remote/relay-dom';
 import type { RelaySaved } from './remote/relay-client';
 import { ProviderEngine } from './providers/contracts';
+import { createProviderControl } from './providers/provider-control';
+import { createCatalogFeed } from './app/catalog-feed';
+import { createCatalogClient } from './content/catalog-client';
+import { createCatalogTransport } from './content/catalog-transport';
+import { importAnchor } from './content/catalog-trust';
 import { createDiscovery } from './providers/discovery';
 import { createTitleLinkStore } from './catalog/title-match';
 import { createSourceConnector, type LiveFeed } from './sources/connector';
@@ -56,8 +62,8 @@ import type { LiveChannelInput, LiveGuideInput } from './live/live-service';
 declare const __LORI_BUNDLED_CATALOG__: string;
 /** Signed dev lineup publication (test-only signature), or null. */
 declare const __LORI_BUNDLED_LINEUP__: string;
-/** TMDB metadata packaged by `build-dev-stage.mjs --tmdb <dir>` (JSON text, or 'null' when not packaged). */
-declare const __LORI_TMDB__: string;
+/** True when the package carries the starter catalog as files (`build-dev-stage.mjs --catalog <dir>`, data/*.json). */
+declare const __LORI_PACKAGED_CATALOG__: boolean;
 /** LORI Remote relay origin. Empty (the default) removes the relay client from the bundle entirely.
  *  Set only by `LORI_REMOTE_RELAY=<origin> node scripts/build-dev-stage.mjs`; production never has it. */
 declare const __LORI_REMOTE_RELAY__: string;
@@ -68,7 +74,11 @@ const CLIP = 'media/lori-test-clip.mp4', TRACKS = 'media/lori-tracks-test.mp4', 
 declare const __LORI_MEDIA_ORIGINS__: string;
 /** True only for a stage built from an owner-approved network profile; false removes every network call from the bundle. */
 declare const __LORI_NETWORKED__: boolean;
-const APPROVED_MEDIA_ORIGINS = new Set<string>(JSON.parse(__LORI_MEDIA_ORIGINS__) as string[]);
+const BUILD_MEDIA_ORIGINS = new Set<string>(JSON.parse(__LORI_MEDIA_ORIGINS__) as string[]);
+/** Signed provider registry publication (Manager format; test-only signature in Dev builds), or null. */
+declare const __LORI_BUNDLED_REGISTRY__: string;
+/** Catalog service of a PC preview (`--serve --catalog-service <file>`): origin and public key. 'null' otherwise; package-dev.mjs cannot set it. */
+declare const __LORI_CATALOG_SERVICE__: { origin: string; keyId: string; publicJwk: JsonWebKey } | null;
 /** Package 3, W3/W6: servers whose API the app may read (the owner's sources, add-ons), from the approved profile. Empty by default. */
 declare const __LORI_API_ORIGINS__: string;
 const APPROVED_API_ORIGINS = new Set<string>(JSON.parse(__LORI_API_ORIGINS__) as string[]);
@@ -87,8 +97,18 @@ async function start(): Promise<void> {
   if (!bootStatus || !host) throw new Error('Required boot elements are missing.');
   let storage: PreferenceStorage | undefined;
   try { storage = window.localStorage; } catch { /* Session-only preferences remain usable. */ }
+  // B5: the catalog index is a package file, read while the rest starts; details and seasons are read when opened.
+  const readPackaged = __LORI_PACKAGED_CATALOG__ ? packagedReader(p => fetch(p, { credentials: 'omit', redirect: 'error' })) : null;
+  const indexText = readPackaged ? readPackaged('index.json').catch(() => null) : Promise.resolve(null);
   let kv: KeyValueStore = new MemoryStore();
   try { const idb = new IndexedDbStore(window.indexedDB); if (await probe(idb)) kv = idb; } catch { /* Memory fallback; the footer says so. */ }
+
+  // 3B: the signed provider registry is applied before any source, add-on or catalog file. It only narrows this package's origins.
+  const providers = await createProviderControl({ kv, trust: { allowTestSignature: true, anchors: new Map(), sha256: sha256Text }, nowMs: () => Date.now(), build: { apiOrigins: APPROVED_API_ORIGINS, mediaOrigins: BUILD_MEDIA_ORIGINS } });
+  const registryStatus = await providers.accept(JSON.parse(__LORI_BUNDLED_REGISTRY__) as Record<string, string> | null);
+  if (registryStatus.startsWith('rejected')) console.warn('Provider registry not applied:', registryStatus);
+  const APPROVED_MEDIA_ORIGINS: ReadonlySet<string> = providers.mediaAllowed(BUILD_MEDIA_ORIGINS);
+  const registryBlocks = (origin: string) => providers.blocked(origin, 'api') !== null;
 
   const native = platformAvPlay(window as never);
   const tizen = (window as unknown as { tizen?: TizenFs }).tizen;
@@ -105,7 +125,13 @@ async function start(): Promise<void> {
   // B4 benchmark (Dev only): a stored size limit trims the packaged TMDB file; boot timings are exposed for the TV tool.
   const benchLimit = validBenchLimit(await kv.get<number>(BENCH_LIMIT_KEY).catch(() => undefined)), bench = { limit: benchLimit, tmdbWorks: 0, parseMs: 0, catalogMs: 0 };
   (window as unknown as { __loriBench?: typeof bench }).__loriBench = bench;
-  try { const t0 = performance.now(), raw: unknown = JSON.parse(__LORI_TMDB__), doc = raw !== null && benchLimit ? limitTmdbDoc(raw, benchLimit) : raw; if (doc !== null) { const tm = parseTmdbPart(doc, Date.now()); bench.parseMs = Math.round(performance.now() - t0); if (tm.ok) bench.tmdbWorks = tm.part.entries.length; if (tm.ok) parts.push({ ...tm.part, attribution: [TMDB_NOTICE] }); else console.warn('TMDB metadata rejected:', tm.reason); } } catch { console.warn('TMDB metadata unreadable'); }
+  let packagedIndex: PackagedIndex | null = null;
+  const text = await indexText, t0 = performance.now();
+  if (text !== null) {
+    const r = parsePackagedIndex(text, Date.now(), benchLimit ? d => limitTmdbDoc(d, benchLimit) : undefined);
+    bench.parseMs = Math.round(performance.now() - t0);
+    if (r.ok) { packagedIndex = r.index; bench.tmdbWorks = r.index.part.entries.length; parts.push({ ...r.index.part, attribution: [TMDB_NOTICE] }); } else console.warn('Packaged catalog rejected:', r.reason);
+  } else if (readPackaged) console.warn('Packaged catalog missing');
 
   const mediaApproved: ReadonlySet<string> = new Set([...APPROVED_MEDIA_ORIGINS, clipUri, tracksUri, srtUri]);
   let surface: HTMLElement, port;
@@ -164,6 +190,13 @@ async function start(): Promise<void> {
   const c0 = performance.now();
   const catalog = createCatalogService(parts, [], savedLinks ? { links: savedLinks } : {});
   bench.catalogMs = Math.round(performance.now() - c0);
+  const packagedFeed = packagedIndex && readPackaged ? createPackagedFeed({ read: readPackaged, catalog, index: packagedIndex }) : null;
+  // Catalog service: rows, search and titles beyond the packaged ones. Only a PC preview sets it until a host is approved (DEC-19/24).
+  const refreshRows = { run: () => {} };
+  const catalogClient = __LORI_CATALOG_SERVICE__ ? createCatalogClient({ origin: __LORI_CATALOG_SERVICE__.origin, kv, nowMs: () => Date.now(), onUpdate: () => refreshRows.run(),
+    trust: { allowTestSignature: false, anchors: new Map([[__LORI_CATALOG_SERVICE__.keyId, await importAnchor(__LORI_CATALOG_SERVICE__.publicJwk)]]), sha256: sha256Text },
+    transport: createCatalogTransport({ origin: __LORI_CATALOG_SERVICE__.origin, fetch: (u, init) => fetch(u, init), gateOpen: () => true }) }) : null;
+  const remoteFeed = catalogClient ? createCatalogFeed({ client: catalogClient, catalog, maxWorks: Math.max(0, 2000 - (packagedIndex?.part.entries.length ?? 0)) }) : null;
   // Package 3, W1: Play asks every source at once. Lane A and attached libraries come from the catalog; providers
   // registered in the engine (user add-ons, W6) answer within the discovery limit or are left out.
   const providerEngine = new ProviderEngine();
@@ -191,16 +224,16 @@ async function start(): Promise<void> {
   const sourceOrigins = new Set([...APPROVED_API_ORIGINS, ...(fixtures?.origins ?? [])]);
   const sourcesOn = (__LORI_NETWORKED__ && APPROVED_API_ORIGINS.size > 0) || !!fixtures;
   const connector = sourcesOn ? createSourceConnector({ registry: sources, credentials, kv, http: sourceHttp, catalog,
-    buildOrigins: sourceOrigins, mediaOrigins: APPROVED_MEDIA_ORIGINS, allowPrivateHttp: () => false, nowMs: () => Date.now(), randomId: () => secureHex(16), onLive: feeds => { services.live = liveWith(feeds); } }) : null;
+    buildOrigins: sourceOrigins, registryBlocks, mediaOrigins: APPROVED_MEDIA_ORIGINS, allowPrivateHttp: () => false, nowMs: () => Date.now(), randomId: () => secureHex(16), onLive: feeds => { services.live = liveWith(feeds); } }) : null;
   // W6: user add-ons, registered in the provider engine; off unless the signed control and the owner's switch allow them.
   const addons = sourcesOn ? createUserAddons({ kv, credentials, engine: providerEngine, transport: addonTransport,
-    buildOrigins: sourceOrigins, mediaOrigins: APPROVED_MEDIA_ORIGINS, controlAllows: () => catalog.userAddonsAllowed, imdbOf: k => catalog.imdbOf(k), now: () => new Date().toISOString(), subtitlePriority: () => subtitleOrder }) : null;
+    buildOrigins: sourceOrigins, registryBlocks, mediaOrigins: APPROVED_MEDIA_ORIGINS, controlAllows: () => catalog.userAddonsAllowed, imdbOf: k => catalog.imdbOf(k), now: () => new Date().toISOString(), subtitlePriority: () => subtitleOrder }) : null;
   player.userSource = id => connector?.userSource(id) ?? addons?.userSource(id) ?? null;
   player.credentialAvailable = ref => connector?.credentialAvailable(ref) ?? false;
   player.userAddonsAllowed = () => addons?.allowed() ?? false;
-  const services: AppServices = { build: 'dev', online: __LORI_NETWORKED__, live, lineup: { status: lineup.status, sequence: lineup.sequence, channels: lineup.status === 'applied' ? lineup.channels.length : 0, scheme: lineup.scheme }, sports: () => sportsFixture(Date.now()), sources, profiles, apps, handoff, catalog, stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
+  const services: AppServices = { build: 'dev', online: __LORI_NETWORKED__, live, lineup: { status: lineup.status, sequence: lineup.sequence, channels: lineup.status === 'applied' ? lineup.channels.length : 0, scheme: lineup.scheme }, sports: () => sportsFixture(Date.now()), sources, profiles, apps, handoff, catalog, feed: combineFeeds(packagedFeed, remoteFeed), imageOrigin: __LORI_CATALOG_SERVICE__?.origin ?? null, providers, stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
     titleLinks, connector, addons, findSources, canDiscover, subtitles, ...(fixtures ? { fixtureNotice: fixtures.notice } : {}), profileId: () => profiles.activeId(), now: () => new Date().toISOString() };
-  mountFrame(host, services, { storage, player, optionalKeys: ['ChannelUp', 'ChannelDown', 'MediaPlayPause', 'MediaPlay', 'MediaPause', ...(__LORI_REMOTE_RELAY__ ? ['ColorF2Yellow'] : [])], expose: api => { frameApi = api; } });
+  mountFrame(host, services, { storage, player, optionalKeys: ['ChannelUp', 'ChannelDown', 'MediaPlayPause', 'MediaPlay', 'MediaPause', ...(__LORI_REMOTE_RELAY__ ? ['ColorF2Yellow'] : [])], expose: api => { frameApi = api; (bench as { buildAll?: () => void }).buildAll = () => api.buildAll(); } });
   // LORI Remote (dev flag only). The network gate stays closed (connect-src 'none') until DEC-24.
   if (__LORI_REMOTE_RELAY__) {
     const frameEl = host.querySelector<HTMLElement>('.app-frame');
@@ -214,6 +247,8 @@ async function start(): Promise<void> {
       app: () => frameApi, sources: { addM3u: (n, u) => sources.addM3u(n, u), addXtream: (n, sv, us, pw) => sources.addXtream(n, sv, us, pw) }, persist });
   }
   bootStatus.dataset.state = 'ready';
+  if (remoteFeed) { const read = () => remoteFeed.start().catch(() => undefined); void read().then(() => { refreshRows.run = () => { void read(); }; }); }
+  catalogClient?.startPolling({ set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as number) });
   if (connector) void connector.connectAll().catch(() => undefined);
   if (addons) void addons.sync().catch(() => undefined);
 }

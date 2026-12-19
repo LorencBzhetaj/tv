@@ -105,7 +105,7 @@ test('end to end over loopback: client → fetch transport → catalog API (fake
   } finally { await new Promise(r => server.close(r)); }
 });
 
-test('network stays closed: no entry point imports the transport', () => {
+test('network stays closed: production and LORI Home never import the transport (Dev: preview define, see catalog-client tests)', () => {
   const src = path.resolve('src');
-  for (const entry of ['main.ts', 'main-dev.ts', 'main-home.ts']) assert.ok(!fs.readFileSync(path.join(src, entry), 'utf8').includes('catalog-transport'), entry);
+  for (const entry of ['main.ts', 'main-home.ts']) assert.ok(!fs.readFileSync(path.join(src, entry), 'utf8').includes('catalog-transport'), entry);
 });

@@ -102,7 +102,9 @@ export interface SearchGroup { id: 'playable' | 'handoff' | 'unavailable'; cards
 export interface SearchModel { groups: SearchGroup[]; people: Array<{ name: string; count: number }>; empty: boolean; actions: Array<'clear' | 'edit'> }
 /** AC-SRCH-4/6: playable first, each other result carries its availability; zero results offer Clear and Edit. */
 export function searchModel(result: SearchResult): SearchModel {
-  const groups: SearchGroup[] = (['playable', 'handoff', 'unavailable'] as const).map(id => ({ id, cards: result.hits.filter(h => h.entry.availability === id).map(h => card(h.entry)) })).filter(g => g.cards.length);
+  // A catalog-wide search finds many titles with the same name: the year tells them apart.
+  const same = new Map<string, number>(); for (const h of result.hits) same.set(h.entry.title, (same.get(h.entry.title) ?? 0) + 1);
+  const groups: SearchGroup[] = (['playable', 'handoff', 'unavailable'] as const).map(id => ({ id, cards: result.hits.filter(h => h.entry.availability === id).map(h => card(h.entry, same.get(h.entry.title)! > 1 && h.entry.year ? { title: `${h.entry.title} (${h.entry.year})` } : {})) })).filter(g => g.cards.length);
   const empty = !groups.length && !result.people.length;
   return { groups, people: result.people.map(p => ({ name: p.name, count: p.entries.length })), empty, actions: empty ? ['clear', 'edit'] : [] };
 }

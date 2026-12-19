@@ -10,7 +10,7 @@ export const FULL_LISTS = Object.freeze([
 ]);
 /** Display region chain for watch offers and services (Albania first; neighbours only when Albania has nothing). */
 export const REGION_CHAIN = Object.freeze(['AL', 'GB', 'US']);
-export const FULL_DEFAULTS = Object.freeze({ perList: 20, genreRows: 8, collections: 12, services: 6, maxSeasons: 30, maxEpisodes: 60, maxWorks: 2000 });
+export const FULL_DEFAULTS = Object.freeze({ perList: 20, genreRows: 8, collections: 12, services: 6, maxSeasons: 100, maxEpisodes: 3000, maxWorks: 2000 });
 
 const rowKind = kind => (kind === 'tv' ? 'series' : 'movies');
 const keyOf = (kind, id) => `${kind === 'tv' ? 's' : 'm'}:tmdb:${id}`;

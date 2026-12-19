@@ -19,7 +19,7 @@ import { createXtreamLibrary } from './xtream-library';
 import { xtreamServer } from '../providers/xtream';
 import { createJellyfinLibrary, jellyfinQuickConnect } from './jellyfin-library';
 
-export type ConnectStatus = 'disabled' | 'credential-missing' | 'not-in-build' | 'needs-approval' | 'needs-sign-in' | 'ready' | 'connected' | 'failed';
+export type ConnectStatus = 'disabled' | 'credential-missing' | 'not-in-build' | 'needs-approval' | 'needs-sign-in' | 'ready' | 'connected' | 'failed' | 'blocked-by-registry';
 /** Jellyfin Quick Connect: poll every 5 s for at most 5 minutes (the code on screen expires on the server too). */
 export const QUICK_CONNECT = Object.freeze({ pollMs: 5000, maxMs: 300000 });
 interface JellyfinSecret { origin: string; token?: string; userId?: string; deviceId?: string }
@@ -36,6 +36,8 @@ export function createSourceConnector(o: {
   registry: SourceRegistry; credentials: CredentialStore; kv: KeyValueStore; http: LibraryHttp; catalog: CatalogTarget;
   /** API origins of this package's approved network profile (connect-src). Empty: no source is ever fetched. */
   buildOrigins: ReadonlySet<string>;
+  /** Signed provider registry: true when this server's provider is switched off or revoked. Read each time. */
+  registryBlocks?: (origin: string) => boolean;
   /** Media origins of this package (the final AVPlay check uses the same list); a connected source plays only inside it. */
   mediaOrigins?: ReadonlySet<string>;
   allowPrivateHttp: () => boolean; nowMs: () => number;
@@ -46,7 +48,7 @@ export function createSourceConnector(o: {
   /** Library factory per kind; tests inject fixtures. Jellyfin (W5) registers its own. */
   libraries?: Partial<Record<SourceDescriptor['kind'], (d: SourceDescriptor, secret: string) => UserLibrary | null>>;
 }) {
-  const connected = new Map<string, { library: UserLibrary; summary: SourceSummary; feed: LiveFeed; credentialRef: string }>();
+  const connected = new Map<string, { library: UserLibrary; summary: SourceSummary; feed: LiveFeed; credentialRef: string; origin: string | null }>();
   const failures = new Map<string, string>();
   const approvals = async () => new Set((await o.kv.get<string[]>(APPROVALS).catch(() => undefined)) ?? []);
   const approvalKey = (d: SourceDescriptor, origin: string) => `${d.id} ${origin}`;
@@ -75,6 +77,7 @@ export function createSourceConnector(o: {
     if (!d.enabled) return 'disabled';
     const origin = originOf(d);
     if (!origin || !o.buildOrigins.has(origin)) return 'not-in-build';
+    if (o.registryBlocks?.(origin)) return 'blocked-by-registry';
     if (!(await approvals()).has(approvalKey(d, origin))) return 'needs-approval';
     const secret = await o.credentials.get(d.credentialRef).catch(() => null);
     if (!secret) return 'credential-missing';
@@ -123,7 +126,7 @@ export function createSourceConnector(o: {
       try {
         const x = await loadAll(r.d, r.library);
         o.catalog.attachUser(r.d.id, x.loaded.part, k => r.library.candidates(k));
-        connected.set(r.d.id, { library: r.library, summary: x.summary, feed: { sourceId: r.d.id, name: r.d.name, channels: x.channels, guide: x.guide }, credentialRef: r.d.credentialRef });
+        connected.set(r.d.id, { library: r.library, summary: x.summary, feed: { sourceId: r.d.id, name: r.d.name, channels: x.channels, guide: x.guide }, credentialRef: r.d.credentialRef, origin: originOf(r.d) });
         failures.delete(r.d.id); pushLive();
         return { ok: true, summary: x.summary };
       } catch (e) { failures.set(r.d.id, reasonOf(e)); return { ok: false, reason: reasonOf(e) }; }
@@ -175,7 +178,7 @@ export function createSourceConnector(o: {
     async setGuideOffset(id: string, minutes: number): Promise<void> { await o.kv.put(`${OFFSETS}/${id}`, Number.isInteger(minutes) ? Math.max(-840, Math.min(840, minutes)) : 0); },
     summary: (id: string) => connected.get(id)?.summary ?? null,
     /** Source gate state (resolver/gate.ts): only a connected source is known, and only this package's media origins are approved. */
-    userSource: (providerId: string) => (connected.has(providerId) ? { enabled: true, approvedOrigins: o.mediaOrigins ?? new Set<string>(), allowPrivateHttp: false } : null),
+    userSource: (providerId: string) => (connected.has(providerId) ? { enabled: !o.registryBlocks?.(connected.get(providerId)!.origin ?? ''), approvedOrigins: o.mediaOrigins ?? new Set<string>(), allowPrivateHttp: false } : null),
     credentialAvailable: (ref: string) => [...connected.values()].some(c => c.credentialRef === ref),
     failure: (id: string) => failures.get(id) ?? null,
   };

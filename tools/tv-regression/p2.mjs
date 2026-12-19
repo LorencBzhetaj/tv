@@ -19,7 +19,8 @@ const H = window.__p2 || (window.__p2 = (() => {
   const heading = () => { const h = document.querySelector('#frame-screen h1, #frame-screen h2'); return h && h.textContent; };
   const cards = prefix => [...document.querySelectorAll('[id^="' + prefix + '"]')].map(n => n.id + ':' + (n.children[1] ? n.children[1].textContent : n.textContent));
   const cardFor = (prefix, title) => [...document.querySelectorAll('[id^="' + prefix + '"]')].find(n => n.textContent.includes(title));
-  const go = async s => { $('frame-nav-' + s).click(); await sleep(400); await waitFor(() => document.querySelector('#frame-screen [id]'), 3000, 50); };
+  const go = async s => { $('frame-nav-' + s).click(); await sleep(400); await waitFor(() => document.querySelector('#frame-screen [id]'), 3000, 50); if (!window.__lazyRows) window.__loriBench?.buildAll?.(); };
+  // B5 builds Movies and Series rows as the focus comes near; content checks need them all. Timing tools set window.__lazyRows.
   const playerOpen = () => !$('player').hidden;
   const pstatus = () => { const s = document.querySelector('.player-status'); return s && s.textContent; };
   const openDetails = async title => { await go('movies'); const c = cardFor('grid-movies-', title); if (!c) return false; c.focus(); await press('ok'); const w = await waitFor(() => $('details-primary') || $('details-watchlist'), 5000, 50); await sleep(150); return w.ok; };

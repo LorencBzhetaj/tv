@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { boot } from './dom-helper.mjs';
 import { root, stage } from '../scripts/lib.mjs';
-import { verifyDevStage, devStage, DEV_ID, devFiles } from '../scripts/build-dev-stage.mjs';
+import { verifyDevStage, devStage, DEV_ID, devFiles, CATALOG_DATA } from '../scripts/build-dev-stage.mjs';
 const settle = async (n = 20) => { for (let i = 0; i < n; i++) await new Promise(r => setTimeout(r, 0)); };
 // Read-only: scripts/test.mjs builds both stages once before any test runs (no test writes a stage).
 const files = await verifyDevStage();
@@ -46,6 +46,13 @@ test('dev app boots: test clip playable, rights-pending titles metadata-only wit
   app.get('grid-movies-0').fire('click'); await settle();
   assert.equal(app.get('details-primary').textContent, 'Play');
   assert.equal(app.get('player').hidden, true);
+});
+
+test('B5: catalog files have fixed names; the default stage has no catalog data and no fetch; app.js stays small', async () => {
+  for (const n of ['data/index.json', 'data/titles/14.json', 'data/seasons/37854-0.json']) assert.match(n, CATALOG_DATA);
+  for (const n of ['data/../config.xml', 'data/x.js', 'data/seasons/1.json', 'index.json']) assert.doesNotMatch(n, CATALOG_DATA);
+  const js = await fs.readFile(path.join(devStage, 'app.js'), 'utf8');
+  assert.ok(!js.includes('fetch(')); assert.ok(js.length < 600_000, `app.js ${js.length}`);
 });
 
 test('no test file builds or rewrites a stage (scripts/test.mjs builds once, before tests)', async () => {

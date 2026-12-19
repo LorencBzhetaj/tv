@@ -208,9 +208,14 @@ test('images: one origin, allow-listed sizes, bounded prefetch; constructor refu
     assert.throws(() => c.createCatalogClient({ transport: {}, origin, kv: new MemoryStore(), nowMs: () => 0, trust: { allowTestSignature: false, anchors, sha256: sha } }), /CATALOG_ORIGIN_INVALID/, origin);
 });
 
-test('network stays closed: no entry point imports the catalog client and it holds no fetch of its own', () => {
+test('network stays closed: only a loopback PC preview can use the catalog client, and it holds no fetch of its own', () => {
   const src = path.resolve('src');
   const client = fs.readFileSync(path.join(src, 'content/catalog-client.ts'), 'utf8');
   assert.ok(!/\bfetch\s*\(|XMLHttpRequest|WebSocket/.test(client));
-  for (const entry of ['main.ts', 'main-dev.ts', 'main-home.ts']) assert.ok(!fs.readFileSync(path.join(src, entry), 'utf8').includes('catalog-client'), entry);
+  for (const entry of ['main.ts', 'main-home.ts']) assert.ok(!fs.readFileSync(path.join(src, entry), 'utf8').includes('catalog-client'), entry);
+  // main-dev.ts creates it only behind the preview define; packaging has no option for it, and a default stage has no trace of it.
+  assert.match(fs.readFileSync(path.join(src, 'main-dev.ts'), 'utf8'), /__LORI_CATALOG_SERVICE__ \? createCatalogClient\(/);
+  assert.ok(!/catalogService|catalog-service/.test(fs.readFileSync('scripts/package-dev.mjs', 'utf8')));
+  assert.match(fs.readFileSync('scripts/build-dev-stage.mjs', 'utf8'), /v\.origin !== PREVIEW_ORIGIN/);
+  assert.ok(!fs.readFileSync('Build/dev/app.js', 'utf8').includes('CATALOG_ORIGIN_INVALID'));
 });

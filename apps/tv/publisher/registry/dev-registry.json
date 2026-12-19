@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "kind": "lori-provider-registry",
+  "sequence": 1,
+  "generatedAt": "2026-12-19T00:00:00Z",
+  "providers": [
+    { "id": "blender-open-movies", "kind": "catalog", "name": "Blender Open Movies", "status": "active", "basis": "open-licence", "basisRef": "CC BY titles reviewed in publisher/seeds/lori-open.seed.json", "apiOrigins": [], "mediaOrigins": ["https://download.blender.org", "https://video.blender.org"], "contentTypes": ["movie"], "updatedAt": "2026-12-19T00:00:00Z" },
+    { "id": "nasa-images", "kind": "catalog", "name": "NASA Image and Video Library", "status": "active", "basis": "open-licence", "basisRef": "NASA media usage guidelines; owner decision 2026-12-10, personal viewing", "apiOrigins": [], "mediaOrigins": ["https://images-assets.nasa.gov"], "contentTypes": ["movie"], "updatedAt": "2026-12-19T00:00:00Z" }
+  ]
+}

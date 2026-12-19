@@ -19,7 +19,7 @@ const part = parseTmdbPart({ schema: 1, source: 'tmdb', works: [
   { workKey: 's:tmdb:9', kind: 'series', title: 'Show', playable: false, imdb: 'tt0000009', lastEpisode: { season: 1, number: 2, airDate: new Date().toISOString().slice(0, 10) },
     seasons: [{ number: 0, name: 'Specials', episodeCount: 1 }, { number: 1, name: 'Season 1', episodeCount: 2 }],
     seasonDetails: [{ number: 0, episodes: [{ number: 1, title: 'Special One' }] }, { number: 1, episodes: [{ number: 1, title: 'Pilot' }, { number: 2, title: 'Two' }] }] },
-], ...(large ? { works: Array.from({ length: 500 }, (_, i) => film(i + 100, `Film ${String(i).padStart(3, '0')}`, { genres: ['Drama'] })) } : {}),
+], ...(large ? { works: Array.from({ length: 500 }, (_, i) => film(i + 100, `Film ${String(i).padStart(3, '0')}`, { genres: ['Drama'] })).concat([{ workKey: 's:tmdb:77', kind: 'series', title: 'Long Show', playable: false, seasons: [{ number: 1, name: 'Season 1', episodeCount: 1234 }], seasonDetails: [{ number: 1, episodes: Array.from({ length: 1234 }, (_, i) => ({ number: i + 1, title: `Part ${i + 1}` })) }] } as never]) } : {}),
   rows: large ? Array.from({ length: 26 }, (_, r) => ({ id: `genre-movies-${r + 1}`, title: `Row ${r}`, keys: Array.from({ length: 20 }, (_, i) => `m:tmdb:${100 + ((r * 7 + i) % 500)}`) })) : [{ id: 'upcoming-movies', keys: ['m:tmdb:3'] }, { id: 'collection-5', title: 'Alpha Saga', keys: ['m:tmdb:1', 'm:tmdb:2'] }, { id: 'genre-movies-18', title: 'Drama', keys: ['m:tmdb:1', 'm:tmdb:3'] }] });
 if (!part.ok) throw new Error(part.reason);
 const mine = { id: 'user-lib', entries: [{ workKey: 'm:tmdb:4', kind: 'movie' as const, title: 'Delta Mine', titles: { en: 'Delta Mine' }, aliases: [], description: '', year: 2015, genres: ['Drama'], people: [],

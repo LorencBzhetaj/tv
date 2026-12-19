@@ -14,7 +14,7 @@ export interface FrameOptions { storage?: PreferenceStorage | undefined; onExit?
   optionalKeys?: readonly string[];
   /** Narrow app hooks for dev-only integrations (LORI Remote): open a title's Details through normal navigation. */
   expose?: (api: FrameApi) => void }
-export interface FrameApi { openDetails(workKey: string): boolean; screen(): string;
+export interface FrameApi { openDetails(workKey: string): boolean; screen(): string; buildAll(): void;
   /** LORI Cast stage 2: plays one checked direct URL through the normal player and media gate. False when refused or busy. */
   playUrl?(url: string, label: string): boolean }
 
@@ -214,7 +214,7 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
   // Chrome-only Home scope until the first screen render resolves its data.
   focus.register({id:'screen-home',initial:'frame-menu',fallback:'frame-menu',scrollers,nodes:chrome('screen-home',undefined,'home')});focus.activate('screen-home');
   void screens.go('home');
-  options.expose?.({ openDetails: key => { if (!services.catalog.get(key as never)) return false; if (menuOpen) setMenu(false); void screens.go('details', key as never); return true; }, screen: () => screens.screen(),
+  options.expose?.({ openDetails: key => { if (!services.catalog.get(key as never)) return false; if (menuOpen) setMenu(false); void screens.go('details', key as never); return true; }, screen: () => screens.screen(), buildAll: () => screens.buildAll(),
     // Cast: a one-channel list through the normal player (Back, release barrier, sleep timer, final media gate).
     playUrl: (url, label) => {
       if (!player || frame.dataset.player === 'open' || !mediaOriginApproved(url, services.mediaApproved)) return false;

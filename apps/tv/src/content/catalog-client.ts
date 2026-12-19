@@ -69,6 +69,8 @@ export interface CatalogClientOptions {
   fallback?: TmdbPart | null;
   cacheEntries?: number;
   cacheBytes?: number;
+  /** A newer signed catalog version was accepted while polling: lists may be read again. */
+  onUpdate?: () => void;
 }
 
 export function createCatalogClient(o: CatalogClientOptions) {
@@ -290,6 +292,7 @@ export function createCatalogClient(o: CatalogClientOptions) {
       if (stopped) return;
       const r = await checkForUpdate().catch((): UpdateResult => ({ status: 'unreachable' }));
       if (stopped) return;
+      if (r.status === 'updated') { try { o.onUpdate?.(); } catch { /* UI faults never stop polling. */ } }
       const ok = r.status === 'updated' || r.status === 'unchanged';
       const delay = ok ? refreshAfterMs : backoff;
       backoff = ok ? 60_000 : Math.min(backoff * 2, refreshAfterMs);

@@ -51,7 +51,7 @@ export const STANDARD_ROW_IDS = Object.freeze(['trending-movies', 'trending-seri
 export const rowKind = (id: string): 'movie' | 'series' => (/-series($|-)/.test(id) ? 'series' : 'movie');
 export interface TmdbPart extends CatalogPart { rows: DiscoveryRow[]; extras: Map<WorkKey, WorkExtras> }
 
-export const TMDB_LIMITS = { works: 2000, rows: 80, rowKeys: 40, text: 2000, title: 300, genres: 12, cast: 20, trailers: 3, seasons: 30, episodes: 60 } as const;
+export const TMDB_LIMITS = { works: 2000, rows: 80, rowKeys: 40, text: 2000, title: 300, genres: 12, cast: 20, trailers: 3, seasons: 200, episodes: 3000 } as const;
 const KEY = /^(m|s):tmdb:[1-9][0-9]{0,9}$/;
 /** Images must be inside the package (img-src 'self'); anything else is dropped. */
 const LOCAL_IMAGE = /^media\/tmdb\/w[0-9]{2,4}-[A-Za-z0-9_-]{1,80}\.(jpg|jpeg|png|webp)$/;

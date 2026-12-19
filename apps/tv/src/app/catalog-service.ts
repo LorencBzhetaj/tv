@@ -196,14 +196,15 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
   const byKey = new Map<WorkKey, CatalogEntry>();
   const candidates = new Map<WorkKey, Candidate[]>();
   /** Metadata fills gaps only; it never changes availability, sources or the title a source part set. */
-  const fill = (prev: CatalogEntry, e: CatalogEntry): boolean => {
-    let changed = false;
-    if (prev.posterUrl === null && e.posterUrl !== null) { prev.posterUrl = e.posterUrl; changed = true; }
-    if (prev.year === null && e.year !== null) { prev.year = e.year; changed = true; }
-    if (prev.rating === null && e.rating !== null) { prev.rating = e.rating; changed = true; }
-    if (!prev.description && e.description) { prev.description = e.description; changed = true; }
-    if (!prev.genres.length && e.genres.length) { prev.genres = e.genres; changed = true; }
-    if (!prev.people.length && e.people.length) { prev.people = e.people; changed = true; }
+  /** Returns 'index' when search or sorting uses a field that changed, 'shown' for the rest, false for nothing. */
+  const fill = (prev: CatalogEntry, e: CatalogEntry): false | 'shown' | 'index' => {
+    let changed: false | 'shown' | 'index' = false;
+    if (prev.posterUrl === null && e.posterUrl !== null) { prev.posterUrl = e.posterUrl; changed = 'shown'; }
+    if (prev.year === null && e.year !== null) { prev.year = e.year; changed = 'index'; }
+    if (prev.rating === null && e.rating !== null) { prev.rating = e.rating; changed = 'shown'; }
+    if (!prev.description && e.description) { prev.description = e.description; changed = 'shown'; }
+    if (!prev.genres.length && e.genres.length) { prev.genres = e.genres; changed = 'index'; }
+    if (!prev.people.length && e.people.length) { prev.people = e.people; changed = 'index'; }
     return changed;
   };
   for (const p of parts) {
@@ -223,7 +224,9 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
   let rows: DiscoveryRow[] = [];
   for (const p of parts) { for (const [raw, x] of p.extras ?? []) { const k = canon(raw); if (!extras.has(k)) extras.set(k, x); } for (const r of p.rows ?? []) if (!rows.some(x => x.id === r.id)) rows.push({ ...r, keys: [...new Set(r.keys.map(canon))] }); }
   const sorted = () => [...byKey.values()].sort((a, b) => a.title.localeCompare(b.title, 'en') || a.workKey.localeCompare(b.workKey, 'en'));
-  let entries = sorted(), index = createSearchIndex(entries), version = 0;
+  // Built on first use and after a change (B5): opening a title must not sort and index the whole catalog again.
+  let entries: CatalogEntry[] | null = null, index: ReturnType<typeof createSearchIndex> | null = null, version = 0;
+  const list = () => (entries ??= sorted());
   const allEpisodes: EpisodeInfo[] = [];
   for (const p of parts) for (const e of p.episodes ?? []) if (!allEpisodes.some(x => x.workKey === e.workKey)) allEpisodes.push(e);
   const laneA = new Set([...candidates.values()].flat().map(c => c.catalogSourceId).filter((x): x is string => !!x));
@@ -234,7 +237,7 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
   const matchInfo = (e: CatalogEntry): MatchInfo => ({ workKey: e.workKey, kind: e.kind, titles: [e.title, ...Object.values(e.titles), ...e.aliases], year: e.year,
     runtimeMin: e.runtimeMin ?? extras.get(e.workKey)?.runtimeMin ?? null });
   const retarget = (k: WorkKey) => (c: Candidate): Candidate => (c.workKey === k ? c : { ...c, workKey: k });
-  const changed = () => { entries = sorted(); index = createSearchIndex(entries); version++; };
+  const changed = () => { entries = null; index = null; version++; };
   /** Lane A first; an episode both lanes have stays one episode, playable if either lane can play it. */
   const mergedEpisodes = (): EpisodeInfo[] => {
     if (![...userLibs.values()].some(l => l.episodes.length)) return allEpisodes;
@@ -298,12 +301,12 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
       const moved = list.map(e => (lib.aliases.has(e.seriesKey) ? { ...e, seriesKey: lib.aliases.get(e.seriesKey)! } : e));
       lib.episodes = [...lib.episodes.filter(e => !moved.some(x => x.workKey === e.workKey)), ...moved]; version++;
     },
-    get entries() { return entries; },
+    get entries() { return list(); },
     /** Every known episode (Continue Watching, next episode, series primary action). */
     get episodes(): EpisodeRef[] { return mergedEpisodes(); },
     /** Episodes of one series in season/episode order, with titles (Details list). */
     episodesOf: (k: WorkKey): EpisodeInfo[] => mergedEpisodes().filter(e => e.seriesKey === k).sort((a, b) => a.season - b.season || a.number - b.number),
-    get index() { return index; },
+    get index() { return (index ??= createSearchIndex(list())); },
     get: (k: WorkKey) => byKey.get(canon(k)),
     /** The title a key stands for (a TMDB key of a LORI film resolves to LORI's key). */
     canonical: canon,
@@ -328,16 +331,16 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
      * metadata) for known titles; rows are replaced by id. Returns whether anything changed.
      */
     merge(part: { entries: readonly CatalogEntry[]; rows?: readonly DiscoveryRow[]; extras?: ReadonlyMap<WorkKey, WorkExtras> }): boolean {
-      let dirty = false;
+      let dirty = false, reindex = false;
       for (const raw of part.entries) {
         const e = at(raw);
         const prev = byKey.get(e.workKey);
-        if (prev) { if (fill(prev, e)) dirty = true; continue; }
-        byKey.set(e.workKey, { ...e, availability: 'unavailable', sourceCount: 0, lanes: [], offers: [] }); dirty = true;
+        if (prev) { const f = fill(prev, e); if (f) dirty = true; if (f === 'index') reindex = true; continue; }
+        byKey.set(e.workKey, { ...e, availability: 'unavailable', sourceCount: 0, lanes: [], offers: [] }); dirty = reindex = true;
       }
       for (const [raw, x] of part.extras ?? []) { const k = canon(raw); if (byKey.has(k) && extras.get(k) !== x) { extras.set(k, x); if (x.imdb) addImdb(x.imdb, k); dirty = true; } }
       for (const r of part.rows ?? []) { rows = [...rows.filter(x => x.id !== r.id), { id: r.id, keys: [...new Set(r.keys.map(canon))].filter(k => byKey.has(k)), ...(r.title ? { title: r.title } : {}) }]; dirty = true; }
-      if (dirty) changed();
+      if (reindex) changed(); else if (dirty) version++;
       return dirty;
     },
   };
