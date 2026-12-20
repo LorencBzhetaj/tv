@@ -12,7 +12,8 @@ import { execFileSync } from 'node:child_process';
 
 const [port, outDir, ...rest] = process.argv.slice(2);
 if (!port || !outDir) { console.error('usage: node b4-bench.mjs <port> <outDir> [sizes...]'); process.exit(1); }
-const sizes = (rest.length ? rest : ['500', '1000', '2000', 'full']).map(s => (s === 'full' ? null : Number(s)));
+const sizes = (rest.length ? rest : ['500', '1000', '2000', '5000', 'full']).map(s => (s === 'full' ? null : Number(s)));
+if (sizes.some(n => n !== null && (!Number.isSafeInteger(n) || n < 50 || n > 5000))) throw Error('invalid benchmark size');
 const BUDGET = Object.freeze({ bootMs: 3000, heapMb: 25, stepP95Ms: 120, moviesMs: 1500 });
 const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 const p2 = fs.readFileSync(path.join(here, 'p2.mjs'), 'utf8');
@@ -25,10 +26,24 @@ const relaunch = () => execFileSync('bash', [path.join(here, 'launch.sh')], { en
 
 const MEASURE = `
   const nav = performance.timing ? performance.timing.navigationStart : 0;
-  await H.waitFor(() => document.getElementById('boot-status')?.dataset.state === 'ready', 30000, 20);
+  if (!(await H.waitFor(() => document.getElementById('boot-status')?.dataset.state === 'ready', 30000, 20)).ok) throw Error('boot timeout');
   const bootMs = nav ? Date.now() - nav : null, bench = window.__loriBench || null;
   const r = { bootMs, bench, heapBoot: H.mem() };
-  window.__lazyRows = true; const t0 = performance.now(); await H.go('movies'); r.moviesMs = Math.round(performance.now() - t0 - 400);
+  const measure = async (click, ready) => {
+    const start = performance.now();
+    click();
+    if (!(await H.waitFor(ready, 10000, 10)).ok) return null;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return Math.round(performance.now() - start);
+  };
+  const browse = name => {
+    const before = document.querySelector('#frame-screen [id]');
+    return measure(() => document.getElementById('frame-nav-' + name).click(),
+      () => !before?.isConnected && document.querySelector('[id^="grid-' + name + '-"],[id^="disc-"]'));
+  };
+  window.__lazyRows = true;
+  r.moviesMs = await browse('movies');
+  if (r.moviesMs === null) throw Error('Movies did not render');
   r.cards = document.querySelectorAll('[id^="grid-movies-"]').length; r.rails = document.querySelectorAll('[id^="disc-"]').length;
   const first = document.querySelector('[id^="grid-movies-0"]') || document.querySelector('[id^="disc-"]'); if (first) first.focus();
   const steps = [];
@@ -40,27 +55,51 @@ const MEASURE = `
   r.scrollTop = document.getElementById('frame-main')?.scrollTop ?? null;
   await H.go('search'); const input = document.getElementById('search-input'); const s0 = performance.now();
   if (input) { input.value = 'the'; input.dispatchEvent(new Event('input', { bubbles: true })); await H.waitFor(() => document.querySelector('#search-results button'), 5000, 10); }
-  r.searchMs = Math.round(performance.now() - s0); r.searchResults = document.querySelectorAll('#search-results button').length;
-  await H.go('home'); r.heapEnd = H.mem(); return r;`;
+  r.searchResults = document.querySelectorAll('#search-results button').length;
+  r.searchMs = input && r.searchResults ? Math.round(performance.now() - s0) : null;
+  r.seriesMs = await browse('series');
+  const series = document.querySelector('button[id^="grid-series-"],button[id^="disc-"]');
+  if (series && r.seriesMs !== null) {
+    r.detailsMs = await measure(() => series.click(), () => document.getElementById('details-watchlist'));
+    const season = document.querySelector('button[id^="season-"]:not(.selected):not(#season-retry)');
+    r.seasonEpisodesMs = season ? await measure(() => season.click(),
+      () => !season.isConnected && document.getElementById(season.id)?.classList.contains('selected') &&
+        document.querySelector('button[id^="episode-"]')) : null;
+  }
+  const dbStart = performance.now();
+  ${idb("tx.objectStore('kv').get('bench/catalogLimit')").replace("'readwrite'", "'readonly'")};
+  r.idbOpenReadMs = Math.round(performance.now() - dbStart);
+  await H.go('home'); r.heapEnd = H.mem();
+  r.heapGrowthMb = r.heapEnd === null || r.heapBoot === null ? null : r.heapEnd - r.heapBoot;
+  return r;`;
 
 fs.mkdirSync(outDir, { recursive: true });
 const results = [];
+const previous = run(`let prior; ${idb("const req = tx.objectStore('kv').get('bench/catalogLimit'); req.onsuccess = () => { prior = req.result }").replace("'readwrite'", "'readonly'")}; return { empty: prior === undefined };`);
+if (!previous?.empty) throw Error('Cannot safely reserve bench/catalogLimit');
 try {
   for (const n of sizes) {
     const label = n === null ? 'full' : String(n);
+    if (n !== null && n > 2000) {
+      results.push({ size: label, withinBudget: false, error: 'UNSUPPORTED_PACKAGED_LIMIT' });
+      continue;
+    }
     const set = setLimit(n); if (set?.error) throw new Error(`set limit ${label}: ${set.error}`);
     relaunch();
     const r = run(MEASURE);
     const row = { size: label, at: new Date().toISOString(), ...r };
-    row.withinBudget = !r.error && r.bootMs !== null && r.bootMs <= BUDGET.bootMs && (r.heapEnd ?? 0) <= BUDGET.heapMb && r.stepP95Ms <= BUDGET.stepP95Ms && r.moviesMs <= BUDGET.moviesMs;
+    row.withinBudget = !r.error && r.bench?.limit === n && r.bench.tmdbWorks > 0 && (n === null || r.bench.tmdbWorks === n) &&
+      [r.bootMs, r.heapEnd, r.heapGrowthMb, r.moviesMs, r.seriesMs, r.detailsMs, r.seasonEpisodesMs, r.idbOpenReadMs, r.searchMs, r.stepP95Ms].every(Number.isFinite) &&
+      r.stepMoved > 0 && r.bootMs <= BUDGET.bootMs && r.heapEnd <= BUDGET.heapMb && r.stepP95Ms <= BUDGET.stepP95Ms && r.moviesMs <= BUDGET.moviesMs;
     results.push(row); fs.writeFileSync(path.join(outDir, `b4-${label}.json`), JSON.stringify(row, null, 1) + '\n');
     console.log(JSON.stringify({ size: label, works: r.bench?.tmdbWorks, bootMs: r.bootMs, heapEnd: r.heapEnd, moviesMs: r.moviesMs, stepP95Ms: r.stepP95Ms, searchMs: r.searchMs, withinBudget: row.withinBudget }));
   }
 } finally {
-  try { setLimit(null); relaunch(); } catch (e) { console.error('cleanup failed: remove bench/catalogLimit before use', String(e)); }
+  if (!setLimit(null)?.ok) throw Error('cleanup failed: remove bench/catalogLimit before use');
+  relaunch();
 }
 const best = results.filter(r => r.withinBudget && r.size !== 'full').map(r => Number(r.size)).sort((a, b) => b - a)[0] ?? null;
-const summary = { budget: BUDGET, results: results.map(r => ({ size: r.size, works: r.bench?.tmdbWorks ?? null, bootMs: r.bootMs, heapEnd: r.heapEnd, moviesMs: r.moviesMs, stepP95Ms: r.stepP95Ms, searchMs: r.searchMs, withinBudget: r.withinBudget })),
+const summary = { budget: BUDGET, results: results.map(r => ({ size: r.size, error: r.error, works: r.bench?.tmdbWorks ?? null, bootMs: r.bootMs, heapEnd: r.heapEnd, heapGrowthMb: r.heapGrowthMb, moviesMs: r.moviesMs, seriesMs: r.seriesMs, detailsMs: r.detailsMs, seasonEpisodesMs: r.seasonEpisodesMs, idbOpenReadMs: r.idbOpenReadMs, stepP95Ms: r.stepP95Ms, searchMs: r.searchMs, withinBudget: r.withinBudget })),
   largestWithinBudget: results.find(r => r.size === 'full')?.withinBudget ? 'full' : best };
 fs.writeFileSync(path.join(outDir, 'b4-summary.json'), JSON.stringify(summary, null, 1) + '\n');
 console.log(JSON.stringify(summary.largestWithinBudget));
