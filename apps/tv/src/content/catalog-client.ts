@@ -198,9 +198,18 @@ export function createCatalogClient(o: CatalogClientOptions) {
         if (signal?.aborted) job.controller.abort();
       }
     };
-    signal?.addEventListener('abort', release, { once: true });
-    try { return await job.result; }
-    finally { signal?.removeEventListener('abort', release); release(); }
+    let cancel: (() => void) | undefined;
+    try {
+      if (!signal) return await job.result;
+      const aborted = new Promise<null>(resolve => {
+        cancel = () => { release(); resolve(null); };
+        signal.addEventListener('abort', cancel, { once: true });
+      });
+      return await Promise.race([job.result, aborted]);
+    } finally {
+      if (cancel) signal?.removeEventListener('abort', cancel);
+      release();
+    }
   }
   async function readJson(path: string, ttl: number, network: boolean, signal: AbortSignal): Promise<Fetched> {
     const hit = await cacheGet(path);
@@ -210,7 +219,9 @@ export function createCatalogClient(o: CatalogClientOptions) {
     if (network) try {
       const res = await o.transport.get(path, signal);
       if (signal.aborted) return null;
-      if (res.status === 404 || res.status === 410) { await cachePurge(p => p === path); return { gone: true }; }
+      if (res.status === 404 || res.status === 410 || (res.status === 409 && path.includes('/season/'))) {
+        await cachePurge(p => p === path); return { gone: true };
+      }
       if (res.status === 200 && typeof res.body === 'string' && res.body.length <= CLIENT_LIMITS.responseBytes) {
         const d = parse(res.body);
         if (d) { stats.network++; await cachePut(path, res.body); return { doc: d, source: 'network' }; }

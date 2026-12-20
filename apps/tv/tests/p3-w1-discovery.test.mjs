@@ -19,6 +19,24 @@ const cand = (id, providerId, over = {}) => ({ stableSourceId: id, workKey: KEY,
   qualityLabel: null, groupLabel: null, audioLanguages: [], subtitles: [], refresh: 'static', credentialRef: null, countryWhitelist: null, catalogSourceId: null, ...over });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+test('external clip fails the specific episode runtime check and releases the player', async () => {
+  const key = 'e:tmdb:5:0:2', clock = fakeClock(), mock = strictAvPlay(clock, { duration: 60000 });
+  const engine = m.createPlaybackEngine({
+    controller: player.createSessionController(mock.av, { scheduler: clock }),
+    catalog: { ...svc.createCatalogService([]), extras: k => k === 's:tmdb:5' ?
+      { seasons: [{ number: 0, episodes: [{ number: 2, runtimeMin: 45 }] }] } : undefined },
+    stores: createStores(new MemoryStore()), profileId: () => 'default', nowMs: clock.now,
+    preflight: { check: async url => ({ ok: true, url, kind: 'file', checkedUris: 1 }) },
+    userSource: () => ({ enabled: true, approvedOrigins: new Set(['https://user.example']), allowPrivateHttp: false }),
+    discover: async k => [cand('clip', 'jellyfin-1', { workKey: k })],
+  });
+  const play = engine.play(key, 0);
+  await run(clock, mock, 12000);
+  assert.equal((await play).kind, 'unavailable');
+  assert.ok(mock.calls.some(c => c.startsWith('open')));
+  assert.equal(mock.native(), 'NONE');
+});
+
 test('external special retains completion across Back and rewatch, scoped to starting profile', async () => {
   const key = 'e:tmdb:5:0:2', clock = fakeClock(), mock = strictAvPlay(clock, {});
   const stores = createStores(new MemoryStore());

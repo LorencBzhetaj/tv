@@ -41,9 +41,9 @@ async function setup(o = {}) {
   const api = createCatalogApi({ tmdb: tmdb.client, imageFetch: fakeImages().fetch, cache: await openBoundedCache({ dir: path.join(dir, 'lru'), now: t.now }), now: t.now,
     signer, stateDir: path.join(dir, 'state'), limiter: () => 0 });
   const net = { offline: false, hang: null, calls: [] };
-  const transport = { async get(p) {
+  const transport = { async get(p, signal) {
     net.calls.push(p);
-    if (o.seasonPort && p.includes('/season/')) return o.seasonPort.get(p);
+    if (o.seasonPort && p.includes('/season/')) return o.seasonPort.get(p, signal);
     if (net.offline) throw new Error('offline');
     if (net.hang && net.hang(p)) return new Promise(() => {});
     const r = await api.handle({ method: 'GET', url: p, client: 'tv' });
@@ -225,6 +225,24 @@ test('remote season continues across bounded responses without losing specials',
   const result = await t.client.season('s:tmdb:5', 0);
   assert.deepEqual(result.season.episodes.map(e => e.number), [1, 2]);
   assert.deepEqual(paths, ['/v1/title/s:tmdb:5/season/0?offset=0', '/v1/title/s:tmdb:5/season/0?offset=1&revision=' + 'a'.repeat(64)]);
+});
+
+test('aborting one reader settles it promptly and preserves the other reader sharing the request', { timeout: 3000 }, async () => {
+  const reply = Promise.withResolvers(), started = Promise.withResolvers();
+  let count = 0;
+  const t = await setup({ seasonPort: { get: (_, signal) => { count++; started.resolve(signal); return reply.promise; } } });
+  const ctl = new AbortController();
+  const a = t.client.season('s:tmdb:5', 0, ctl.signal);
+  const signal = await started.promise;
+  const b = t.client.season('s:tmdb:5', 0);
+  await new Promise(resolve => setImmediate(resolve));
+  ctl.abort();
+  assert.equal(await a, null);
+  assert.equal(signal.aborted, false);
+  reply.resolve({ status: 200, body: JSON.stringify({ schema: 1, season: { seriesKey: 's:tmdb:5', number: 0,
+    revision: 'b'.repeat(64), total: 1, episodes: [{ number: 1 }], nextOffset: null } }) });
+  assert.equal((await b).season.episodeCount, 1);
+  assert.equal(count, 1);
 });
 
 test('mixed revisions and missing final episodes never become a season', async () => {
