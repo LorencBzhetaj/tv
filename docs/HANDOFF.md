@@ -1,6 +1,6 @@
 # LORI TV — Agent handoff
 
-Latest local checkpoint — [B5 stabilization and B4 host evidence](B5-LOCAL-EVIDENCE.md). Partial review only. Resume with long-season consistency and the standard build gate before packaging.
+Latest local continuation from bb3dd0d — [B5 and progressive discovery evidence](B5-LOCAL-EVIDENCE.md). 428 unique checks passed, two Manager tests blocked by missing esbuild. Restore lock-matched Linux tools before clean build and full suite. No installation candidate.
 
 ## Product direction (owner, 2026-12-12)
 

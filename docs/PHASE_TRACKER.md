@@ -1,6 +1,6 @@
 # LORI TV — Phase tracker
 
-B5 cancellation and season continuation slice — READY_FOR_REVIEW. B4 hardware acceptance remains open. [Local evidence and outstanding gates](B5-LOCAL-EVIDENCE.md).
+B5 revision, progress, cancellation and progressive provider fallback changes — READY_FOR_REVIEW. B4 instrumentation extended. Full build and hardware acceptance remain open. [Results and blockers](B5-LOCAL-EVIDENCE.md).
 
 ## M8 trust, DEC-24 prerequisites, E6 Apps, Remote probe — 2026-12-03
 
