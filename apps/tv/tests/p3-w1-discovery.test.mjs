@@ -18,6 +18,38 @@ const desc = (id, over = {}) => ({ id, lane: 'user', kind: 'native', contentType
 const cand = (id, providerId, over = {}) => ({ stableSourceId: id, workKey: KEY, providerId, lane: 'user', name: id, url: `https://user.example/${id}.mp4`, format: 'mp4', kind: 'vod',
   qualityLabel: null, groupLabel: null, audioLanguages: [], subtitles: [], refresh: 'static', credentialRef: null, countryWhitelist: null, catalogSourceId: null, ...over });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+test('external special retains completion across Back and rewatch, scoped to starting profile', async () => {
+  const key = 'e:tmdb:5:0:2', clock = fakeClock(), mock = strictAvPlay(clock, {});
+  const stores = createStores(new MemoryStore());
+  const policy = await loadTs('src/progress/policy.ts');
+  let profile = 'default';
+  const engine = m.createPlaybackEngine({
+    controller: player.createSessionController(mock.av, { scheduler: clock }),
+    catalog: svc.createCatalogService([]), stores, profileId: () => profile, nowMs: clock.now,
+    preflight: { check: async url => ({ ok: true, url, kind: 'file', checkedUris: 1 }) },
+    userSource: () => ({ enabled: true, approvedOrigins: new Set(['https://user.example']), allowPrivateHttp: false }),
+    discover: async k => [cand('episode', 'jellyfin-1', { workKey: k })],
+  });
+  const read = () => stores.progress.get('default', key);
+  for (const finish of [true, false]) {
+    profile = 'default';
+    const play = engine.play(key, 0);
+    await run(clock, mock, 45000);
+    assert.equal((await play).kind, 'playing');
+    assert.equal((await read()).state, 'started');
+    if (finish) mock.emit('onstreamcompleted');
+    profile = 'other';
+    const stop = engine.stop();
+    await run(clock, mock, 1000);
+    assert.equal(await stop, 'released');
+    const record = await read();
+    assert.equal(record.state, finish ? 'completed' : 'started');
+    assert.equal(policy.isWatched(record), true);
+    assert.equal(policy.resumePosition(record), finish ? 0 : record.positionMs - 10000);
+    assert.equal(await stores.progress.get('other', key), undefined);
+  }
+});
 function engineWith(list) { const e = new C.ProviderEngine(); for (const [d, a] of list) e.register(d, a, d); return e; }
 
 test('W1: all providers are asked at once; a slow one is left out at the limit and reported', async () => {

@@ -68,7 +68,8 @@ export function createPlaybackEngine(o: {
   const remote = (u: string) => { try { const p = new URL(u).protocol; return p !== 'file:' && p !== 'blob:' && p !== 'data:'; } catch { return false; } };
   const nowMs = o.nowMs ?? (() => Date.now());
   const iso = () => new Date(nowMs()).toISOString();
-  let current: { workKey: WorkKey; sourceId: string | null; positionMs: number; durationMs: number; savedAt: number } | null = null;
+  let current: { workKey: WorkKey; profile: string; ended: boolean; sourceId: string | null; positionMs: number; durationMs: number; savedAt: number } | null = null;
+  let writes = Promise.resolve();
   const gateCtx: GateContext = {
     laneA: id => o.catalog.laneA(id), userSource: o.userSource ?? (() => null), credentialAvailable: o.credentialAvailable ?? (() => false),
     get userAddonsAllowed() { return o.userAddonsAllowed?.() ?? false; },
@@ -135,13 +136,18 @@ export function createPlaybackEngine(o: {
 
   async function save(ended = false): Promise<void> {
     const c = current;
-    if (!c || !(c.durationMs > 0)) return;
-    const fresh = nextProgress(c.workKey, c.positionMs, c.durationMs, ended, iso(), c.sourceId);
+    if (!c) return;
+    c.ended ||= ended;
+    if (!(c.durationMs > 0)) return;
+    const fresh = nextProgress(c.workKey, c.positionMs, c.durationMs, c.ended, iso(), c.sourceId);
     c.savedAt = nowMs();
     if (!fresh) return;
-    const prev = await o.stores.progress.get(o.profileId(), c.workKey).catch(() => undefined);
-    const record = mergeProgress(prev, fresh);
-    if (record) await o.stores.progress.put(o.profileId(), record).catch(() => undefined);
+    writes = writes.then(async () => {
+      const prev = await o.stores.progress.get(c.profile, c.workKey);
+      const record = mergeProgress(prev, fresh);
+      if (record) await o.stores.progress.put(c.profile, record);
+    }).catch(() => undefined);
+    return writes;
   }
   o.controller.onEvent(e => {
     if (current && e.type === 'position') {
@@ -167,7 +173,7 @@ export function createPlaybackEngine(o: {
       const my = ++epoch;
       rankingPrefs = await o.stores.ranking.get(o.profileId()).catch(() => DEFAULT_RANKING);
       if (my !== epoch) return cancelled();
-      current = { workKey, sourceId: null, positionMs: startMs, durationMs: 0, savedAt: nowMs() };
+      current = { workKey, profile: o.profileId(), ended: false, sourceId: null, positionMs: startMs, durationMs: 0, savedAt: nowMs() };
       const outcome = await resolver.resolve({ workKey, kind: 'vod', startPositionMs: startMs > 0 ? startMs : null });
       if (my !== epoch) { if (outcome.kind === 'playing') { await o.controller.release(); } current = null; resolver.end(); return cancelled(); }
       if (outcome.kind !== 'playing') { current = null; resolver.end(); }
