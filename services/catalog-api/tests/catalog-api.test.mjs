@@ -278,3 +278,11 @@ test('3B rows: new releases and anime use fixed TMDB queries; ids outside the gr
   assert.ok(anime && anime.search.includes('with_genres=16') && anime.search.includes('include_adult=false'));
   for (const id of ['upcoming-series', 'airing_today-movies', 'anime-music', 'collection-10', 'service-movies-8']) assert.equal((await get(`/v1/rows/${id}`)).status, 404, id);
 });
+
+test('season offsets preserve specials and reject out-of-range requests', async () => {
+  const { get } = await setup();
+  const path = '/v1/title/s:tmdb:5/season/9?offset=';
+  const full = (await get(path + '0')).json.season.episodes;
+  assert.deepEqual((await get(path + '149')).json.season.episodes, full.slice(149));
+  for (const value of ['150', '-1', '01', '1&offset=2']) assert.equal((await get(path + value)).status, 400);
+});
