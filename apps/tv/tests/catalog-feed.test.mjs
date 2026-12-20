@@ -43,6 +43,7 @@ async function setup(o = {}) {
   const net = { offline: false, hang: null, calls: [] };
   const transport = { async get(p) {
     net.calls.push(p);
+    if (o.seasonPort && p.includes('/season/')) return o.seasonPort.get(p);
     if (net.offline) throw new Error('offline');
     if (net.hang && net.hang(p)) return new Promise(() => {});
     const r = await api.handle({ method: 'GET', url: p, client: 'tv' });
@@ -196,4 +197,32 @@ test('search index after a change: new, changed and dropped titles are right alt
   assert.deepEqual(catalog.entries.filter(e => /^Title/.test(e.title)).map(e => e.title), ['Title 100', 'Title 200', 'Title 300']);
   catalog.drop(['m:tmdb:200', 'm:tmdb:77']);
   assert.deepEqual(find('title'), ['m:tmdb:100', 'm:tmdb:300']); assert.ok(catalog.get('m:tmdb:77'), 'a title with a source is not dropped');
+});
+
+test('superseding a search and stopping the feed cancel pending work immediately', async () => {
+  const signals = [];
+  const feed = createCatalogFeed({ catalog: {}, client: { search: (_, __, signal) => {
+    signals.push(signal); return new Promise(() => {});
+  } } });
+  const first = feed.search('a'), second = feed.search('b');
+  assert.equal(signals[0].aborted, true);
+  assert.equal(signals[1].aborted, false);
+  feed.stop();
+  assert.equal(signals[1].aborted, true);
+  assert.deepEqual(await Promise.all([first, second]), [false, false]);
+  assert.equal(feed.stats.timeouts, 0);
+});
+
+test('remote season continues across bounded responses without losing specials', async () => {
+  const paths = [];
+  const transport = { get: async path => {
+    paths.push(path);
+    return { status: 200, body: JSON.stringify({ schema: 1, season: { seriesKey: 's:tmdb:5', number: 0,
+      episodes: [{ number: paths.length, title: 'Special' }], nextOffset: paths.length === 1 ? 1 : null } }) };
+  } };
+  // Reuse the authenticated fixture transport for trust, intercept only season pages.
+  const t = await setup({ seasonPort: transport });
+  const result = await t.client.season('s:tmdb:5', 0);
+  assert.deepEqual(result.season.episodes.map(e => e.number), [1, 2]);
+  assert.deepEqual(paths, ['/v1/title/s:tmdb:5/season/0', '/v1/title/s:tmdb:5/season/0?offset=1']);
 });

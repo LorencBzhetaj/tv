@@ -33,13 +33,16 @@ export function createCatalogTransport(o: CatalogTransportOptions): CatalogTrans
   const setTimer = o.setTimer ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
   const clearTimer = o.clearTimer ?? ((h: unknown) => clearTimeout(h as ReturnType<typeof setTimeout>));
   return {
-    async get(path: string) {
+    async get(path: string, signal?: AbortSignal) {
       if (!o.gateOpen()) throw new CatalogTransportFailure('NETWORK_GATE_CLOSED');
       if (typeof path !== 'string' || !PATH.test(path) || path.includes('..')) throw new CatalogTransportFailure('PATH');
       const url = o.origin + path;
       const parsed = new URL(url);
       if (parsed.origin !== o.origin) throw new CatalogTransportFailure('PATH');
       const ctl = new AbortController();
+      if (signal?.aborted) throw new CatalogTransportFailure('NETWORK');
+      const cancel = () => ctl.abort();
+      signal?.addEventListener('abort', cancel, { once: true });
       let timedOut = false;
       const timer = setTimer(() => { timedOut = true; ctl.abort(); }, timeoutMs);
       try {
@@ -54,9 +57,10 @@ export function createCatalogTransport(o: CatalogTransportOptions): CatalogTrans
         if (res.status === 200 && !/^application\/json\s*(;|$)/i.test(res.headers.get('content-type') ?? '')) throw new CatalogTransportFailure('CONTENT_TYPE');
         let body: string;
         try { body = await res.text(); } catch { throw new CatalogTransportFailure(timedOut ? 'TIMEOUT' : 'NETWORK'); }
+        if (ctl.signal.aborted) throw new CatalogTransportFailure(timedOut ? 'TIMEOUT' : 'NETWORK');
         if (body.length > maxBytes) throw new CatalogTransportFailure('TOO_LARGE');
         return { status: res.status, body };
-      } finally { clearTimer(timer); }
+      } finally { signal?.removeEventListener('abort', cancel); clearTimer(timer); }
     },
   };
 }

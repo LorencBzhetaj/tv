@@ -17,7 +17,7 @@ import { ROW_ID as SHARED_ROW_ID, rowKind, parseWork, parseEpisodes, type ImageR
 import { createCatalogCache, verifyPublication, type TrustAnchors } from './catalog-trust';
 
 /** One GET against the catalog origin. `path` always starts with '/v1/'. Throws on network failure. */
-export interface CatalogTransport { get(path: string): Promise<{ status: number; body: string }> }
+export interface CatalogTransport { get(path: string, signal?: AbortSignal): Promise<{ status: number; body: string }> }
 export interface Scheduler { set(fn: () => void, ms: number): unknown; clear(handle: unknown): void }
 export type Source = 'network' | 'cache' | 'stale' | 'bundled';
 export interface RowPage { id: string; title: string; kind: 'movie' | 'series'; items: CatalogEntry[]; next: string | null }
@@ -176,19 +176,40 @@ export function createCatalogClient(o: CatalogClientOptions) {
   // ---- fetch with cache -------------------------------------------------------------------
   type Fetched = { doc: Record<string, unknown>; source: Source } | { gone: true } | null;
   /** Fresh cache → network → stale cache → null (caller falls back to the bundle). 404/410 → gone. */
-  const inflight = new Map<string, Promise<Fetched>>();
+  const inflight = new Map<string, { controller: AbortController; users: number; result: Promise<Fetched> }>();
   /** Two identical requests at once share one answer. */
-  function fetchJson(path: string, ttl: number, network: boolean): Promise<Fetched> {
-    const key = `${network} ${path}`, running = inflight.get(key); if (running) return running;
-    const p = readJson(path, ttl, network).finally(() => inflight.delete(key));
-    inflight.set(key, p); return p;
+  async function fetchJson(path: string, ttl: number, network: boolean, signal?: AbortSignal): Promise<Fetched> {
+    if (signal?.aborted) return null;
+    const key = network + ' ' + path;
+    let entry = inflight.get(key);
+    if (!entry) {
+      const controller = new AbortController();
+      entry = { controller, users: 0, result: readJson(path, ttl, network, controller.signal) };
+      inflight.set(key, entry);
+    }
+    const job = entry;
+    job.users++;
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      if (--job.users === 0) {
+        if (inflight.get(key) === job) inflight.delete(key);
+        if (signal?.aborted) job.controller.abort();
+      }
+    };
+    signal?.addEventListener('abort', release, { once: true });
+    try { return await job.result; }
+    finally { signal?.removeEventListener('abort', release); release(); }
   }
-  async function readJson(path: string, ttl: number, network: boolean): Promise<Fetched> {
+  async function readJson(path: string, ttl: number, network: boolean, signal: AbortSignal): Promise<Fetched> {
     const hit = await cacheGet(path);
+    if (signal.aborted) return null;
     const parse = (body: string) => { try { const d: unknown = JSON.parse(body); return obj(d) && d.schema === 1 ? d : null; } catch { return null; } };
     if (network && hit && now() - hit.at < ttl) { const d = parse(hit.body); if (d) { stats.cacheHits++; return { doc: d, source: 'cache' }; } }
     if (network) try {
-      const res = await o.transport.get(path);
+      const res = await o.transport.get(path, signal);
+      if (signal.aborted) return null;
       if (res.status === 404 || res.status === 410) { await cachePurge(p => p === path); return { gone: true }; }
       if (res.status === 200 && typeof res.body === 'string' && res.body.length <= CLIENT_LIMITS.responseBytes) {
         const d = parse(res.body);
@@ -224,21 +245,21 @@ export function createCatalogClient(o: CatalogClientOptions) {
 
   // ---- public API -------------------------------------------------------------------------
   /** A page of discovery rows (each with its first page of items). */
-  async function rows(cursor: string | null = null): Promise<{ rows: RowPage[]; next: string | null; source: Source }> {
+  async function rows(cursor: string | null = null, signal?: AbortSignal): Promise<{ rows: RowPage[]; next: string | null; source: Source }> {
     if (cursor !== null && !CURSOR.test(cursor)) throw new Error('BAD_CURSOR');
     const start = Number(cursor ?? 0), trust = await trusted(), revoked = trust?.revoked ?? new Set<string>();
     if (trust) {
-      const r = await fetchJson(`/v1/rows${cursor ? `?cursor=${cursor}` : ''}`, CLIENT_TTL.rows, trust.network);
+      const r = await fetchJson(`/v1/rows${cursor ? `?cursor=${cursor}` : ''}`, CLIENT_TTL.rows, trust.network, signal);
       if (r && 'doc' in r) return { rows: arr(r.doc.rows).filter(obj).map(x => rowOf(x, revoked)).filter((x): x is RowPage => !!x).slice(0, CLIENT_LIMITS.rows), next: nextCursor(r.doc.next), source: r.source };
     }
     return bundledRows(start);
   }
   /** One row, one page. */
-  async function row(id: string, cursor: string | null = null): Promise<(RowPage & { source: Source }) | null> {
+  async function row(id: string, cursor: string | null = null, signal?: AbortSignal): Promise<(RowPage & { source: Source }) | null> {
     if (!ROW_ID.test(id) || (cursor !== null && !CURSOR.test(cursor))) throw new Error('BAD_ROW');
     const trust = await trusted(), revoked = trust?.revoked ?? new Set<string>();
     if (trust) {
-      const r = await fetchJson(`/v1/rows/${id}${cursor ? `?cursor=${cursor}` : ''}`, CLIENT_TTL.rows, trust.network);
+      const r = await fetchJson(`/v1/rows/${id}${cursor ? `?cursor=${cursor}` : ''}`, CLIENT_TTL.rows, trust.network, signal);
       if (r && 'gone' in r) return null;
       if (r) { const page = rowOf(r.doc, revoked); if (page && page.id === id) return { ...page, source: r.source }; }
     }
@@ -246,12 +267,12 @@ export function createCatalogClient(o: CatalogClientOptions) {
     const b = (await bundledRows(0)).rows.concat((await bundledRows(4)).rows).find(x => x.id === id);
     return b ? { ...b, source: 'bundled' } : null;
   }
-  async function search(q: string, cursor: string | null = null): Promise<{ query: string; items: CatalogEntry[]; next: string | null; source: Source }> {
+  async function search(q: string, cursor: string | null = null, signal?: AbortSignal): Promise<{ query: string; items: CatalogEntry[]; next: string | null; source: Source }> {
     const query = normalizeQuery(q);
     if (!query || (cursor !== null && !CURSOR.test(cursor))) throw new Error('BAD_QUERY');
     const trust = await trusted(), revoked = trust?.revoked ?? new Set<string>();
     if (trust) {
-      const r = await fetchJson(`/v1/search?q=${encodeURIComponent(query)}${cursor ? `&cursor=${cursor}` : ''}`, CLIENT_TTL.search, trust.network);
+      const r = await fetchJson(`/v1/search?q=${encodeURIComponent(query)}${cursor ? `&cursor=${cursor}` : ''}`, CLIENT_TTL.search, trust.network, signal);
       if (r && 'doc' in r) return { query, items: items(r.doc.items, revoked), next: nextCursor(r.doc.next), source: r.source };
     }
     stats.bundled++;
@@ -260,12 +281,12 @@ export function createCatalogClient(o: CatalogClientOptions) {
     return { query, items: hits, next: null, source: 'bundled' };
   }
   /** Details on demand. Null when unknown, withdrawn (404/410) or revoked. */
-  async function title(key: WorkKey): Promise<{ entry: CatalogEntry; extras: WorkExtras; source: Source } | null> {
+  async function title(key: WorkKey, signal?: AbortSignal): Promise<{ entry: CatalogEntry; extras: WorkExtras; source: Source } | null> {
     if (!KEY.test(key)) throw new Error('BAD_KEY');
     const trust = await trusted(), revoked = trust?.revoked ?? new Set<string>();
     if (trust) {
       if (revoked.has(key)) return null;
-      const r = await fetchJson(`/v1/title/${key}`, CLIENT_TTL.title, trust.network);
+      const r = await fetchJson(`/v1/title/${key}`, CLIENT_TTL.title, trust.network, signal);
       if (r && 'gone' in r) return null;
       if (r) { const w = parseWork(r.doc.work, remoteImage); if (w.ok && w.entry.workKey === key) return { entry: w.entry, extras: w.extras, source: r.source }; }
     }
@@ -277,16 +298,33 @@ export function createCatalogClient(o: CatalogClientOptions) {
     const entry = fallback?.entries.find(e => e.workKey === key), extras = fallback?.extras.get(key);
     return entry && extras ? { entry, extras, source: 'bundled' } : null;
   }
-  async function season(key: WorkKey, n: number): Promise<{ season: SeasonInfo; source: Source } | null> {
+  async function season(key: WorkKey, n: number, signal?: AbortSignal): Promise<{ season: SeasonInfo; source: Source } | null> {
     if (!/^s:tmdb:[1-9][0-9]{0,9}$/.test(key) || !Number.isInteger(n) || n < 0 || n > 500) throw new Error('BAD_SEASON');
     const trust = await trusted(), revoked = trust?.revoked ?? new Set<string>();
     if (trust) {
       if (revoked.has(key)) return null;
-      const r = await fetchJson(`/v1/title/${key}/season/${n}`, CLIENT_TTL.season, trust.network);
+      const r = await fetchJson(`/v1/title/${key}/season/${n}`, CLIENT_TTL.season, trust.network, signal);
       if (r && 'gone' in r) return null;
       const s = r?.doc.season;
       if (r && obj(s) && s.seriesKey === key && s.number === n) {
         const episodes = parseEpisodes(s.episodes);
+        const seen = new Set(episodes.map(e => e.number));
+        let offset = s.nextOffset;
+        for (let page = 1; offset != null; page++) {
+          if (page >= 32 || offset !== episodes.length || !offset || signal?.aborted) return null;
+          const next = await fetchJson(`/v1/title/${key}/season/${n}?offset=${offset}`, CLIENT_TTL.season, trust.network, signal);
+          if (!next || !('doc' in next)) return null;
+          const part = next.doc.season;
+          if (!obj(part) || part.seriesKey !== key || part.number !== n || !Array.isArray(part.episodes)) return null;
+          const batch = parseEpisodes(part.episodes);
+          if (!batch.length || batch.length !== part.episodes.length || episodes.length + batch.length > 5000) return null;
+          for (const e of batch) {
+            if (seen.has(e.number)) return null;
+            seen.add(e.number);
+            episodes.push(e);
+          }
+          offset = part.nextOffset;
+        }
         return { season: { number: n, name: text(s.name, 120), episodeCount: episodes.length, airDate: null, episodes }, source: r.source };
       }
     }

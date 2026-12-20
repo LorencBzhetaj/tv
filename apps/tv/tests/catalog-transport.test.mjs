@@ -109,3 +109,14 @@ test('network stays closed: production and LORI Home never import the transport 
   const src = path.resolve('src');
   for (const entry of ['main.ts', 'main-home.ts']) assert.ok(!fs.readFileSync(path.join(src, entry), 'utf8').includes('catalog-transport'), entry);
 });
+
+test('caller abort reaches fetch and rejects even a late successful body', async () => {
+  const ctl = new AbortController();
+  let native;
+  const transport = createCatalogTransport({ origin: ORIGIN, gateOpen: () => true,
+    fetch: fakeFetch((url, init) => { native = init.signal; return {}; }).fetch });
+  const pending = transport.get('/v1/rows', ctl.signal);
+  ctl.abort();
+  assert.equal(native.aborted, true);
+  await assert.rejects(pending, failure('NETWORK'));
+});

@@ -44,11 +44,23 @@ export function createCatalogFeed(o: CatalogFeedOptions) {
   let stopped = false, searchSeq = 0;
 
   /** Resolves null on timeout or error; the late result is ignored. */
-  function bounded<T>(p: Promise<T>): Promise<T | null> {
+  const pending = new Set<AbortController>(), searches = new Set<AbortController>();
+  function bounded<T>(request: (signal: AbortSignal) => Promise<T>, search = false): Promise<T | null> {
+    if (stopped) return Promise.resolve(null);
+    const ctl = new AbortController();
+    pending.add(ctl);
+    if (search) searches.add(ctl);
     return new Promise(resolve => {
-      let done = false;
-      const h = setTimer(() => { if (!done) { done = true; stats.timeouts++; resolve(null); } }, timeoutMs);
-      p.then(v => { if (!done) { done = true; clearTimer(h); resolve(v); } }, () => { if (!done) { done = true; clearTimer(h); stats.errors++; resolve(null); } });
+      const finish = (value: T | null) => {
+        if (!pending.delete(ctl)) return;
+        searches.delete(ctl);
+        clearTimer(timer);
+        resolve(value);
+      };
+      const timer = setTimer(() => { stats.timeouts++; ctl.abort(); }, timeoutMs);
+      ctl.signal.addEventListener('abort', () => finish(null), { once: true });
+      const failed = () => { if (!ctl.signal.aborted) stats.errors++; finish(null); };
+      try { request(ctl.signal).then(finish, failed); } catch { failed(); }
     });
   }
   /** New titles beyond the bound are skipped; titles already in the catalog may still gain metadata. */
@@ -82,7 +94,7 @@ export function createCatalogFeed(o: CatalogFeedOptions) {
   async function start(): Promise<void> {
     let cursor: string | null = null;
     for (let page = 0; page < FEED_LIMITS.rowPages && !stopped; page++) {
-      const r: { rows: RowPage[]; next: string | null; source: Source } | null = await bounded(o.client.rows(cursor));
+      const r: { rows: RowPage[]; next: string | null; source: Source } | null = await bounded(signal => o.client.rows(cursor, signal));
       if (!r || stopped || !fresh(r.source)) return;
       const rows: DiscoveryRow[] = r.rows.filter(x => ROW_ID.test(x.id)).map(x => ({ id: x.id, keys: x.items.map(e => e.workKey), ...(x.title && x.title !== x.id ? { title: x.title } : {}) }));
       for (const x of r.rows) if (x.next) rowNext.set(x.id, x.next); else rowNext.delete(x.id);
@@ -95,8 +107,9 @@ export function createCatalogFeed(o: CatalogFeedOptions) {
   /** Remote search for `q`; true when new or richer titles were merged and `q` is still the latest query. */
   async function search(q: string): Promise<boolean> {
     const mine = ++searchSeq;
+    for (const ctl of searches) ctl.abort();
     more = null; searchFailed = false; answer = { q, keys: [] };
-    const r = await bounded(o.client.search(q));
+    const r = await bounded(signal => o.client.search(q, null, signal), true);
     if (mine !== searchSeq) { if (r) stats.dropped++; return false; }
     if (!r || !fresh(r.source)) { searchFailed = true; return false; }
     if (r.next) more = { q, next: r.next };
@@ -109,12 +122,12 @@ export function createCatalogFeed(o: CatalogFeedOptions) {
   async function searchMore(): Promise<boolean> {
     const mine = searchSeq;
     for (let empty = 0; more && empty < 3; empty++) {
-      const at: { q: string; next: string } = more, r = await bounded(o.client.search(at.q, at.next));
+      const at: { q: string; next: string } = more, r = await bounded(signal => o.client.search(at.q, at.next, signal), true);
       if (mine !== searchSeq || !r || !fresh(r.source)) return false;
       more = r.next ? { q: at.q, next: r.next } : null;
       await room(r.items.length);
       if (mine !== searchSeq) return false;
-      answer.keys.push(...r.items.map(e => e.workKey));
+      answer.keys = [...new Set([...answer.keys, ...r.items.map(e => e.workKey)])];
       if (merge('search', { entries: r.items })) return true;
     }
     return false;
@@ -125,7 +138,7 @@ export function createCatalogFeed(o: CatalogFeedOptions) {
     if (!cursor || !row || !o.client.row || rowBusy.has(id)) return [];
     rowBusy.add(id);
     try {
-      const r = await bounded(o.client.row(id, cursor));
+      const r = await bounded(signal => o.client.row!(id, cursor, signal));
       if (!r || !fresh(r.source) || stopped) return [];
       if (r.next) rowNext.set(id, r.next); else rowNext.delete(id);
       await room(r.items.length);
@@ -136,7 +149,7 @@ export function createCatalogFeed(o: CatalogFeedOptions) {
   }
   /** Title details on demand (backdrop, cast, seasons ...). */
   async function details(key: WorkKey): Promise<boolean> {
-    const r = await bounded(o.client.title(key));
+    const r = await bounded(signal => o.client.title(key, signal));
     if (!r || !fresh(r.source) || r.entry.workKey !== key) return false;
     await room(1);
     return merge('details', { entries: [r.entry], extras: new Map([[key, r.extras]]) });
@@ -145,7 +158,7 @@ export function createCatalogFeed(o: CatalogFeedOptions) {
   async function season(key: WorkKey, n: number): Promise<boolean> {
     const x = o.catalog.extras(key);
     if (!x) return false;
-    const r = await bounded(o.client.season(key, n));
+    const r = await bounded(signal => o.client.season(key, n, signal));
     if (!r || !fresh(r.source)) return false;
     const now = o.catalog.extras(key) ?? x, known = now.seasons.some(z => z.number === n);
     const seasons = known ? now.seasons.map(z => (z.number === n ? { ...z, episodes: r.season.episodes, episodeCount: Math.max(z.episodeCount, r.season.episodes.length) } : z))
@@ -167,6 +180,6 @@ export function createCatalogFeed(o: CatalogFeedOptions) {
     /** What the last search did, so the screen can tell "nothing found" from "service not reachable". */
     /** Titles of the service's answer to `q`, in its order; empty for any other query. */
     answers: (q: string): CatalogEntry[] => (answer.q === q ? answer.keys.flatMap(k => o.catalog.get(k) ?? []) : []),
-    searchState: (): { failed: boolean; more: boolean } => ({ failed: searchFailed, more: !!more }), stop: () => { stopped = true; }, added: () => added.size };
+    searchState: (): { failed: boolean; more: boolean } => ({ failed: searchFailed, more: !!more }), stop: () => { stopped = true; searchSeq++; for (const ctl of pending) ctl.abort(); }, added: () => added.size };
 }
 export type CatalogFeed = ReturnType<typeof createCatalogFeed>;
