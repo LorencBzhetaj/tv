@@ -1,5 +1,7 @@
 # LORI TV — Phase tracker
 
+B5 cancellation and season continuation slice — READY_FOR_REVIEW. B4 hardware acceptance remains open. [Local evidence and outstanding gates](B5-LOCAL-EVIDENCE.md).
+
 ## M8 trust, DEC-24 prerequisites, E6 Apps, Remote probe — 2026-12-03
 
 - M8: catalog verifier and cache done (ECDSA P-256). Waiting for DEC-10 key and DEC-19 host.

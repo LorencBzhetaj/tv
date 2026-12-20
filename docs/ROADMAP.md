@@ -1,5 +1,7 @@
 # LORI TV — Execution Roadmap v3.5
 
+[B5/B4 status](B5-LOCAL-EVIDENCE.md) — verify pagination across publisher and client caches, run the full toolchain, then measure the Samsung scenarios. Universal provider rollout remains gated.
+
 **2026-11-05 planning update:** See the master delivery sequence at the end of this document for current progress and the next approval gate. Earlier dated authorization and status entries are historical.
 
 **Current authorization (2026-11-01): Phase03A final targeted revocation-evidence correction, exported-artwork deferral and focused regression coverage only, entry a9c80f7. Source READY_FOR_INDEPENDENT_REVIEW; execution acceptance BLOCKED until approved sandbox validation. No current test PASS. Approved policies/phase ownership preserved. Phase03 Live TV and Phase04 VOD NOT STARTED; no provider/hosting/TV/Git publication authorized.**
