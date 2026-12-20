@@ -32,7 +32,8 @@ export function packPublication(doc, { max = PACK_LIMITS.works, image = u => u ?
       const flush = () => { if (parts.length) { files.set(`seasons/${id}-${n}.json`, JSON.stringify({ schema: 2, workKey: w.workKey, parts })); n++; parts = []; size = 0; } };
       for (const s of id ? seasonDetails ?? [] : []) {
         let part = null;
-        for (const e of (s.episodes ?? []).slice(0, PACK_LIMITS.episodes).map(episode)) {
+        if (s.episodes?.length > PACK_LIMITS.episodes) throw new Error('PACK_EPISODE_LIMIT');
+        for (const e of (s.episodes ?? []).map(episode)) {
           const b = bytes(e) + 1;
           if (size && size + b > PACK_LIMITS.seasonBytes) { flush(); part = null; }
           if (!part) { part = { season: s.number, episodes: [] }; parts.push(part); size += 40; const l = where.get(s.number) ?? []; l.push(n); where.set(s.number, l); }
@@ -40,6 +41,7 @@ export function packPublication(doc, { max = PACK_LIMITS.works, image = u => u ?
         }
       }
       flush();
+      if (seasons?.length > 200 || [...where.values()].some(files => files.length > 12)) throw new Error('PACK_SEASON_LIMIT');
       full.seasons = (seasons ?? []).map(s => some({ number: s.number, name: s.name, episodeCount: s.episodeCount, airDate: s.airDate, files: where.get(s.number) ?? null }));
     }
     (titles[shard] ??= []).push(full);

@@ -20,6 +20,18 @@ function app(files, o = {}) {
   return { log, catalog, index: r.index, feed: P.createPackagedFeed({ read, catalog, index: r.index, ...o }) };
 }
 
+test('pack rejects overflow and a missing season part cannot expose a prefix', async () => {
+  const huge = doc(0);
+  huge.works[0].seasonDetails[0].episodes = eps(PACK_LIMITS.episodes + 1);
+  assert.throws(() => packPublication(huge), /PACK_EPISODE_LIMIT/);
+  const files = packPublication(doc());
+  const name = [...files.keys()].find(n => n.startsWith('seasons/7-'));
+  files.set(name, JSON.stringify({ workKey: 's:tmdb:7', parts: [] }));
+  const x = app(files);
+  assert.equal(await x.feed.season('s:tmdb:7', 1), false);
+  assert.equal(x.catalog.extras('s:tmdb:7').seasons[0].episodes.length, 0);
+});
+
 test('pack: small index without episodes, fixed names, bounded files, rows first, images listed', () => {
   const files = packPublication(doc());
   assert.ok([...files.keys()].every(n => PACK_FILE.test(n)));

@@ -75,7 +75,11 @@ export function createPackagedFeed(o: { read: PackagedRead; catalog: CatalogServ
     if (!r?.ok || open.has(k)) return false;
     const files = new Map<number, number[]>();
     for (const s of Array.isArray((w as Record<string, unknown>).seasons) ? (w as { seasons: unknown[] }).seasons : []) if (obj(s) && Number.isInteger(s.number) && Array.isArray(s.files))
-      files.set(s.number as number, s.files.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < 1000).slice(0, PACKAGED_LIMITS.seasonFiles));
+    {
+      const ids = s.files.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < 1000);
+      if (ids.length !== s.files.length || ids.length > PACKAGED_LIMITS.seasonFiles || new Set(ids).size !== ids.length) return false;
+      files.set(s.number as number, ids);
+    }
     open.set(k, { files });
     o.catalog.merge({ entries: [r.entry], extras: new Map([[source, r.extras]]) });
     while (open.size > maxDetails) {
@@ -95,8 +99,15 @@ export function createPackagedFeed(o: { read: PackagedRead; catalog: CatalogServ
     const read = await bounded(Promise.all(list.map(async i => { stats.reads++; const d = json(await o.read(`seasons/${id}-${i}.json`)); return d.workKey === source && Array.isArray(d.parts) ? d.parts : []; })));
     const x = o.catalog.extras(k);
     if (!read || !x) return false;
-    const episodes: EpisodeInfo[] = read.flat().filter(p => obj(p) && p.season === n).flatMap(p => parseEpisodes((p as { episodes?: unknown }).episodes)).slice(0, TMDB_LIMITS.episodes);
-    if (!episodes.length) return false;
+    const episodes: EpisodeInfo[] = [];
+    for (const parts of read) {
+      const part = parts.filter(p => obj(p) && p.season === n);
+      if (part.length !== 1 || !obj(part[0]) || !Array.isArray(part[0].episodes)) return false;
+      const batch = parseEpisodes(part[0].episodes);
+      if (!batch.length || batch.length !== part[0].episodes.length || episodes.length + batch.length > TMDB_LIMITS.episodes) return false;
+      episodes.push(...batch);
+    }
+    if (!episodes.length || new Set(episodes.map(e => e.number)).size !== episodes.length) return false;
     return put(k, { ...x, seasons: x.seasons.map(z => (z.number === n ? { ...z, episodes } : z.episodes.length ? { ...z, episodes: [] } : z)) });
   }
   return { has: (key: WorkKey) => raw.has(o.catalog.canonical(key)), details, season, search: async (_q: string) => false, remote: false as const, stats, open: () => open.size };
