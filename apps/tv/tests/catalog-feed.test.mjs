@@ -38,7 +38,7 @@ const verified = { id: 'lane-a', report: [], entries: [{ workKey: 'm:tmdb:77', k
 
 async function setup(o = {}) {
   const t = clock(), tmdb = fakeTmdb(), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lori-feed-'));
-  const api = createCatalogApi({ tmdb: tmdb.client, imageFetch: fakeImages().fetch, cache: await openBoundedCache({ dir: path.join(dir, 'lru'), now: t.now }), now: t.now,
+  const api = createCatalogApi({ tmdb: o.seasonFixture ? { ...tmdb.client, season: o.seasonFixture } : tmdb.client, imageFetch: fakeImages().fetch, cache: await openBoundedCache({ dir: path.join(dir, 'lru'), now: t.now }), now: t.now,
     signer, stateDir: path.join(dir, 'state'), limiter: () => 0 });
   const net = { offline: false, hang: null, calls: [] };
   const transport = { async get(p, signal) {
@@ -211,6 +211,21 @@ test('superseding a search and stopping the feed cancel pending work immediately
   assert.equal(signals[1].aborted, true);
   assert.deepEqual(await Promise.all([first, second]), [false, false]);
   assert.equal(feed.stats.timeouts, 0);
+});
+
+test('real API and client paginate 3500 special episodes from one upstream snapshot', async () => {
+  let reads = 0;
+  const t = await setup({ seasonFixture: async (id, n) => {
+    reads++;
+    assert.deepEqual([id, n], [5, 0]);
+    return { season_number: n, name: 'Specials', episodes: Array.from({ length: 3500 }, (_, i) =>
+      ({ episode_number: i + 1, name: 'Special ' + (i + 1), runtime: 45 })) };
+  } });
+  const result = await t.client.season('s:tmdb:5', 0);
+  assert.equal(result.season.episodeCount, 3500);
+  assert.deepEqual(result.season.episodes.map(e => e.number), Array.from({ length: 3500 }, (_, i) => i + 1));
+  assert.equal(reads, 1);
+  assert.ok(t.net.calls.filter(p => p.includes('/season/0?')).length > 1);
 });
 
 test('remote season continues across bounded responses without losing specials', async () => {
