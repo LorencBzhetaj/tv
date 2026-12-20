@@ -218,11 +218,22 @@ test('remote season continues across bounded responses without losing specials',
   const transport = { get: async path => {
     paths.push(path);
     return { status: 200, body: JSON.stringify({ schema: 1, season: { seriesKey: 's:tmdb:5', number: 0,
-      episodes: [{ number: paths.length, title: 'Special' }], nextOffset: paths.length === 1 ? 1 : null } }) };
+      revision: 'a'.repeat(64), total: 2, episodes: [{ number: paths.length, title: 'Special' }], nextOffset: paths.length === 1 ? 1 : null } }) };
   } };
   // Reuse the authenticated fixture transport for trust, intercept only season pages.
   const t = await setup({ seasonPort: transport });
   const result = await t.client.season('s:tmdb:5', 0);
   assert.deepEqual(result.season.episodes.map(e => e.number), [1, 2]);
-  assert.deepEqual(paths, ['/v1/title/s:tmdb:5/season/0', '/v1/title/s:tmdb:5/season/0?offset=1']);
+  assert.deepEqual(paths, ['/v1/title/s:tmdb:5/season/0?offset=0', '/v1/title/s:tmdb:5/season/0?offset=1&revision=' + 'a'.repeat(64)]);
+});
+
+test('mixed revisions and missing final episodes never become a season', async () => {
+  for (const mixed of [true, false]) {
+    let i = 0;
+    const t = await setup({ seasonPort: { get: async () => ({ status: 200, body: JSON.stringify({ schema: 1,
+      season: { seriesKey: 's:tmdb:5', number: 0, episodes: [{ number: ++i }], total: mixed ? 2 : 3,
+        revision: (mixed && i === 2 ? 'b' : 'a').repeat(64), nextOffset: i === 1 ? 1 : null } }) }) } });
+    assert.equal(await t.client.season('s:tmdb:5', 0), null);
+    assert.equal(i, 2);
+  }
 });

@@ -185,7 +185,7 @@ test('hostile catalog responses: playable claims, foreign images, wrong keys, ov
     if (p === '/v1/title/m:tmdb:11') return { status: 200, body: JSON.stringify({ schema: 1, work: { ...odd, workKey: 'm:tmdb:12' } }) };
     if (p === '/v1/title/m:tmdb:13') return { status: 200, body: 'x'.repeat(600 * 1024) };
     if (p === '/v1/title/m:tmdb:14') return { status: 200, body: '<html>' };
-    if (p === '/v1/title/s:tmdb:15/season/1') return { status: 200, body: JSON.stringify({ schema: 1, season: { seriesKey: 's:tmdb:99', number: 1, episodes: [] } }) };
+    if (p === '/v1/title/s:tmdb:15/season/1?offset=0') return { status: 200, body: JSON.stringify({ schema: 1, season: { seriesKey: 's:tmdb:99', number: 1, revision: 'a'.repeat(64), total: 0, nextOffset: null, episodes: [] } }) };
     return null;
   };
   const row = await s.client.row('popular-movies');

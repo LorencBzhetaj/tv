@@ -56,7 +56,7 @@ const ROUTES = [
   ['row', /^\/v1\/rows\/((?:trending|popular|top_rated|upcoming|now_playing)-movies|(?:trending|popular|top_rated|on_the_air|airing_today)-series|anime-(?:movies|series)|genre-(?:movies|series)-[1-9][0-9]{0,5})$/, ['cursor']],
   ['search', /^\/v1\/search$/, ['q', 'cursor']],
   ['title', /^\/v1\/title\/((?:m|s):tmdb:[1-9][0-9]{0,9})$/, []],
-  ['season', /^\/v1\/title\/(s:tmdb:[1-9][0-9]{0,9})\/season\/(0|[1-9][0-9]{0,2})$/, ['offset']],
+  ['season', /^\/v1\/title\/(s:tmdb:[1-9][0-9]{0,9})\/season\/(0|[1-9][0-9]{0,2})$/, ['offset', 'revision']],
   ['image', /^\/v1\/image\/(w185|w300|w342|w780)\/([A-Za-z0-9_-]{1,80}\.(?:jpg|jpeg|png|webp))$/, []],
   ['manifest', /^\/v1\/manifest$/, []],
   ['health', /^\/v1\/health$/, []],
@@ -240,21 +240,28 @@ export function createCatalogApi(o) {
     });
     return { work: r.body, stale: r.stale };
   }
-  async function season(key, n, offset) {
+  async function season(key, n, offset, expected) {
     if (!/^(0|[1-9][0-9]{0,3})$/.test(offset)) throw new ApiError(400, 'BAD_CURSOR');
     const start = Number(offset);
+    if (start ? !/^[0-9a-f]{64}$/.test(expected ?? '') : expected != null) throw new ApiError(400, 'BAD_CURSOR');
     if (revoked.has(key)) throw new ApiError(410, 'REVOKED');
     const id = Number(WORK_KEY.exec(key)[2]);
-    const r = await swr(`season-v2:${key}:${n}:${start}`, TTL.season, async () => {
+    const r = await swr(`season-v3:${key}:${n}`, TTL.season, async () => {
       const s = mapSeason(id, await tmdb.season(id, n), '');
-      if (start && start >= s.episodes.length) throw new ApiError(400, 'BAD_CURSOR');
-      const page = s.episodes.slice(start, start + L.episodes).map(e => ({ ...e, overview: str(e.overview, L.episodeOverview), playable: false }));
-      const episodes = fitEpisodes(page, L.jsonBytes * 0.9);
-      if (page.length && !episodes.length) throw new ApiError(502, 'SEASON_TOO_LARGE');
-      const end = start + episodes.length;
-      return { ...s, overview: str(s.overview, L.overview), episodes, nextOffset: end < s.episodes.length ? end : null };
+      if (s.number !== n || s.episodes.length > 5000 || new Set(s.episodes.map(e => e.number)).size !== s.episodes.length)
+        throw new ApiError(502, 'INVALID_SEASON');
+      const revision = crypto.createHash('sha256').update(JSON.stringify(s)).digest('hex');
+      return { ...s, revision, overview: str(s.overview, L.overview),
+        episodes: s.episodes.map(e => ({ ...e, overview: str(e.overview, L.episodeOverview), playable: false })) };
     });
-    return { season: r.body, stale: r.stale };
+    const s = r.body, total = s.episodes.length;
+    if (start && start >= total) throw new ApiError(400, 'BAD_CURSOR');
+    if (start && expected !== s.revision) throw new ApiError(409, 'STALE_SEASON');
+    const page = s.episodes.slice(start, start + L.episodes);
+    const episodes = fitEpisodes(page, L.jsonBytes * 0.9);
+    if (page.length && !episodes.length) throw new ApiError(502, 'SEASON_TOO_LARGE');
+    const end = start + episodes.length;
+    return { season: { ...s, total, episodes, nextOffset: end < total ? end : null }, stale: r.stale };
   }
   async function search(q, page) {
     const names = genreLookup(await genres());
@@ -388,7 +395,7 @@ export function createCatalogApi(o) {
           return json(200, { schema: 1, ...(await search(text, pageCursor(q('cursor')))) }, 300);
         }
         case 'title': return json(200, { schema: 1, ...(await title(m[1])) }, 3600);
-        case 'season': return json(200, { schema: 1, ...(await season(m[1], Number(m[2]), q('offset') ?? '0')) }, 3600);
+        case 'season': return json(200, { schema: 1, ...(await season(m[1], Number(m[2]), q('offset') ?? '0', q('revision'))) }, 3600);
         case 'image': {
           const r = await image(m[1], m[2]);
           return { status: 200, headers: { ...baseHeaders(), 'content-type': r.type, 'content-length': String(r.bytes.length), 'cache-control': 'public, max-age=604800, immutable' }, body: r.bytes };

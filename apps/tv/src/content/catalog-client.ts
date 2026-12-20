@@ -303,19 +303,23 @@ export function createCatalogClient(o: CatalogClientOptions) {
     const trust = await trusted(), revoked = trust?.revoked ?? new Set<string>();
     if (trust) {
       if (revoked.has(key)) return null;
-      const r = await fetchJson(`/v1/title/${key}/season/${n}`, CLIENT_TTL.season, trust.network, signal);
+      const first = `/v1/title/${key}/season/${n}?offset=0`;
+      const r = await fetchJson(first, CLIENT_TTL.season, trust.network, signal);
       if (r && 'gone' in r) return null;
       const s = r?.doc.season;
       if (r && obj(s) && s.seriesKey === key && s.number === n) {
+        if (!Array.isArray(s.episodes) || typeof s.revision !== 'string' || !/^[a-f0-9]{64}$/.test(s.revision) ||
+            typeof s.total !== 'number' || !Number.isSafeInteger(s.total) || s.total < 0 || s.total > 5000) return null;
         const episodes = parseEpisodes(s.episodes);
         const seen = new Set(episodes.map(e => e.number));
+        if (seen.size !== s.episodes.length) return null;
         let offset = s.nextOffset;
         for (let page = 1; offset != null; page++) {
           if (page >= 32 || offset !== episodes.length || !offset || signal?.aborted) return null;
-          const next = await fetchJson(`/v1/title/${key}/season/${n}?offset=${offset}`, CLIENT_TTL.season, trust.network, signal);
-          if (!next || !('doc' in next)) return null;
+          const next = await fetchJson(`/v1/title/${key}/season/${n}?offset=${offset}&revision=${s.revision}`, CLIENT_TTL.season, trust.network, signal);
+          if (!next || !('doc' in next)) { await cachePurge(p => p === first); return null; }
           const part = next.doc.season;
-          if (!obj(part) || part.seriesKey !== key || part.number !== n || !Array.isArray(part.episodes)) return null;
+          if (!obj(part) || part.revision !== s.revision || part.total !== s.total || part.seriesKey !== key || part.number !== n || !Array.isArray(part.episodes)) return null;
           const batch = parseEpisodes(part.episodes);
           if (!batch.length || batch.length !== part.episodes.length || episodes.length + batch.length > 5000) return null;
           for (const e of batch) {
@@ -325,6 +329,7 @@ export function createCatalogClient(o: CatalogClientOptions) {
           }
           offset = part.nextOffset;
         }
+        if (offset !== null || episodes.length !== s.total || signal?.aborted) return null;
         return { season: { number: n, name: text(s.name, 120), episodeCount: episodes.length, airDate: null, episodes }, source: r.source };
       }
     }

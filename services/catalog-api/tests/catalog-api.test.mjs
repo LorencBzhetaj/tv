@@ -282,7 +282,10 @@ test('3B rows: new releases and anime use fixed TMDB queries; ids outside the gr
 test('season offsets preserve specials and reject out-of-range requests', async () => {
   const { get } = await setup();
   const path = '/v1/title/s:tmdb:5/season/9?offset=';
-  const full = (await get(path + '0')).json.season.episodes;
-  assert.deepEqual((await get(path + '149')).json.season.episodes, full.slice(149));
+  const { episodes: full, revision, total } = (await get(path + '0')).json.season;
+  assert.equal(total, 150);
+  assert.deepEqual((await get(path + '149&revision=' + revision)).json.season.episodes, full.slice(149));
+  assert.equal((await get(path + '149')).status, 400);
+  assert.equal((await get(path + '149&revision=' + 'f'.repeat(64))).status, 409);
   for (const value of ['150', '-1', '01', '1&offset=2']) assert.equal((await get(path + value)).status, 400);
 });
