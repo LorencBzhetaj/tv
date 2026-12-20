@@ -35,6 +35,7 @@ export interface PlayerHost {
   preflight?: MediaPreflight | null;
   /** Package 3, W1: every source for a title at once (catalog, attached libraries, registered providers). */
   discover?: (k: WorkKey) => Promise<Candidate[]>;
+  beginDiscovery?: (k: WorkKey) => import('../providers/discovery').DiscoveryRun;
   /** Package 3: gate state of the owner's connected sources (absent: every user source is refused). */
   userSource?: GateContext['userSource']; credentialAvailable?: GateContext['credentialAvailable'];
   userAddonsAllowed?: () => boolean;
@@ -133,6 +134,7 @@ export function createPlayerView(o: {
     controller: o.host.controller, catalog: o.services.catalog, stores: o.services.stores, profileId: o.services.profileId, mediaOrigins: o.services.mediaApproved, preflight: o.host.preflight ?? null,
     ...(o.host.network ? { isOnline: () => o.host.network!.isOnline() } : {}),
     ...(o.host.discover ? { discover: o.host.discover } : {}),
+    ...(o.host.beginDiscovery ? { beginDiscovery: o.host.beginDiscovery } : {}),
     ...(o.host.userSource ? { userSource: (id: string) => o.host.userSource!(id) } : {}), ...(o.host.credentialAvailable ? { credentialAvailable: (r: string) => o.host.credentialAvailable!(r) } : {}),
     ...(o.host.userAddonsAllowed ? { userAddonsAllowed: () => o.host.userAddonsAllowed!() } : {}),
     offers: async k => {

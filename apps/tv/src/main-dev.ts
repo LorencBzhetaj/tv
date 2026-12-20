@@ -6,7 +6,7 @@
 //  - the AVPlay session controller on the TV, or an HTML5 <video> stand-in in a desktop browser.
 import { mountFrame, type FrameApi } from './frame';
 import type { WorkKey } from './identity/work-key';
-import type { Candidate } from './providers/contracts';
+import type { DiscoveryRun } from './providers/discovery';
 import { nextPreset, presetLabel, readSubtitlePriority, saveSubtitlePriority } from './player/subtitle-priority';
 import type { AppServices } from './app/screens';
 import type { PreferenceStorage } from './preferences';
@@ -208,9 +208,25 @@ async function start(): Promise<void> {
   const discovery = createDiscovery({ engine: providerEngine, local: k => catalog.candidates(k) });
   // 3B "Look for a source": the answer found on the Details screen is handed to the Play that follows it (once,
   // within 30 s), so the owner's sources are not asked twice for the same press.
-  const found = new Map<WorkKey, { at: number; list: Candidate[] }>();
-  player.discover = async k => { const hit = found.get(k); found.delete(k); if (hit && Date.now() - hit.at < 30000) return hit.list; return (await discovery.discover(k)).candidates; };
-  const findSources = async (k: WorkKey) => { const list = (await discovery.discover(k)).candidates; found.clear(); found.set(k, { at: Date.now(), list }); return list.length; };
+  let found: { key: WorkKey; at: number; run: DiscoveryRun; detach(): void } | undefined;
+  player.beginDiscovery = k => {
+    const hit = found;
+    found = undefined;
+    hit?.detach();
+    if (hit && hit.key === k && Date.now() - hit.at < 30000) return hit.run;
+    hit?.run.cancel();
+    return discovery.begin(k);
+  };
+  const findSources = async (k: WorkKey, signal?: AbortSignal) => {
+    found?.detach();
+    found?.run.cancel();
+    const run = discovery.begin(k);
+    const cancel = () => { run.cancel(); if (found?.run === run) found = undefined; };
+    found = { key: k, at: Date.now(), run, detach: () => signal?.removeEventListener('abort', cancel) };
+    signal?.addEventListener('abort', cancel, { once: true });
+    const list = await run.ready;
+    return found?.run === run ? list.length : 0;
+  };
   const canDiscover = (k: WorkKey) => providerEngine.resolvers(k).some(p => p.descriptor.lane !== 'handoff');
   let subtitleOrder = readSubtitlePriority(storage);
   const subtitles = { get: () => subtitleOrder, next: () => { subtitleOrder = nextPreset(subtitleOrder); saveSubtitlePriority(storage, subtitleOrder); return subtitleOrder; }, label: presetLabel };

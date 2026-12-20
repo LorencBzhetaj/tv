@@ -57,6 +57,7 @@ export function createPlaybackEngine(o: {
   userAddonsAllowed?: () => boolean;
   /** W1: every source at once, within a time limit. Absent: the catalog's candidates only. */
   discover?: (k: WorkKey) => Promise<Candidate[]>;
+  beginDiscovery?: (k: WorkKey) => import('../providers/discovery').DiscoveryRun;
   /** W7: official-app offers shown after every source failed (secondary, never automatic). */
   offers?: (k: WorkKey) => Promise<HandoffOffer[]>;
   nowMs?: () => number; onStatus?: (s: ResolveStatus) => void; onEvent?: (e: SessionEvent) => void;
@@ -79,21 +80,40 @@ export function createPlaybackEngine(o: {
   let rankingPrefs: RankingPrefs = DEFAULT_RANKING;
   let intel: Intelligence = { observations: new Map(), codecs: {}, lastGood: null };
   let lastAliases = new Map<string, string[]>();
+  let discovery: import('../providers/discovery').DiscoveryRun | undefined;
+  let first: Candidate[] = [];
+  async function prepare(k: WorkKey, list: Candidate[], mine: number) {
+    const ids = list.map(c => c.stableSourceId);
+    const health = await Promise.all(ids.map(async id => [id, await o.stores.health.get(id).catch(() => undefined)] as const));
+    const learning = await loadIntel(k, ids);
+    if (mine !== epoch) return false;
+    healthCache = new Map(health.filter((x): x is readonly [string, SourceHealth] => !!x[1]));
+    intel = learning;
+    return true;
+  }
   const resolver = createResolver({
     // Health and learning are loaded for exactly the candidates found, before ranking.
     collect: async workKey => {
       const k = workKey as WorkKey, mine = epoch;
       let list: Candidate[];
-      try { list = o.discover ? await o.discover(k) : o.catalog.candidates(k); } catch { list = o.catalog.candidates(k); }
+      try {
+        discovery = o.beginDiscovery?.(k);
+        list = discovery ? await discovery.ready : o.discover ? await o.discover(k) : o.catalog.candidates(k);
+      } catch { list = o.catalog.candidates(k); }
       // Back during discovery (it waits for providers): nothing may open afterwards.
       if (mine !== epoch) return [];
-      const ids = list.map(c => c.stableSourceId);
-      healthCache = new Map(await Promise.all(ids.map(async id => [id, await o.stores.health.get(id).catch(() => undefined)] as const)).then(xs => xs.filter((x): x is readonly [string, SourceHealth] => !!x[1])));
-      intel = await loadIntel(k, ids);
-      // Back while health and learning loaded (TV acceptance 2026-12-12, Back at 0 ms): nothing may open afterwards.
-      if (mine !== epoch) return [];
-      return list;
+      first = list;
+      return await prepare(k, list, mine) ? list : [];
     },
+    ...(o.beginDiscovery ? { remaining: async (key: string) => {
+      const run = discovery, mine = epoch;
+      if (!run) return [];
+      const { candidates } = await run.complete;
+      if (mine !== epoch || run !== discovery) return [];
+      discovery = undefined;
+      const extra = candidates.filter(c => !first.some(a => a.stableSourceId === c.stableSourceId || a.url === c.url));
+      return extra.length && await prepare(key as WorkKey, [...first, ...extra], mine) ? extra : [];
+    } } : {}),
     // Lane A needs the build's origin list; Lane B needs the user's own approval of that source (in gateCandidate).
     gate: c => (c.lane === 'user' || mediaOriginApproved(c.url, mediaOrigins) ? gateCandidate(c, gateCtx) : { ok: false, reason: 'MEDIA_ORIGIN_NOT_APPROVED' }),
     // Only the per-profile quality cap is user-settable so far (M7); source order and labels stay neutral.
@@ -191,6 +211,9 @@ export function createPlaybackEngine(o: {
     /** Release barrier: progress is saved, then the player must reach NONE before the UI leaves. */
     async stop(): Promise<'released' | 'stuck'> {
       epoch++;
+      discovery?.cancel();
+      discovery = undefined;
+      first = [];
       watchdog?.stop();
       await save();
       const result = await o.controller.release();

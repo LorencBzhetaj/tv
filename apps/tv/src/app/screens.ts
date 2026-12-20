@@ -109,7 +109,7 @@ export interface AppServices {
   /** 3B: whether any source beyond the packaged catalog can be asked for this title (add-ons, user libraries). */
   canDiscover?: (k: WorkKey) => boolean;
   /** 3B: asks every source now (shared with Play); resolves to the number of eligible candidates found. */
-  findSources?: (k: WorkKey) => Promise<number>;
+  findSources?: (k: WorkKey, signal?: AbortSignal) => Promise<number>;
   /** 3B: subtitle language priority (empty: off unless the viewer chooses); Settings cycles the presets. */
   subtitles?: { get(): readonly string[]; next(): readonly string[]; label(list: readonly string[]): string } | null;
 }
@@ -245,15 +245,20 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     return { workKey: e.workKey, title: e.title, posterUrl: e.posterUrl, availability: e.availability, badge, progress: null };
   };
   /** Looks for a source now and plays it when one is found (never shown as Play before that). */
+  let finding: AbortController | undefined;
   async function findAndPlay(entry: CatalogEntry, key: WorkKey, title: string, startMs: number): Promise<void> {
     if (!s.findSources) return;
+    finding?.abort();
+    const request = finding = new AbortController();
     f.status(t('findingSource'));
-    const n = await s.findSources(key).catch(() => 0);
+    const n = await s.findSources(key, request.signal).catch(() => 0);
+    if (request.signal.aborted) return;
     if (n > 0) f.play({ ...entry, title }, { kind: 'play', workKey: key, startMs, label: title });
     else f.status(t('noSourceFound'));
   }
 
   async function render(preferred?: string | null, keepScroll = false): Promise<void> {
+    finding?.abort();
     const mine = ++seq, profile = s.profileId();
     const [progress, watchlist, pinned] = await Promise.all([s.stores.progress.all(profile), s.stores.watchlist.all(profile), s.stores.quickSwitch ? s.stores.quickSwitch.get(profile) : Promise.resolve([] as string[])]);
     quick = pinned;
@@ -1112,20 +1117,32 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
 
 
   /** Details and the open season's episodes, read before the single render of the Details screen. Opens on the season last watched. */
-  async function openDetails(key: WorkKey): Promise<void> {
+  async function openDetails(key: WorkKey): Promise<string | undefined> {
+    const mine = seq;
     await s.feed?.details(key);
+    if (mine !== seq || detailsKey !== key) return;
     const ordered = seasonOrder(s.catalog.extras(key)?.seasons ?? []), id = /^s:tmdb:(\d+)$/.exec(s.catalog.canonical?.(key) ?? key)?.[1];
     let watched: number | null = null;
     if (id && detailsSeason === null) {
       const last = (await s.stores.progress.all(s.profileId()).catch(() => [])).filter(r => r.workKey.startsWith(`e:tmdb:${id}:`)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+      if (mine !== seq || detailsKey !== key) return;
       const at = last ? last.workKey.split(':').map(Number) : null;
       if (at && ordered.some(z => z.number === at[3])) { detailsSeason = at[3]!; watched = at[4]!; }
     }
     const first = ordered.find(z => z.number === detailsSeason) ?? ordered[0];
     if (s.feed && first && !first.episodes.length && first.episodeCount) await s.feed.season(key, first.number);
-    if (watched !== null) { const i = s.catalog.extras(key)?.seasons.find(z => z.number === detailsSeason)?.episodes.findIndex(e => e.number === watched) ?? -1; if (i > 0) episodeFrom = Math.floor(i / EPISODE_PAGE) * EPISODE_PAGE; }
+    if (mine !== seq || detailsKey !== key) return;
+    if (watched !== null) {
+      const i = s.catalog.extras(key)?.seasons.find(z => z.number === detailsSeason)?.episodes.findIndex(e => e.number === watched) ?? -1;
+      if (i >= 0) {
+        episodeFrom = Math.floor(i / EPISODE_PAGE) * EPISODE_PAGE;
+        return `episode-${watched}`;
+      }
+    }
+    return undefined;
   }
   async function go(next: Screen, key: WorkKey | null = null): Promise<void> {
+    finding?.abort();
     closeSources();
     f.status('');
     if (next === 'details' || next === 'sources') {
@@ -1136,12 +1153,14 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     if (next !== 'sources') { signInAbort?.abort(); signInAbort = null; addonDisclosureShown = false; }
     screen = next;
     // Dynamic details (bounded by the feed timeout) before the first render, so the screen is built once.
-    if (next === 'details' && key) { const mine = seq; await openDetails(key); if (mine !== seq || detailsKey !== key) return; }
-    await render();
+    let preferred: string | undefined;
+    if (next === 'details' && key) { const mine = ++seq; preferred = await openDetails(key); if (mine !== seq || detailsKey !== key) return; }
+    await render(preferred);
   }
 
   /** NavigationStack restore: previous screen with its focus and scroll (AC-WL-2 for removed cards). */
   async function restore(entry: NavigationEntry): Promise<void> {
+    finding?.abort();
     const prevScreen = screen, prevKey = detailsKey, origin = entry.focus?.node ?? null;
     screen = entry.screen as Screen; detailsKey = (entry.state.workKey as WorkKey | null) ?? null;
     if (screen === 'details' && detailsKey) { const key = detailsKey, mine = seq; await openDetails(key); if (mine !== seq || detailsKey !== key) return; }

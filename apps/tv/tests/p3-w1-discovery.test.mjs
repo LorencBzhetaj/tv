@@ -52,6 +52,47 @@ test('external special retains completion across Back and rewatch, scoped to sta
 });
 function engineWith(list) { const e = new C.ProviderEngine(); for (const [d, a] of list) e.register(d, a, d); return e; }
 
+test('progressive replies keep deferred fallback and abort obsolete providers independently', async () => {
+  let signal, release;
+  const e = engineWith([
+    [desc('deferred'), { resolve: (_, ctx) => { signal = ctx.signal; return new Promise(r => { release = r; }); } }],
+    [desc('fast'), { resolve: async () => [cand('early', 'fast')] }],
+  ]);
+  const d = D.createDiscovery({ engine: e, local: () => [] });
+  const ticket = d.begin(KEY);
+  assert.deepEqual((await ticket.ready).map(c => c.name), ['early']);
+  assert.equal(signal.aborted, false);
+  release([cand('late', 'deferred')]);
+  assert.deepEqual((await ticket.complete).candidates.map(c => c.name), ['late', 'early']);
+  const obsolete = d.begin(KEY);
+  obsolete.cancel();
+  assert.equal(signal.aborted, true);
+  release([cand('obsolete', 'deferred')]);
+  assert.deepEqual((await obsolete.complete).candidates, []);
+});
+
+test('early opening failure waits for delayed quality-ranked fallback without retrying failed file', async () => {
+  let release;
+  const clock = fakeClock(), mock = strictAvPlay(clock, { openThrows: u => u.includes('broken') });
+  const e = engineWith([
+    [desc('fast'), { resolve: async () => [cand('broken', 'fast')] }],
+    [desc('slow'), { resolve: () => new Promise(r => { release = r; }) }],
+  ]);
+  const discovery = D.createDiscovery({ engine: e, local: () => [] });
+  const engine = m.createPlaybackEngine({ controller: player.createSessionController(mock.av, { scheduler: clock }),
+    catalog: svc.createCatalogService([]), stores: createStores(new MemoryStore()), profileId: () => 'default',
+    nowMs: clock.now, beginDiscovery: discovery.begin,
+    preflight: { check: async url => ({ ok: true, url, kind: 'file', checkedUris: 1 }) },
+    userSource: () => ({ enabled: true, approvedOrigins: new Set(['https://user.example']), allowPrivateHttp: false }) });
+  const play = engine.play(KEY, 0);
+  await run(clock, mock, 1000);
+  assert.equal(mock.calls.filter(c => c.startsWith('open')).length, 1);
+  release([cand('sd', 'slow', { qualityLabel: '480p' }), cand('hd', 'slow', { qualityLabel: '1080p' })]);
+  await run(clock, mock, 8000);
+  assert.equal((await play).stableSourceId, 'hd');
+  assert.equal(mock.calls.filter(c => c.startsWith('open')).length, 2);
+});
+
 test('W1: all providers are asked at once; a slow one is left out at the limit and reported', async () => {
   const asked = [];
   const e = engineWith([

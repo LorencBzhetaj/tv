@@ -28,34 +28,62 @@ export function createDiscovery(o: {
   limitMs?: number; timer?: DiscoveryTimer;
 }) {
   const limit = o.limitMs ?? DISCOVERY_LIMIT_MS, timer = o.timer ?? realTimer;
-  return {
-    async discover(workKey: WorkKey): Promise<DiscoveryResult> {
-      const local = (() => { try { return o.local(workKey); } catch { return []; } })();
-      const providers = o.engine.resolvers(workKey).filter(p => p.descriptor.lane !== 'handoff');
-      const reports: ProviderReport[] = [];
-      const asked = providers.map(async ({ descriptor, adapter }) => {
-        const started = timer.now(), ctl = new AbortController();
-        let id: unknown = null;
-        const late = new Promise<'timeout'>(resolve => { id = timer.set(() => { ctl.abort(); resolve('timeout'); }, limit); });
-        let got: Candidate[] | 'timeout' | 'error';
-        try { got = await Promise.race([adapter.resolve!(workKey, { signal: ctl.signal, now: new Date(timer.now()).toISOString() }), late]); }
-        catch { got = 'error'; }
-        finally { timer.clear(id); }
-        const ms = timer.now() - started;
-        if (got === 'timeout' || got === 'error' || !Array.isArray(got)) { reports.push({ providerId: descriptor.id, outcome: got === 'timeout' ? 'timeout' : 'error', kept: 0, dropped: 0, ms }); return []; }
-        const kept = got.slice(0, DISCOVERY_MAX_PER_PROVIDER).filter(c => !!c && typeof c === 'object' && c.workKey === workKey && c.providerId === descriptor.id &&
-          c.lane === descriptor.lane && descriptor.formats.includes(c.format) && insideOrigins(c.url, descriptor.origins.media));
-        reports.push({ providerId: descriptor.id, outcome: 'ok', kept: kept.length, dropped: got.length - kept.length, ms });
-        return kept;
-      });
-      const found = (await Promise.all(asked)).flat();
-      // One candidate per stable id and per file: the first answer wins (Lane A before add-ons), so the same file
-      // offered by two sources is tried once and never spends a fallback attempt.
+  function begin(workKey: WorkKey) {
+    const local = (() => { try { return o.local(workKey); } catch { return []; } })();
+    const providers = o.engine.resolvers(workKey).filter(p => p.descriptor.lane !== 'handoff');
+    const groups: Candidate[][] = [local];
+    const reports: ProviderReport[] = [];
+    const stop = new AbortController();
+    let remaining = providers.length, sent = false;
+    let early!: (list: Candidate[]) => void, finish!: (r: DiscoveryResult) => void;
+    const ready = new Promise<Candidate[]>(resolve => { early = resolve; });
+    const complete = new Promise<DiscoveryResult>(resolve => { finish = resolve; });
+
+    function publish() {
       const seen = new Set<string>(), files = new Set<string>(), candidates: Candidate[] = [];
-      const file = (u: string) => { try { return new URL(u).href; } catch { return u; } };
-      for (const c of [...local, ...found]) { if (seen.has(c.stableSourceId) || files.has(file(c.url))) continue; seen.add(c.stableSourceId); files.add(file(c.url)); candidates.push(c); }
-      return { candidates, reports: reports.sort((a, b) => a.providerId.localeCompare(b.providerId, 'en')) };
-    },
-  };
+      for (const c of groups.flat()) {
+        let file = c.url;
+        try { file = new URL(c.url).href; } catch { /* packaged path */ }
+        if (seen.has(c.stableSourceId) || files.has(file)) continue;
+        seen.add(c.stableSourceId); files.add(file); candidates.push(c);
+      }
+      if (!sent && (candidates.length || !remaining)) { sent = true; early(candidates); }
+      if (!remaining) finish({ candidates, reports: reports.sort((a, b) => a.providerId.localeCompare(b.providerId, 'en')) });
+    }
+
+    providers.forEach(({ descriptor: d, adapter }, index) => {
+      const started = timer.now(), ctl = new AbortController();
+      let done = false;
+      const settle = (outcome: ProviderReport['outcome'], kept: Candidate[] = [], dropped = 0) => {
+        if (done) return;
+        done = true;
+        timer.clear(id);
+        stop.signal.removeEventListener('abort', cancel);
+        if (outcome !== 'ok') ctl.abort();
+        groups[index + 1] = kept;
+        reports.push({ providerId: d.id, outcome, kept: kept.length, dropped, ms: timer.now() - started });
+        remaining--;
+        // Coalesce same-turn replies. ProviderEngine orders resolvers by provider ID.
+        if (!sent || !remaining) void Promise.resolve().then(publish);
+      };
+      const cancel = () => settle('error');
+      const id = timer.set(() => settle('timeout'), limit);
+      stop.signal.addEventListener('abort', cancel, { once: true });
+      try {
+        void Promise.resolve(adapter.resolve!(workKey, { signal: ctl.signal, now: new Date(started).toISOString() })).then(got => {
+          if (done) return;
+          if (!Array.isArray(got)) return settle('error');
+          const kept = got.slice(0, DISCOVERY_MAX_PER_PROVIDER).filter(c => !!c && typeof c === 'object' &&
+            c.workKey === workKey && c.providerId === d.id && c.lane === d.lane &&
+            d.formats.includes(c.format) && insideOrigins(c.url, d.origins.media));
+          settle('ok', kept, got.length - kept.length);
+        }).catch(cancel);
+      } catch { cancel(); }
+    });
+    if (!remaining || local.length) void Promise.resolve().then(publish);
+    return { ready, complete, cancel: () => stop.abort() };
+  }
+  return { begin, discover: (key: WorkKey) => begin(key).complete };
 }
 export type Discovery = ReturnType<typeof createDiscovery>;
+export type DiscoveryRun = ReturnType<Discovery['begin']>;

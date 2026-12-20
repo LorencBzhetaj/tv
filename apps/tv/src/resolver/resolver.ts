@@ -20,6 +20,7 @@ export type ResolveOutcome =
 
 export interface ResolverDeps {
   collect(workKey: string): Promise<Candidate[]>;
+  remaining?(workKey: string): Promise<Candidate[]>;
   gate(candidate: Candidate): GateResult;
   rank(candidates: Candidate[]): Candidate[];
   refresh?(candidate: Candidate): Promise<Candidate | null>;
@@ -63,13 +64,31 @@ export function createResolver(deps: ResolverDeps) {
     let waiting = false;
     const skippedProviders = new Set<string>();
     let pending = ranked.filter(c => !session?.tried.has(c.stableSourceId));
-    const total = pending.length, unreachable: Candidate[] = [];
+    let total = pending.length;
+    const unreachable: Candidate[] = [];
     /** After a failure the remaining files on other servers come first; the rest keep their order and stay available. */
     const otherServersFirst = (url: string) => { const host = hostOf(url); if (host) pending = [...pending.filter(c => hostOf(c.url) !== host), ...pending.filter(c => hostOf(c.url) === host)]; };
     const penalize = async (at: string) => { for (const c of unreachable.splice(0)) await deps.health.failure(c.stableSourceId, 'OPEN_FAILED', at).catch(() => undefined); };
     if (session?.midstream && session.current) otherServersFirst(session.current.url);
-    for (let original = pending.shift(); original; original = pending.shift()) {
+    const owner = session;
+    let more = deps.remaining;
+    while (true) {
       if (attempts >= budget.maxAttempts || deps.now() - started >= budget.totalMs) break;
+      if (!pending.length && more && owner) {
+        const late = await more(workKey).catch(() => []);
+        more = undefined;
+        if (session !== owner) return { kind: 'unavailable', message: 'CANCELLED', reasons, offers: [] };
+        const extra = late.filter(c => deps.gate(c).ok && !owner.tried.has(c.stableSourceId));
+        if (extra.length) {
+          owner.ranked = deps.rank([...owner.ranked, ...extra]);
+          pending = owner.ranked.filter(c => !owner.tried.has(c.stableSourceId));
+          total = attempts + pending.length;
+          if (owner.current) otherServersFirst(owner.current.url);
+        }
+        continue;
+      }
+      const original = pending.shift();
+      if (!original) break;
       if (skippedProviders.has(original.providerId)) { reasons.push({ stableSourceId: original.stableSourceId, name: original.name, code: 'SKIPPED_AUTH' }); continue; }
       // Offline: remote sources wait for the network (they stay untried); packaged sources still play.
       if (offline(original)) { waiting = true; continue; }
@@ -145,7 +164,7 @@ export function createResolver(deps: ResolverDeps) {
         const eligible: Candidate[] = [];
         const reasons: AttemptReason[] = [];
         for (const c of collected) { const g = deps.gate(c); if (g.ok) eligible.push(c); else reasons.push({ stableSourceId: c.stableSourceId, name: c.name, code: `INELIGIBLE:${g.reason}` }); }
-        if (!eligible.length) return unavailable(request.workKey, 'NO_ELIGIBLE_SOURCE', reasons);
+        if (!eligible.length && !deps.remaining) return unavailable(request.workKey, 'NO_ELIGIBLE_SOURCE', reasons);
         const ranked = deps.rank(eligible);
         session = { workKey: request.workKey, kind: request.kind, ranked, tried: new Set(), midstream: 0, current: null };
         return await attempt(request.workKey, request.kind, ranked, request.startPositionMs, reasons);
