@@ -156,6 +156,16 @@ test('B5: Details opens on the season last watched and marks the episode; Home k
   assert.match(spans(app.get('episode-1')), /9:50/);
 });
 
+test('B5 restart with existing progress restores special, focus and resume from storage', async () => {
+  const first = await startWith({ __progress: [{ workKey: 'e:tmdb:9:0:1', positionMs: 600000, durationMs: 2400000,
+    state: 'started', updatedAt: new Date().toISOString() }] });
+  const { app } = await startWith({ __restartStore: first.ctl.kv });
+  await openShow(app);
+  assert.match(app.get('season-0').className, /selected/);
+  assert.equal(app.document.activeElement.id, 'episode-1');
+  assert.match(spans(app.get('episode-1')), /9:50/);
+});
+
 test('B5: search tells "service did not answer" from "nothing found", and offers further pages', async () => {
   const { app, ctl } = await startWith({ __feed: true });
   ctl.reachable = false;

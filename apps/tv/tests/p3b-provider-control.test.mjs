@@ -44,6 +44,17 @@ test('restart rechecks all signatures, preserves historical revocations and reje
   assert.equal((await make(kv)).status, 'rejected:STORAGE_INVALID');
 });
 
+test('restart rejects a replaced older snapshot even when its signatures are valid', async () => {
+  const kv = new MemoryStore(), c = await make(kv);
+  await c.accept(pub(1, [p('aaa')]));
+  const old = await kv.get('providers/registry');
+  await c.accept(pub(2, [p('aaa', { status: 'revoked' })]));
+  await kv.put('providers/registry', old);
+  const again = await make(kv);
+  assert.equal(again.status, 'rejected:STORAGE_INVALID');
+  assert.equal(again.blocked('https://aaa.example', 'api'), 'disabled');
+});
+
 test('legacy unsigned data and unavailable storage cannot enable providers', async () => {
   const kv = new MemoryStore();
   await kv.put('providers/registry', { registry: JSON.parse(pub(3, [])['provider-registry.json']), scheme: 'test-only', revoked: [] });

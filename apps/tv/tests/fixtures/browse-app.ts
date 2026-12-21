@@ -28,7 +28,8 @@ const catalog = createCatalogService([part.part, mine]);
 const w = window as unknown as { __feed?: boolean; __progress?: Array<{ workKey: string; positionMs: number; durationMs: number; state: 'started' | 'completed'; updatedAt: string }> };
 const ctl = { asked: [] as string[], seasons: [] as string[], searches: [] as string[], loads: false, reachable: true, more: false, answer: 0, subtitles: ['sq', 'en', 'it'] as string[] };
 (window as unknown as { __browse: typeof ctl }).__browse = ctl;
-const kv = new MemoryStore();
+const kv = (window as unknown as { __restartStore?: MemoryStore }).__restartStore ?? new MemoryStore();
+Object.assign(ctl, { kv });
 const stores = createStores(kv);
 for (const r of w.__progress ?? []) void stores.progress.put('default', { ...r, workKey: r.workKey as never, lastSourceStableId: null });
 if (w.__feed) { const x = catalog.extras('s:tmdb:9' as never)!; x.seasons = x.seasons.map(z => ({ ...z, episodes: [] })); }

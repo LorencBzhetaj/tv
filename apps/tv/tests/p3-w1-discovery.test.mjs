@@ -80,8 +80,10 @@ test('progressive replies keep deferred fallback and abort obsolete providers in
   const ticket = d.begin(KEY);
   assert.deepEqual((await ticket.ready).map(c => c.name), ['early']);
   assert.equal(signal.aborted, false);
-  release([cand('late', 'deferred')]);
-  assert.deepEqual((await ticket.complete).candidates.map(c => c.name), ['late', 'early']);
+  release([cand('late', 'deferred'), cand('foreign', 'deferred', { url: 'https://user.example.invalid/media.mp4' })]);
+  const completed = await ticket.complete;
+  assert.deepEqual(completed.candidates.map(c => c.name), ['late', 'early']);
+  assert.equal(completed.reports.find(r => r.providerId === 'deferred').dropped, 1);
   const obsolete = d.begin(KEY);
   obsolete.cancel();
   assert.equal(signal.aborted, true);
