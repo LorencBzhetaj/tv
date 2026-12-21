@@ -32,8 +32,9 @@ export async function securityPrerequisites(env = process.env, appRoot = root) {
       problems.push(`${name.toUpperCase()} fixture unavailable (${variable}; ${error.code ?? error.message}). Provision the original trusted WGT through a private absolute path.`);
     }
   }
-  const java = path.join(paths.sdk, 'jdk', 'bin', 'java.exe');
-  const javac = path.join(paths.sdk, 'jdk', 'bin', 'javac.exe');
+  const suffix = process.platform === 'win32' ? '.exe' : '';
+  const java = path.join(paths.sdk, 'jdk', 'bin', 'java' + suffix);
+  const javac = path.join(paths.sdk, 'jdk', 'bin', 'javac' + suffix);
   for (const [name, file] of [['Java', java], ['Javac', javac]]) {
     try { if (!(await fs.stat(file)).isFile()) throw new Error(); }
     catch { problems.push(`${name} unavailable. Set LORI_TIZEN_SDK to the existing SDK data directory.`); }
