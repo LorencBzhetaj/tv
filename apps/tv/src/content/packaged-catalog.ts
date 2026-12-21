@@ -116,6 +116,7 @@ export type PackagedFeed = ReturnType<typeof createPackagedFeed>;
 
 /** What the screens use: packaged files, the catalog service, or both. */
 export interface ScreenFeed { details(k: WorkKey): Promise<boolean>; season(k: WorkKey, n: number): Promise<boolean>; search(q: string): Promise<boolean>;
+  pinNavigation?(key: WorkKey | null): void;
   /** False when search covers only the titles on this TV. */
   remote?: boolean;
   answers?(q: string): CatalogEntry[]; searchMore?(): Promise<boolean>; rowMore?(id: string): Promise<WorkKey[]>; searchState?(): { failed: boolean; more: boolean } }

@@ -40,7 +40,20 @@ export function createSearchIndex(entries: readonly CatalogEntry[], cache?: Sear
     return null;
   }
   return {
-    size: docs.length,
+    get size() { return docs.length; },
+    /** CatalogService supplies title/key sorted entries. Metadata fills never rename a title. */
+    update(entry: CatalogEntry, compare: (a: CatalogEntry, b: CatalogEntry) => number, remove = false) {
+      if (entry.kind === 'episode') return;
+      let lo = 0, hi = docs.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (compare(docs[mid]!.entry, entry) < 0) lo = mid + 1;
+        else hi = mid;
+      }
+      const exists = docs[lo]?.entry.workKey === entry.workKey;
+      if (remove) { if (exists) docs.splice(lo, 1); }
+      else docs.splice(lo, exists ? 1 : 0, docOf(entry, cache));
+    },
     search(query: string, scope: Scope = 'all', limit = 60): SearchResult {
       const q = fold(query).slice(0, 80);
       if (!q) return { hits: [], people: [] };

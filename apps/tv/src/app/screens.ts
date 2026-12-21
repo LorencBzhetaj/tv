@@ -216,6 +216,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   const imageAllowed = (u: string): boolean => LOCAL_IMAGE.test(u) || (!!s.imageOrigin && u.startsWith(`${s.imageOrigin}/v1/image/`) && /^w[0-9]{3}\/[A-Za-z0-9_-]{1,80}\.(jpg|jpeg|png|webp)$/.test(u.slice(s.imageOrigin.length + 10)));
   function cardEl(c: Card, id: string) {
     const b = btn(id, '', `card ${c.availability}`);
+    b.addEventListener('focus', () => s.feed?.pinNavigation?.(detailsKey ?? c.workKey));
     const art = el('span', 'art', c.posterUrl ? '' : t('noArtwork')); art.setAttribute('aria-hidden', 'true');
     if (c.posterUrl && imageAllowed(c.posterUrl)) { const i = el('img', 'poster'); i.loading = 'lazy'; i.decoding = 'async'; i.src = c.posterUrl; i.alt = ''; art.append(i); }
     b.append(art, el('span', 'card-title', c.title));
@@ -1152,6 +1153,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     } else { f.navigation.resetTo({ screen: next, focus: null, state: {} }); detailsKey = null; gate = null; pendingRemove = null; appsState.editing = false; appsState.selected = null; }
     if (next !== 'sources') { signInAbort?.abort(); signInAbort = null; addonDisclosureShown = false; }
     screen = next;
+    s.feed?.pinNavigation?.(detailsKey);
     // Dynamic details (bounded by the feed timeout) before the first render, so the screen is built once.
     let preferred: string | undefined;
     if (next === 'details' && key) { const mine = ++seq; preferred = await openDetails(key); if (mine !== seq || detailsKey !== key) return; }
@@ -1163,6 +1165,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     finding?.abort();
     const prevScreen = screen, prevKey = detailsKey, origin = entry.focus?.node ?? null;
     screen = entry.screen as Screen; detailsKey = (entry.state.workKey as WorkKey | null) ?? null;
+    s.feed?.pinNavigation?.(detailsKey);
     if (screen === 'details' && detailsKey) { const key = detailsKey, mine = seq; await openDetails(key); if (mine !== seq || detailsKey !== key) return; }
     let preferred = origin;
     if (prevScreen === 'details' && screen === 'watchlist' && prevKey && origin && !(await s.stores.watchlist.has(s.profileId(), prevKey))) {

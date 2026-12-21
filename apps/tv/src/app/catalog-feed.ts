@@ -14,6 +14,8 @@ import type { WorkKey } from '../identity/work-key';
 import type { CatalogService } from './catalog-service';
 
 export const FEED_LIMITS = Object.freeze({ works: 1000, rowPages: 3, timeoutMs: 1500, restore: 40 });
+/** Reserve a bounded remote window even with a full 2,000-title packaged index. */
+export const dynamicCapacity = (packaged: number) => Math.max(256, Math.min(FEED_LIMITS.works, 2000 - packaged));
 export type FeedChange = 'rows' | 'search' | 'details';
 
 export interface CatalogFeedOptions {
@@ -34,6 +36,7 @@ export function createCatalogFeed(o: CatalogFeedOptions) {
   const setTimer = o.setTimer ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
   const clearTimer = o.clearTimer ?? ((h: unknown) => clearTimeout(h as ReturnType<typeof setTimeout>));
   const added = new Set<WorkKey>();
+  let active: WorkKey | null = null;
   const stats = { merges: 0, dropped: 0, timeouts: 0, capped: 0, errors: 0, evicted: 0 };
   let kept: ReadonlySet<WorkKey> = new Set();
   /** Where to continue: the next page of the current search and of each row. */
@@ -71,7 +74,7 @@ export function createCatalogFeed(o: CatalogFeedOptions) {
       if (o.catalog.get(e.workKey)) return true;
       if (added.size >= maxWorks) {
         let old: WorkKey | null = null;
-        for (const k of added) if (!now.has(k) && !kept.has(k)) { old = k; break; }
+        for (const k of added) if (k !== active && !now.has(k) && !kept.has(k)) { old = k; break; }
         if (!old) { stats.capped++; return false; }
         added.delete(old); out.push(old); stats.evicted++;
       }
@@ -87,7 +90,9 @@ export function createCatalogFeed(o: CatalogFeedOptions) {
     return changed;
   }
   /** Reads the protected titles when the next merge could reach the bound. */
-  async function room(n: number): Promise<void> { if (added.size + n > maxWorks && o.protect) kept = await o.protect().catch(() => kept); }
+  async function room(n: number): Promise<void> {
+    if (added.size + n > maxWorks && o.protect) kept = await o.protect().catch(() => new Set(added));
+  }
   const fresh = (source: Source) => source !== 'bundled';
 
   /** Discovery rows, page by page (each page is merged and announced as it arrives). */
@@ -177,6 +182,7 @@ export function createCatalogFeed(o: CatalogFeedOptions) {
     }
   }
   return { start, restore, search, searchMore, rowMore, details, season, stats,
+    pinNavigation: (key: WorkKey | null) => { active = key && o.catalog.canonical(key); },
     /** What the last search did, so the screen can tell "nothing found" from "service not reachable". */
     /** Titles of the service's answer to `q`, in its order; empty for any other query. */
     answers: (q: string): CatalogEntry[] => (answer.q === q ? answer.keys.flatMap(k => o.catalog.get(k) ?? []) : []),

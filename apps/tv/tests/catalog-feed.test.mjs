@@ -23,7 +23,7 @@ const trustTs = await loadTs('src/content/catalog-trust.ts');
 const { parseTmdbPart } = await loadTs('src/content/tmdb-part.ts');
 const { MemoryStore } = await loadTs('src/storage/kv.ts');
 const svc = await loadTs('src/app/catalog-service.ts');
-const { createCatalogFeed, FEED_LIMITS } = await loadTs('src/app/catalog-feed.ts');
+const { createCatalogFeed, FEED_LIMITS, dynamicCapacity } = await loadTs('src/app/catalog-feed.ts');
 
 const sha = s => crypto.createHash('sha256').update(s, 'utf8').digest('hex');
 const keys = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
@@ -150,6 +150,26 @@ function numbered(o = {}) {
   const catalog = svc.createCatalogService([verified, bundled]);
   return { catalog, calls, feed: createCatalogFeed({ client, catalog, ...(o.feed ?? {}) }) };
 }
+
+test('full starter retains a bounded remote window and updates a warm search index in place', async () => {
+  const cap = dynamicCapacity(2000);
+  assert.equal(cap, 256);
+  const s = numbered({ feed: { maxWorks: cap, protect: async () => new Set(['m:tmdb:5000', 'm:tmdb:5001']) } });
+  const starter = parseTmdbPart({ schema: 1, source: 'tmdb', attribution: [], rows: [],
+    works: Array.from({ length: 2000 }, (_, i) => ({ workKey: 'm:tmdb:' + (10000 + i), title: 'Starter ' + i, kind: 'movie', playable: false })) });
+  assert.equal(starter.ok, true);
+  s.catalog.merge({ entries: starter.part.entries });
+  const index = s.catalog.index, size = index.size;
+  await s.feed.search('5000');
+  await s.feed.search('5002');
+  s.feed.pinNavigation('m:tmdb:5002');
+  for (let n = 5004; n <= 5400; n += 2) await s.feed.search(String(n));
+  assert.equal(s.catalog.index, index);
+  assert.equal(index.size, size + cap);
+  for (const n of [5000, 5001, 5002, 5400, 11999]) assert.ok(s.catalog.get('m:tmdb:' + n));
+  assert.equal(index.search('Film 5003').hits.length, 0);
+  assert.equal(index.search('Film 5400').hits[0].entry.workKey, 'm:tmdb:5400');
+});
 
 test('memory bound: 1,500 titles found by search never block the next search; watchlist and sources stay', async () => {
   const s = numbered({ feed: { maxWorks: 100, protect: async () => new Set(['m:tmdb:2000']) } });

@@ -226,9 +226,10 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
   const collator = new Intl.Collator('en'), searchDocs: SearchDocs = new WeakMap();
   /** Starts from the previous order, so a few new titles among thousands cost a few comparisons each. */
   let order: CatalogEntry[] = [];
+  const compare = (a: CatalogEntry, b: CatalogEntry) => collator.compare(a.title, b.title) || collator.compare(a.workKey, b.workKey);
   const sorted = () => {
     const kept = order.filter(e => byKey.get(e.workKey) === e), have = new Set(kept);
-    return (order = [...kept, ...[...byKey.values()].filter(e => !have.has(e))].sort((a, b) => collator.compare(a.title, b.title) || collator.compare(a.workKey, b.workKey)));
+    return (order = [...kept, ...[...byKey.values()].filter(e => !have.has(e))].sort(compare));
   };
   // Built on first use and after a change (B5): opening a title must not sort and index the whole catalog again.
   let entries: CatalogEntry[] | null = null, index: ReturnType<typeof createSearchIndex> | null = null, version = 0;
@@ -342,21 +343,34 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
       for (const raw of part.entries) {
         const e = at(raw);
         const prev = byKey.get(e.workKey);
-        if (prev) { const f = fill(prev, e); if (f) dirty = true; if (f === 'index') reindex = true; continue; }
-        byKey.set(e.workKey, { ...e, availability: 'unavailable', sourceCount: 0, lanes: [], offers: [] }); dirty = reindex = true;
+        if (prev) { const f = fill(prev, e); if (f) dirty = true; if (f === 'index') index?.update(prev, compare); continue; }
+        const added: CatalogEntry = { ...e, availability: 'unavailable', sourceCount: 0, lanes: [], offers: [] };
+        byKey.set(e.workKey, added);
+        index?.update(added, compare);
+        dirty = reindex = true;
       }
       for (const [raw, x] of part.extras ?? []) { const k = canon(raw); if (byKey.has(k) && extras.get(k) !== x) { extras.set(k, x); if (x.imdb) addImdb(x.imdb, k); dirty = true; } }
       for (const r of part.rows ?? []) { rows = [...rows.filter(x => x.id !== r.id), { id: r.id, keys: [...new Set(r.keys.map(canon))].filter(k => byKey.has(k)), ...(r.title ? { title: r.title } : {}) }]; dirty = true; }
-      if (reindex) changed(); else if (dirty) version++;
+      if (reindex) entries = null;
+      if (dirty) version++;
       return dirty;
     },
     /** Forgets information-only titles (the feed's memory bound). A title with a source or an app offer always stays. */
     drop(keys: Iterable<WorkKey>): void {
       const gone = new Set<WorkKey>();
-      for (const raw of keys) { const k = canon(raw), e = byKey.get(k); if (e && !e.sourceCount && !e.offers.length && e.availability === 'unavailable') { byKey.delete(k); extras.delete(k); gone.add(k); } }
+      for (const raw of keys) {
+        const k = canon(raw), e = byKey.get(k);
+        if (e && !e.sourceCount && !e.offers.length && e.availability === 'unavailable') {
+          index?.update(e, compare, true);
+          const id = imdbByKey.get(k);
+          if (id) { imdbByKey.delete(k); imdb.delete(id); }
+          byKey.delete(k); extras.delete(k); gone.add(k);
+        }
+      }
       if (!gone.size) return;
       rows = rows.map(r => (r.keys.some(k => gone.has(k)) ? { ...r, keys: r.keys.filter(k => !gone.has(k)) } : r));
-      changed();
+      entries = null;
+      version++;
     },
   };
 }

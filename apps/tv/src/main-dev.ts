@@ -44,7 +44,7 @@ import { mountRelayBridge } from './remote/relay-dom';
 import type { RelaySaved } from './remote/relay-client';
 import { ProviderEngine } from './providers/contracts';
 import { createProviderControl } from './providers/provider-control';
-import { createCatalogFeed } from './app/catalog-feed';
+import { createCatalogFeed, dynamicCapacity } from './app/catalog-feed';
 import { createCatalogClient } from './content/catalog-client';
 import { createCatalogTransport } from './content/catalog-transport';
 import { importAnchor } from './content/catalog-trust';
@@ -201,7 +201,7 @@ async function start(): Promise<void> {
     const p = profiles.activeId(), stores = createStores(kv), [w, r] = await Promise.all([stores.watchlist.all(p), stores.progress.all(p)]);
     return new Set([...r.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), ...w].map(x => { const m = /^e:tmdb:(\d+):/.exec(x.workKey); return (m ? `s:tmdb:${m[1]}` : x.workKey) as WorkKey; }));
   };
-  const remoteFeed = catalogClient ? createCatalogFeed({ client: catalogClient, catalog, protect: ownTitles, maxWorks: Math.max(0, 2000 - (packagedIndex?.part.entries.length ?? 0)) }) : null;
+  const remoteFeed = catalogClient ? createCatalogFeed({ client: catalogClient, catalog, protect: ownTitles, maxWorks: dynamicCapacity(packagedIndex?.part.entries.length ?? 0) }) : null;
   // Package 3, W1: Play asks every source at once. Lane A and attached libraries come from the catalog; providers
   // registered in the engine (user add-ons, W6) answer within the discovery limit or are left out.
   const providerEngine = new ProviderEngine();
