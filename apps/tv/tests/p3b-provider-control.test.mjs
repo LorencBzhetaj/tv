@@ -9,6 +9,49 @@ const p = (id, extra = {}) => ({ id, kind: 'xtream', name: id, status: 'active',
 const pub = (sequence, providers, o = {}) => Object.fromEntries(C.buildRegistryPublication(JSON.stringify({ schemaVersion: 1, kind: 'lori-provider-registry', sequence, generatedAt: AT, providers }), { generatedAt: AT, sha256, sign: x => ({ scheme: 'test-only', keyId: 't', value: 'TEST-NOT-A-SIGNATURE:' + sha256(x) }), ...o }));
 const make = (kv = new MemoryStore(), allowTestSignature = true) => C.createProviderControl({ kv, nowMs: () => Date.parse(AT), trust: { allowTestSignature, anchors: new Map(), sha256 }, build: { apiOrigins: new Set(['https://aaa.example']), mediaOrigins: new Set(['https://cdn.example', 'https://films.example']) } });
 
+test('failed commit keeps deny policy in memory and torn storage is quarantined across restart', async () => {
+  for (const failAt of [1, 2]) {
+    const kv = new MemoryStore(), c = await make(kv);
+    await c.accept(pub(1, [p('aaa')]));
+    const write = kv.put.bind(kv);
+    let writes = 0;
+    kv.put = async (...args) => { if (++writes === failAt) throw Error('quota'); await write(...args); };
+    const deny = pub(2, [p('aaa', { status: 'revoked' })]);
+    assert.equal(await c.accept(deny), 'rejected:STORAGE_FAILURE');
+    assert.equal(c.blocked('https://aaa.example', 'api'), 'revoked');
+    assert.equal(await c.accept(deny), 'rejected:STORAGE_FAILURE');
+    const again = await make(kv);
+    assert.equal(again.status, 'rejected:STORAGE_INVALID');
+    assert.equal(again.blocked('https://aaa.example', 'api'), 'disabled');
+    assert.equal(again.mediaAllowed(new Set(['https://films.example'])).size, 0);
+    assert.equal(await again.accept(pub(1, [])), 'rejected:STORAGE_INVALID');
+  }
+});
+
+test('restart rechecks all signatures, preserves historical revocations and rejects older and divergent registries', async () => {
+  const kv = new MemoryStore(), c = await make(kv);
+  assert.deepEqual(await Promise.all([c.accept(pub(4, [p('aaa', { status: 'revoked' })])), c.accept(pub(5, []))]), ['applied', 'applied']);
+  const again = await make(kv);
+  assert.equal(again.blocked('https://aaa.example', 'api'), 'revoked');
+  assert.equal(await again.accept(pub(4, [])), 'rejected:ROLLBACK');
+  assert.equal(await again.accept(pub(5, [p('aaa')])), 'rejected:REPLAY_CONFLICT');
+  assert.equal((await make(kv, false)).status, 'rejected:STORAGE_INVALID');
+  const history = JSON.parse(await kv.get('providers/registry'));
+  history[0]['provider-registry.json'] += ' ';
+  const tampered = JSON.stringify(history);
+  await kv.put('providers/registry', tampered);
+  await kv.put('providers/registry/commit', sha256(tampered));
+  assert.equal((await make(kv)).status, 'rejected:STORAGE_INVALID');
+});
+
+test('legacy unsigned data and unavailable storage cannot enable providers', async () => {
+  const kv = new MemoryStore();
+  await kv.put('providers/registry', { registry: JSON.parse(pub(3, [])['provider-registry.json']), scheme: 'test-only', revoked: [] });
+  assert.equal((await make(kv)).status, 'rejected:STORAGE_INVALID');
+  kv.get = async () => { throw Error('unavailable'); };
+  assert.equal((await make(kv)).blocked('https://aaa.example', 'api'), 'disabled');
+});
+
 test('switching off and revoking block the server; the last registry survives a restart; unknown servers are untouched', async () => {
   const kv = new MemoryStore(), c = await make(kv);
   assert.equal(c.blocked('https://aaa.example', 'api'), null);
