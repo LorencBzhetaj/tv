@@ -123,7 +123,7 @@ async function start(): Promise<void> {
   if (bundled.ok) parts.push(bundled.part); else console.warn('Bundled catalog rejected:', bundled.reason);
   // Metadata only, after the source parts: it fills gaps and adds discovery rails, never sources.
   // B4 benchmark (Dev only): a stored size limit trims the packaged TMDB file; boot timings are exposed for the TV tool.
-  const benchLimit = validBenchLimit(await kv.get<number>(BENCH_LIMIT_KEY).catch(() => undefined)), bench = { limit: benchLimit, tmdbWorks: 0, parseMs: 0, catalogMs: 0 };
+  const benchLimit = validBenchLimit(await kv.get<number>(BENCH_LIMIT_KEY).catch(() => undefined)), bench = { limit: benchLimit, tmdbWorks: 0, parseMs: 0, catalogMs: 0, readyMs: 0 };
   (window as unknown as { __loriBench?: typeof bench }).__loriBench = bench;
   let packagedIndex: PackagedIndex | null = null;
   const text = await indexText, t0 = performance.now();
@@ -267,6 +267,7 @@ async function start(): Promise<void> {
     if (frameEl) mountRelayBridge({ frame: frameEl, catalog, origin: __LORI_REMOTE_RELAY__, locale: () => readPreferences(storage).locale, restricted: async () => !!(await profiles.active()).kids,
       app: () => frameApi, sources: { addM3u: (n, u) => sources.addM3u(n, u), addXtream: (n, sv, us, pw) => sources.addXtream(n, sv, us, pw) }, persist });
   }
+  bench.readyMs = Math.round(performance.now());
   bootStatus.dataset.state = 'ready';
   if (remoteFeed) { const read = () => remoteFeed.start().catch(() => undefined); void read().then(async () => { await ownTitles().then(k => remoteFeed.restore(k)).catch(() => undefined); refreshRows.run = () => { void read(); }; }); }
   catalogClient?.startPolling({ set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as number) });

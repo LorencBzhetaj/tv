@@ -16,7 +16,7 @@ const sizes = (rest.length ? rest : ['500', '1000', '2000', '5000', 'full']).map
 if (sizes.some(n => n !== null && (!Number.isSafeInteger(n) || n < 50 || n > 5000))) throw Error('invalid benchmark size');
 const BUDGET = Object.freeze({ bootMs: 3000, heapMb: 25, stepP95Ms: 120, moviesMs: 1500 });
 const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
-const p2 = fs.readFileSync(path.join(here, 'p2.mjs'), 'utf8');
+const p2 = fs.readFileSync(path.join(here, 'p2.mjs'), 'utf8').replaceAll('\r\n', '\n');
 const prelude = p2.slice(p2.indexOf('const prelude = `') + 17, p2.indexOf('`;\nconst T'));
 const cdp = expr => JSON.parse(execFileSync('node', [path.join(here, 'cdp.mjs'), port, expr], { encoding: 'utf8', maxBuffer: 1 << 24 }));
 const run = body => cdp(`(async () => { ${prelude} try { ${body} } catch (e) { return { error: String(e && (e.message || e)) }; } })()`);
@@ -25,9 +25,8 @@ const setLimit = n => run(n === null ? `${idb("tx.objectStore('kv').delete('benc
 const relaunch = () => execFileSync('bash', [path.join(here, 'launch.sh')], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
 const MEASURE = `
-  const nav = performance.timing ? performance.timing.navigationStart : 0;
   if (!(await H.waitFor(() => document.getElementById('boot-status')?.dataset.state === 'ready', 30000, 20)).ok) throw Error('boot timeout');
-  const bootMs = nav ? Date.now() - nav : null, bench = window.__loriBench || null;
+  const bench = window.__loriBench || null, bootMs = bench?.readyMs > 0 ? bench.readyMs : null;
   const r = { bootMs, bench, heapBoot: H.mem() };
   const measure = async (click, ready) => {
     const start = performance.now();
@@ -73,6 +72,14 @@ const MEASURE = `
   r.heapGrowthMb = r.heapEnd === null || r.heapBoot === null ? null : r.heapEnd - r.heapBoot;
   return r;`;
 
+const devId = 'LoriDv0001.LORITVDev';
+if ((process.env.LORI_APP || devId) !== devId || String(process.env.LORI_INSPECT_PORT || 9301) !== port ||
+    !process.env.LORI_TV || !/^\d{1,5}$/.test(port)) throw Error('Expected explicit TV and matching Dev inspector');
+function requireDev() {
+  const target = run('return { id: window.tizen.application.getCurrentApplication().appInfo.id, ready: window.__loriBench?.readyMs > 0 };');
+  if (target?.id !== devId || !target.ready) throw Error('Unverified Dev benchmark target');
+}
+requireDev();
 fs.mkdirSync(outDir, { recursive: true });
 const results = [];
 const previous = run(`let prior; ${idb("const req = tx.objectStore('kv').get('bench/catalogLimit'); req.onsuccess = () => { prior = req.result }").replace("'readwrite'", "'readonly'")}; return { empty: prior === undefined };`);
@@ -84,8 +91,10 @@ try {
       results.push({ size: label, withinBudget: false, error: 'UNSUPPORTED_PACKAGED_LIMIT' });
       continue;
     }
-    const set = setLimit(n); if (set?.error) throw new Error(`set limit ${label}: ${set.error}`);
+    requireDev();
+    const set = setLimit(n); if (!set?.ok) throw new Error(`set limit ${label} failed`);
     relaunch();
+    requireDev();
     const r = run(MEASURE);
     const row = { size: label, at: new Date().toISOString(), ...r };
     row.withinBudget = !r.error && r.bench?.limit === n && r.bench.tmdbWorks > 0 && (n === null || r.bench.tmdbWorks === n) &&
@@ -95,6 +104,7 @@ try {
     console.log(JSON.stringify({ size: label, works: r.bench?.tmdbWorks, bootMs: r.bootMs, heapEnd: r.heapEnd, moviesMs: r.moviesMs, stepP95Ms: r.stepP95Ms, searchMs: r.searchMs, withinBudget: row.withinBudget }));
   }
 } finally {
+  requireDev();
   if (!setLimit(null)?.ok) throw Error('cleanup failed: remove bench/catalogLimit before use');
   relaunch();
 }

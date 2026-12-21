@@ -12,10 +12,12 @@ for (const size of [Number(process.argv[2])]) {
   const start = performance.now(), catalog = createCatalogService(parts);
   if (catalog.entries.length !== size) throw Error('incomplete fixture');
   const build = performance.now() - start;
+  const warm = process.argv[3] === '--warm';
+  if (warm && catalog.index.size !== size) throw Error('warm index incomplete');
   const batch = parse(Array.from({ length: 20 }, (_, i) => work(size + i + 1)));
   const t = performance.now();
   catalog.merge({ entries: batch.entries });
-  if (!catalog.index.search('Film ' + (size + 20)).hits.length) throw Error('missing merged title');
+  if (!catalog.index.search('Film ' + (size + 20)).hits.some(h => h.entry.workKey === 'm:tmdb:' + (size + 20))) throw Error('missing merged title');
   const merge = performance.now() - t;
   const times = [];
   for (let i = 0; i < 50; i++) {
@@ -25,5 +27,5 @@ for (const size of [Number(process.argv[2])]) {
   }
   times.sort((a, b) => a - b);
   global.gc?.();
-  console.log({ size, build, merge, searchP95: times[47], heapDeltaMiB: (process.memoryUsage().heapUsed - before) / 1048576 });
+  console.log(JSON.stringify({ size, warm, build, merge, searchP95: times[47], heapDeltaMiB: (process.memoryUsage().heapUsed - before) / 1048576 }));
 }
