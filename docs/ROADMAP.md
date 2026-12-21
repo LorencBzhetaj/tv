@@ -1,6 +1,6 @@
 # LORI TV — Execution Roadmap v3.5
 
-[B5/B4 status](B5-LOCAL-EVIDENCE.md) — revision-bound paging and progressive discovery implemented locally. Next gates are the pinned build and full regressions, UI restoration, durable registry verification and hardware measurement. Universal provider rollout remains gated.
+[B5/B4 status](B5-LOCAL-EVIDENCE.md) — pinned Linux builds and full local regressions passed through b70be96. Review registry migration and external rollback protection, verify real persistence and measure a catalog-bearing Dev build on Samsung. Universal provider rollout remains gated.
 
 **2026-11-05 planning update:** See the master delivery sequence at the end of this document for current progress and the next approval gate. Earlier dated authorization and status entries are historical.
 

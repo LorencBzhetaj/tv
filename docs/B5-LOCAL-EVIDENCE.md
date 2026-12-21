@@ -1,5 +1,70 @@
 # B5 stabilization and B4 local evidence
 
+## Continuation from 98f835e — local changes through b70be96
+
+This section supersedes the older toolchain, pagination, storage and benchmark notes below. Status is READY_FOR_REVIEW. No device, live provider, hosting, installation or signing of widgets was involved.
+
+### Environment and reproducibility
+
+The four official registry.npmjs.org archives named in apps/tv/package-lock.json were retrieved over HTTPS and verified against all four locked SHA-512 values before extraction into a dedicated Docker volume. Versions are TypeScript and @typescript/typescript-linux-x64 7.0.2, esbuild and @esbuild/linux-x64 0.28.2. No postinstall scripts or host package installation. Use the volume read-only at /node_modules, with a scratch symlink from apps/tv/node_modules. A mount at /deps did not support the native companion package resolution.
+
+Node 24.22.2 image sha256:a43f7fc3e52e87d12a905f46eea0275def84ca8f2981a5b53fed44d7fb398ee0. Offline Linux container, read-only inputs/root/toolchain, UID 10001, no capabilities, no-new-privileges, seccomp mode 2, one CPU, 2 GiB RAM and no additional swap, 64 PIDs, 384 MiB scratch, 16 MiB file limit and 480 s timeout. Use Docker init to reap esbuild subprocesses and GOMAXPROCS=1. Build from a clean scratch snapshot including the Shaka lab, diagnostic media and test dependencies. The first incomplete sandbox lacked shared fixture paths and accumulated unreaped children.
+
+Run from apps/tv in that sandbox:
+
+~~~sh
+node node_modules/typescript/lib/tsc --noEmit
+for f in ../../services/*/{src,bin}/*.mjs; do if test -f "$f"; then node --check "$f"; fi; done
+node scripts/test.mjs --test-concurrency=1
+cd ../..
+node --check tools/tv-regression/b4-bench.mjs
+node --test --test-concurrency=1 experiments/samsung-h/tests/*.test.mjs
+~~~
+
+The service packages have no independent compilation target. The standard runner builds all three unsigned stages and runs TV and service tests. The test DOM now includes AbortController. The Java wrapper uses native platform executable names. LORI_TIZEN_SDK pointed to a temporary /sdk layout containing the existing Temurin 21 JDK at /sdk/jdk. LORI_TEST_WGT and LORI_SIGNING_REFERENCE pointed to read-only copies of the two SHA-256 pinned fixtures. Java runs against scratch copies. Neither Java verifier source nor the trusted fixture hashes changed. This validates JVM assertions on Linux, not the Windows Tizen SDK or platform PKI.
+
+### Final clean validation through b70be96
+
+Exit 0 for strict TypeScript, service syntax, the standard runner, B4 syntax and Samsung H harness. Clean stages passed for static TV (5 runtime files and SDK YAML), Dev (10 files, connect-src 'none') and Home (5 files). The two Manager failures are resolved. All 728 tests passed with zero failures, cancellations, skips or TODOs. The 22 Java assertions passed within the TV count. Temporary log under %TEMP%/lori-98f8-79c031fe/57d8f54b963e4f14958d1861ffb40b90.log.
+
+|Suite|Passed|Seconds|
+|---|---:|---:|
+|TV|640|146.598|
+|Catalog API|15|0.579|
+|Publisher|14|0.188|
+|Manager|26|8.004|
+|Remote relay|18|0.467|
+|Samsung H diagnostic harness on PC|15|22.039|
+
+### Registry reliability and limits
+
+Provider control serializes acceptance and retains the latest exact signed files plus earlier publications that contributed tombstones. Startup verifies signatures, digests, addon ID, increasing sequence and registry schema under current anchors. Expired historical publications contribute denials only. Expired current state blocks access. The digest marker is committed before the evidence and both values are read back. Failed commits deny access, attempt to mark the pair incomplete, and invalidate only the commit marker if quota prevents writing. A mismatched pair, invalid signature or unverifiable legacy object quarantines the registry. No silent trust of an older bundled copy. A preexisting unsigned cache needs a separately reviewed authenticated migration before rollout. The history bound is 100 retained proofs plus current and a 2,097,152-character serialized limit.
+
+This is crash detection and authenticated replay checking within the existing storage model. The marker is not a hardware trust anchor. Full rollback of both records, deletion of all local evidence, hostile rewriting of the history and its marker, or total storage failure that prevents even marker invalidation require an independent trusted high-watermark and revocation authority. MemoryStore tests do not establish durable IndexedDB behavior on power loss. Test-only signatures remain restricted to builds explicitly permitting them.
+
+### Working set, playback and providers
+
+Remote metadata has 256–1,000 slots independently of packaged capacity. A full starter plus its reserved window can hold 2,256 metadata records before other libraries. Eviction respects the current selection and active profile's watchlist and progress. Failed protection lookup conservatively retains the working set. A saturated protected set can reject insertion. Warm search indexes update individual documents in title/key order. Eviction removes corresponding IMDb mappings. Ordered browse entries still sort lazily. No new source origins or provider enablement.
+
+The fresh browse fixture is booted twice with the same simulated progress store. The second instance selects the special season, focuses the episode and displays the expected resume offset. Separate simulated playback tests exercise external sources, rewatch, profile isolation and delayed ranked fallback. A late foreign-origin candidate is discarded. This is PC integration evidence only.
+
+### Warm PC benchmark
+
+Three paired runs at each size with alternate fresh Node processes, identical synthetic input and the same current harness on the starting and current sources. Run node --experimental-transform-types --expose-gc --import ./tools/tv-regression/b5-resolve.mjs tools/tv-regression/b5-host.mjs SIZE --warm. Median values below. Merge includes 20 additions and one lookup after warming the index. P95 is per 50 searches. Memory is retained heap delta after GC, excluding fixture generation. Units are milliseconds and MiB.
+
+|Titles|Before merge|After merge|Before search P95|After search P95|Before heap|After heap|
+|---:|---:|---:|---:|---:|---:|---:|
+|500|2.255|1.973|0.779|0.629|0.593|0.608|
+|1000|4.281|2.359|1.368|1.380|0.847|0.863|
+|2000|4.985|4.309|2.251|2.355|1.481|1.491|
+|5000|9.942|4.456|4.656|4.461|3.366|3.380|
+
+The warm merge improved in these samples. Search was mixed and heap slightly higher. These measurements exclude graphics, DOM, real catalog payloads and device storage.
+
+### Samsung gate
+
+No TV activity this run. The default Dev build has no packaged catalog. Before a hardware run, obtain approval for a separate catalog-bearing Dev stage, identity/rollback review, signing, device access, installation and debug relaunches. Verify the active Dev application ID and inspector port and preserve existing data. The tool refuses a pre-existing size override and now reads navigation-relative ready time from Dev instead of including inspector attachment delay. On a dedicated approved Dev session, run node tools/tv-regression/b4-bench.mjs 9301 NEW_OUTPUT_DIRECTORY 500 1000 2000 full with the approved target and matching inspector port. The tool writes a temporary benchmark key and relaunches only Dev. Confirm key removal, full-catalog restoration, unchanged other registrations and profile history afterward. Record actual counts, cold/warm runs, Movies, Series, episode load, search, focus, IndexedDB and heap drift. Missing metrics cannot pass. A real 5,000-title packaged run remains outside the existing 2,000-work parser bound.
+
 ## Continuation from bb3dd0d — READY_FOR_REVIEW
 
 The following results supersede the earlier scope notes below. No deployment or hardware action occurred.

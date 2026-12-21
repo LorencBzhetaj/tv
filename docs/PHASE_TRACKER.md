@@ -1,6 +1,6 @@
 # LORI TV — Phase tracker
 
-B5 revision, progress, cancellation and progressive provider fallback changes — READY_FOR_REVIEW. B4 instrumentation extended. Full build and hardware acceptance remain open. [Results and blockers](B5-LOCAL-EVIDENCE.md).
+B5 local work through b70be96 — READY_FOR_REVIEW. Strict checks, clean stages and 728/728 Linux tests passed. B4 PC warm-index measurements recorded. Samsung acceptance, persistent rollback protection and legacy registry migration remain open. [Results and blockers](B5-LOCAL-EVIDENCE.md).
 
 ## M8 trust, DEC-24 prerequisites, E6 Apps, Remote probe — 2026-12-03
 

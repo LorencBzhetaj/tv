@@ -1,6 +1,6 @@
 # LORI TV — Agent handoff
 
-Latest local continuation from bb3dd0d — [B5 and progressive discovery evidence](B5-LOCAL-EVIDENCE.md). 428 unique checks passed, two Manager tests blocked by missing esbuild. Restore lock-matched Linux tools before clean build and full suite. No installation candidate.
+Branch checkpoint/b0-2026-11-21 from 98f835e through b70be96 — READY_FOR_REVIEW. [Changes, commands, results and limitations](B5-LOCAL-EVIDENCE.md). Clean Linux builds, strict checks and 728/728 tests passed including Manager. Review authenticated cache migration and the trusted rollback boundary before rollout. Next device gate requires separate approval for a catalog-bearing Dev build and B4 measurements. No hardware run or installation candidate.
 
 ## Product direction (owner, 2026-12-12)
 
