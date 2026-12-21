@@ -97,7 +97,10 @@ export async function createProviderControl(o: { kv: KeyValueStore; trust: Trust
       if (await o.kv.get(KEY) !== text || await o.kv.get(marker) !== hash) throw Error();
     } catch {
       // Best effort if the first write failed transiently.
-      await o.kv.put(marker, 'INCOMPLETE').catch(() => undefined);
+      // A full store can reject even the tiny marker. Removing only our commit
+      // marker invalidates the previous snapshot without erasing its evidence.
+      try { await o.kv.put(marker, 'INCOMPLETE'); }
+      catch { await o.kv.delete(marker).catch(() => undefined); }
       return lock('STORAGE_FAILURE');
     }
     locked = false;

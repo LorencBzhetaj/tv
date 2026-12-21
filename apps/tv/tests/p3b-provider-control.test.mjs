@@ -55,6 +55,35 @@ test('restart rejects a replaced older snapshot even when its signatures are val
   assert.equal(again.blocked('https://aaa.example', 'api'), 'disabled');
 });
 
+test('quota rejecting all puts invalidates the previous commit marker and keeps its evidence', async () => {
+  const kv = new MemoryStore(), c = await make(kv);
+  await c.accept(pub(1, [p('aaa')]));
+  const evidence = await kv.get('providers/registry');
+  kv.put = async () => { throw Error('quota'); };
+  assert.equal(await c.accept(pub(2, [p('aaa', { status: 'revoked' })])), 'rejected:STORAGE_FAILURE');
+  assert.equal(await kv.get('providers/registry'), evidence);
+  assert.equal((await make(kv)).blocked('https://aaa.example', 'api'), 'disabled');
+});
+
+test('startup verifies the original ECDSA signature under current anchors and enforces expiry', async () => {
+  const kv = new MemoryStore(), pair = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const anchors = new Map([['fixture', pair.publicKey.toCryptoKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['verify'])]]);
+  const expiry = '2026-12-20T00:00:00.000Z';
+  const open = now => C.createProviderControl({ kv, nowMs: () => Date.parse(now), trust: { allowTestSignature: false, anchors, sha256 },
+    build: { apiOrigins: new Set(['https://aaa.example']), mediaOrigins: new Set() } });
+  const signed = pub(7, [p('aaa')], { validUntil: expiry, sign: text => ({
+    scheme: 'ecdsa-p256-sha256', keyId: 'fixture',
+    value: crypto.sign('sha256', Buffer.from(text), { key: pair.privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64'),
+  }) });
+  assert.equal(await (await open(AT)).accept(signed), 'applied');
+  assert.equal((await open(AT)).status, 'kept');
+  const expired = await open(expiry);
+  assert.equal(expired.status, 'rejected:EXPIRED');
+  assert.equal(expired.blocked('https://aaa.example', 'api'), 'disabled');
+  anchors.clear();
+  assert.equal((await open(AT)).status, 'rejected:STORAGE_INVALID');
+});
+
 test('legacy unsigned data and unavailable storage cannot enable providers', async () => {
   const kv = new MemoryStore();
   await kv.put('providers/registry', { registry: JSON.parse(pub(3, [])['provider-registry.json']), scheme: 'test-only', revoked: [] });
