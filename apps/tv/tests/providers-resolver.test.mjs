@@ -46,6 +46,33 @@ test('add-on client: manifest, routes with encoded ids and extras, bounded JSON,
   await assert.rejects(c.createAddonClient({ manifestUrl: `${BASE}/manifest.json`, transport: big }).manifest(), /SIZE_LIMIT/);
 });
 
+test('resolver diversifies equivalent reviewed paths, expires penalties and keeps shared fallback', async () => {
+  const paths = new Map(['a','b','c'].map(id => [id, { resolver: id, origin: id, cdn: id === 'c' ? 'other' : 'common' }]));
+  let now = 0;
+  const starts = [], fail = new Set(['a']);
+  const controller = { onEvent: () => () => {}, start: async ({stableSourceId: id}) => {
+    starts.push(id);
+    return fail.has(id) ? {ok:false, failure:'NATIVE_ERROR'} : {ok:true, generation:1};
+  }};
+  const make = quality => resolverSetup({}, ['a','b','c'].map(id => cand(id, {
+    url: 'https://' + id + '.example/movie.mp4', qualityLabel: id === 'c' ? quality : '1080p'
+  })), {deps:{controller, reviewedPaths:paths, now:()=>now}});
+  const s = make('1080p');
+  await resolve(s);
+  assert.deepEqual(starts.splice(0), ['a','c']);
+  fail.clear();
+  await resolve(s);
+  assert.deepEqual(starts.splice(0), ['c']);
+  now += 30001;
+  await resolve(s);
+  assert.deepEqual(starts.splice(0), ['a']);
+  fail.add('a'); fail.add('c');
+  await resolve(s);
+  assert.deepEqual(starts.splice(0), ['a','c','b']);
+  await resolve(make('480p'));
+  assert.deepEqual(starts, ['a','b']);
+});
+
 test('stream filter (DEC-28, AC-ADD-4): only HTTPS HLS/MP4 on approved origins; externalUrl is handoff', () => {
   const policy = { addonId: 'org.example.pd', lane: 'user', workKey: 'm:tmdb:10331', kind: 'vod', approvedMediaOrigins: new Set(['https://media.example']), approvedSubtitleOrigins: new Set(['https://subs.example']), allowPrivateHttp: false };
   const reason = s => { const r = c.filterStream(s, policy); return r.accept === false ? r.reason : (r.accept ? 'ACCEPT' : 'HANDOFF'); };

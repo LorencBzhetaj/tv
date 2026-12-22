@@ -1,6 +1,7 @@
 // Source Resolver (Final-Spec-03 §7, DEC-01): eligible candidates only, one at a time, announced,
 // within a budget, with the controller confirming release between attempts. Midstream failures
 // that the controller's recovery ladder could not fix fall back to the next source.
+import { compareDeliveryPaths, type DeliveryDomains } from '../providers/discovery';
 import type { Candidate, HandoffOffer } from '../providers/contracts';
 import type { FailureClass, PlaybackRequest, SessionEvent, StartResult } from '../player/session-controller';
 import type { GateResult } from './gate';
@@ -19,6 +20,8 @@ export type ResolveOutcome =
   | { kind: 'unavailable'; message: UnavailableMessage; reasons: AttemptReason[]; offers: HandoffOffer[] };
 
 export interface ResolverDeps {
+  /** Operator-reviewed per stable source, never supplied by an add-on. */
+  reviewedPaths?: ReadonlyMap<string, DeliveryDomains>;
   collect(workKey: string): Promise<Candidate[]>;
   remaining?(workKey: string): Promise<Candidate[]>;
   gate(candidate: Candidate): GateResult;
@@ -50,6 +53,36 @@ export function createResolver(deps: ResolverDeps) {
   const status = (s: ResolveStatus) => { try { deps.onStatus?.(s); } catch { /* UI faults never break playback. */ } };
   let session: { workKey: string; kind: 'vod' | 'live'; ranked: Candidate[]; tried: Set<string>; midstream: number; current: Candidate | null } | null = null;
   let busy = false;
+  const pathFailures = new Map<string, number>();
+  function noteFailure(id: string) {
+    if (!deps.reviewedPaths?.has(id)) return;
+    pathFailures.delete(id);
+    pathFailures.set(id, deps.now() + 30000);
+    if (pathFailures.size > 64) pathFailures.delete(pathFailures.keys().next().value!);
+  }
+  // Only reorder equivalent choices. Unknown paths keep their slots.
+  function preferAlternatives(queue: Candidate[]) {
+    const paths = deps.reviewedPaths;
+    if (!paths || !pathFailures.size) return;
+    const now = deps.now();
+    for (const [id, until] of pathFailures) if (until <= now) pathFailures.delete(id);
+    if (!pathFailures.size) return;
+    const risk = queue.map(c => {
+      const relations = [...pathFailures.keys()].map(id => compareDeliveryPaths(id, c.stableSourceId, paths));
+      return relations.includes('shared') ? 1 : relations.includes('unknown') ? 0 : -1;
+    });
+    const groups = new Map<string, number[]>();
+    queue.forEach((c, i) => {
+      if (!risk[i]) return;
+      const key = JSON.stringify([c.lane, c.kind, c.format, c.qualityLabel, c.audioLanguages, c.subtitles.map(t => t.language)]);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(i);
+    });
+    for (const slots of groups.values()) {
+      const ordered = [...slots].sort((a, b) => risk[a]! - risk[b]!).map(i => queue[i]!);
+      slots.forEach((i, j) => { queue[i] = ordered[j]!; });
+    }
+  }
 
   async function offers(workKey: string): Promise<HandoffOffer[]> { try { return (await deps.offers?.(workKey)) ?? []; } catch { return []; } }
   async function unavailable(workKey: string, message: UnavailableMessage, reasons: AttemptReason[]): Promise<ResolveOutcome> {
@@ -64,6 +97,7 @@ export function createResolver(deps: ResolverDeps) {
     let waiting = false;
     const skippedProviders = new Set<string>();
     let pending = ranked.filter(c => !session?.tried.has(c.stableSourceId));
+    preferAlternatives(pending);
     let total = pending.length;
     const unreachable: Candidate[] = [];
     /** After a failure the remaining files on other servers come first; the rest keep their order and stay available. */
@@ -82,6 +116,7 @@ export function createResolver(deps: ResolverDeps) {
         if (extra.length) {
           owner.ranked = deps.rank([...owner.ranked, ...extra]);
           pending = owner.ranked.filter(c => !owner.tried.has(c.stableSourceId));
+          preferAlternatives(pending);
           total = attempts + pending.length;
           if (owner.current) otherServersFirst(owner.current.url);
         }
@@ -118,6 +153,9 @@ export function createResolver(deps: ResolverDeps) {
       const at = new Date(deps.now()).toISOString();
       if (result.ok) {
         await penalize(at); // Another server answered, so the silent one was at fault.
+        if (deps.reviewedPaths) for (const id of pathFailures.keys()) {
+          if (compareDeliveryPaths(id, candidate.stableSourceId, deps.reviewedPaths) === 'shared') pathFailures.delete(id);
+        }
         await deps.health.success(candidate.stableSourceId, at).catch(() => undefined);
         status({ type: 'playing', stableSourceId: candidate.stableSourceId, name: candidate.name, attempt: attempts });
         return { kind: 'playing', stableSourceId: candidate.stableSourceId, attempt: attempts, elapsedMs: deps.now() - started };
@@ -128,6 +166,8 @@ export function createResolver(deps: ResolverDeps) {
       // Network loss is not the source's fault: no health penalty, no walk through the remaining sources.
       if (failure !== 'RELEASE_FAILED' && failure !== 'PLAYER_STUCK' && failure !== 'BUSY' && offline(candidate)) { waiting = true; continue; }
       otherServersFirst(candidate.url);
+      noteFailure(candidate.stableSourceId);
+      preferAlternatives(pending);
       if (UNREACHABLE.test(result.code)) { unreachable.push(candidate); continue; }
       await deps.health.failure(candidate.stableSourceId, failure, at).catch(() => undefined);
       if (failure === 'RELEASE_FAILED' || failure === 'PLAYER_STUCK' || failure === 'BUSY') return unavailable(workKey, 'PLAYER_STUCK', reasons);
