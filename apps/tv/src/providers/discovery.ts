@@ -41,7 +41,8 @@ export function createDiscovery(o: {
 
     function publish() {
       const seen = new Set<string>(), files = new Set<string>(), candidates: Candidate[] = [];
-      for (const c of groups.flat()) {
+      // A completed provider may already have queued publish when the owner cancels.
+      for (const c of stop.signal.aborted ? [] : groups.flat()) {
         let file = c.url;
         try { file = new URL(c.url).href; } catch { /* packaged path */ }
         if (seen.has(c.stableSourceId) || files.has(file)) continue;
@@ -73,7 +74,8 @@ export function createDiscovery(o: {
         void Promise.resolve(adapter.resolve!(workKey, { signal: ctl.signal, now: new Date(started).toISOString() })).then(got => {
           if (done) return;
           if (!Array.isArray(got)) return settle('error');
-          const kept = got.slice(0, DISCOVERY_MAX_PER_PROVIDER).filter(c => !!c && typeof c === 'object' &&
+          const kept = got.slice(0, DISCOVERY_MAX_PER_PROVIDER).map(c => ({ ...c })).filter(c =>
+            typeof c.stableSourceId === 'string' && c.stableSourceId.length > 0 && typeof c.url === 'string' &&
             c.workKey === workKey && c.providerId === d.id && c.lane === d.lane &&
             d.formats.includes(c.format) && insideOrigins(c.url, d.origins.media));
           settle('ok', kept, got.length - kept.length);
@@ -87,3 +89,15 @@ export function createDiscovery(o: {
 }
 export type Discovery = ReturnType<typeof createDiscovery>;
 export type DiscoveryRun = ReturnType<Discovery['begin']>;
+
+// Only an independently reviewed, current operator mapping may supply these domains.
+// This reports correlation risk. It never grants eligibility or drops a fallback.
+export interface DeliveryDomains { resolver: string; origin: string; cdn: string }
+export function compareDeliveryPaths(a: string, b: string, reviewed: ReadonlyMap<string, DeliveryDomains>) {
+  const x = reviewed.get(a), y = reviewed.get(b);
+  if (!x || !y) return 'unknown';
+  const layers = ['resolver', 'origin', 'cdn'] as const;
+  const valid = (v: string) => typeof v === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(v);
+  if (layers.some(k => valid(x[k]) && x[k] === y[k])) return 'shared';
+  return layers.every(k => valid(x[k]) && valid(y[k])) ? 'distinct-reviewed-domains' : 'unknown';
+}

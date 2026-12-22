@@ -70,6 +70,43 @@ test('external special retains completion across Back and rewatch, scoped to sta
 });
 function engineWith(list) { const e = new C.ProviderEngine(); for (const [d, a] of list) e.register(d, a, d); return e; }
 
+test('provider declaration and a returned URL cannot mutate checked origins after registration', async () => {
+  const policy = desc('one'), good = cand('ok', 'one');
+  const engine = engineWith([[policy, { resolve: async () => [good, cand('no', 'one', { url: 'https://elsewhere.invalid/x' })] }]]);
+  policy.origins.media.push('https://elsewhere.invalid');
+  assert.throws(() => engine.get('one').descriptor.origins.media.push('https://elsewhere.invalid'));
+  const ticket = D.createDiscovery({ engine, local: () => [] }).begin(KEY);
+  const ready = await ticket.ready;
+  good.url = 'https://elsewhere.invalid/x';
+  assert.deepEqual(ready.map(x => x.url), ['https://user.example/ok.mp4']);
+  assert.equal((await ticket.complete).reports[0].dropped, 1);
+});
+
+test('cancellation suppresses local results already queued and a settled provider awaiting its peer', async () => {
+  const local = D.createDiscovery({ engine: engineWith([]), local: () => [cand('local', 'here')] }).begin(KEY);
+  local.cancel();
+  assert.deepEqual(await local.ready, []);
+  const engine = engineWith([[desc('fast'), { resolve: async () => [cand('first', 'fast')] }],
+    [desc('slow'), { resolve: () => new Promise(() => {}) }]]);
+  const ticket = D.createDiscovery({ engine, local: () => [] }).begin(KEY);
+  assert.equal((await ticket.ready).length, 1);
+  ticket.cancel();
+  assert.deepEqual((await ticket.complete).candidates, []);
+});
+
+test('two labels sharing a failed resolver keep a separate fallback and unknown paths stay unknown', async () => {
+  const paths = new Map([['alpha', { resolver: 'one', origin: 'a', cdn: 'east' }],
+    ['beta', { resolver: 'one', origin: 'b', cdn: 'west' }], ['gamma', { resolver: 'two', origin: 'c', cdn: 'north' }]]);
+  assert.equal(D.compareDeliveryPaths('alpha', 'beta', paths), 'shared');
+  assert.equal(D.compareDeliveryPaths('beta', 'gamma', paths), 'distinct-reviewed-domains');
+  assert.equal(D.compareDeliveryPaths('gamma', 'unknown', paths), 'unknown');
+  const failed = { resolve: async () => { throw Error('simulated outage'); } };
+  const engine = engineWith([[desc('alpha'), failed], [desc('beta'), failed], [desc('gamma'), { resolve: async () => [cand('third', 'gamma')] }]]);
+  const result = await D.createDiscovery({ engine, local: () => [] }).discover(KEY);
+  assert.deepEqual(result.candidates.map(c => c.name), ['third']);
+  assert.equal(result.reports.filter(x => x.outcome === 'error').length, 2);
+});
+
 test('progressive replies keep deferred fallback and abort obsolete providers independently', async () => {
   let signal, release;
   const e = engineWith([

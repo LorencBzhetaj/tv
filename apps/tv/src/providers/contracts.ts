@@ -84,7 +84,12 @@ export class ProviderEngine {
     if (JSON.stringify(normal(descriptor)) !== JSON.stringify(normal(configured))) throw new Error('DESCRIPTOR_MISMATCH');
     for (const cap of descriptor.capabilities) if (typeof adapter[METHOD[cap]] !== 'function') throw new Error(`CAPABILITY_NOT_IMPLEMENTED:${cap}`);
     if (this.#entries.has(descriptor.id)) throw new Error('DUPLICATE_PROVIDER');
-    this.#entries.set(descriptor.id, { descriptor, adapter });
+    // Keep an independent policy snapshot. Callers retain their own mutable configuration.
+    const policy = normal(descriptor);
+    for (const list of [policy.contentTypes, policy.capabilities, policy.formats, policy.idTriggers, ...Object.values(policy.origins)]) Object.freeze(list);
+    Object.freeze(policy.origins);
+    Object.freeze(policy);
+    this.#entries.set(policy.id, Object.freeze({ descriptor: policy, adapter }));
   }
   unregister(id: string): void { this.#entries.delete(id); }
   get(id: string) { return this.#entries.get(id); }
@@ -100,7 +105,7 @@ export class ProviderEngine {
   withCapability(cap: Capability) { return [...this.#entries.values()].filter(e => e.descriptor.capabilities.includes(cap)); }
 }
 function normal(d: ProviderDescriptor) {
-  const s = (xs: string[]) => [...xs].sort();
+  const s = <T extends string>(xs: T[]) => [...xs].sort();
   return { ...d, contentTypes: s(d.contentTypes), capabilities: s(d.capabilities), formats: s(d.formats), idTriggers: s(d.idTriggers),
     origins: { api: s(d.origins.api), media: s(d.origins.media), artwork: s(d.origins.artwork), subtitles: s(d.origins.subtitles) } };
 }
