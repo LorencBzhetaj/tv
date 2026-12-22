@@ -8,6 +8,68 @@ export interface DebridAdapter {
   findOwned(ref: string, key: WorkKey, signal: AbortSignal): Promise<readonly string[]>;
   resolveOwned(ref: string, item: string, key: WorkKey, signal: AbortSignal): Promise<readonly Candidate[]>;
 }
+
+/** Only the credential broker may attach a token. Private item IDs never establish rights.
+ * The broker must enforce the pinned service route, token generation and cancellation. */
+export interface PrivateBroker {
+  get: AccountPort;
+  refreshOnce(ref: string, signal: AbortSignal): Promise<boolean>;
+  forget(ref: string): Promise<void>;
+  resolve(provider: Account, ref: string, item: string, key: WorkKey, signal: AbortSignal): Promise<readonly Candidate[]>;
+}
+
+export function privateLibrary(provider: Account, ref: string, broker: PrivateBroker,
+  allowed: (item: string, key: WorkKey) => boolean, eligible: (c: Candidate) => boolean,
+  compatible: (c: Candidate) => boolean, now: () => number) {
+  let cooldown = 0, refreshed = false, closed = false;
+  async function forget() { closed = true; await broker.forget(ref); }
+  const request: AccountPort = async (service,path,handle,signal) => {
+    if (closed || signal.aborted || service !== provider || handle !== ref || now() < cooldown) throw Error('UNAVAILABLE');
+    let response = await broker.get(service,path,ref,signal);
+    if (response.status === 401 && provider === 'real-debrid' && !refreshed && !signal.aborted && !closed) {
+      refreshed = true;
+      const renewed = await broker.refreshOnce(ref,signal).catch(() => false);
+      if (renewed && !signal.aborted && !closed) response = await broker.get(service,path,ref,signal);
+    }
+    if (response.status === 429) cooldown = now() + 60000;
+    if (response.status === 401 && !signal.aborted && !closed) await forget();
+    return response;
+  };
+  const tor = provider === 'torbox';
+  return ownedMedia(provider,ref,request,{
+    async findOwned(_,key,signal) {
+      const ids = new Set<string>();
+      for (let offset = 0; offset < 100; offset += 50) {
+        const path = (tor ? '/v1/api/webdl/mylist' : '/rest/1.0/downloads') + '?limit=50&offset=' + offset;
+        const r = await request(provider,path,ref,signal);
+        if (r.status === 204) break;
+        if (r.status !== 200 || closed || signal.aborted) return [];
+        const body = object(r.body);
+        const list = tor ? (body.success === true && body.error === null ? body.data : null) : r.body;
+        if (!Array.isArray(list) || list.length > (tor ? 51 : 50)) return [];
+        for (const entry of list.slice(0,50)) {
+          const id = object(entry).id;
+          if (tor ? !Number.isSafeInteger(id) || Number(id) <= 0 : typeof id !== 'string') continue;
+          const item = String(id);
+          if (/^[a-zA-Z0-9_-]{1,128}$/.test(item) && allowed(item,key)) ids.add(item);
+        }
+        if (list.length < 50) break;
+      }
+      return [...ids];
+    },
+    async resolveOwned(_,item,key,signal) {
+      if (closed || signal.aborted || !allowed(item,key)) return [];
+      // Never follow embedded download links, only an independent authorized media mapping.
+      const candidates = await broker.resolve(provider,ref,item,key,signal);
+      if (closed || signal.aborted || candidates.length > 8) return [];
+      return candidates.filter(c => {
+        const url = new URL(c.url);
+        return url.protocol === 'https:' && !url.username && !url.password && url.href === c.url &&
+          !c.url.includes('#') && eligible(c) && compatible(c);
+      });
+    }
+  },allowed,eligible,now,async()=>{ if (!closed) await forget(); });
+}
 type Account = 'torbox' | 'real-debrid';
 type Response = { status: number; body: unknown };
 type AccountPort = (provider: Account, path: string, ref: string, signal: AbortSignal) => Promise<Response>;

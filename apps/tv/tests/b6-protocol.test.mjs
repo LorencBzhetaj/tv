@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs';
-import {randomBytes} from 'node:crypto';
+import {createHash,randomBytes} from 'node:crypto';
 import {loadTs} from './ts-load.mjs';
 
 const {browserLibraryHttp} = await loadTs('src/sources/http.ts');
@@ -20,9 +20,14 @@ async function peer(t) {
     ]}]
   }));
   const series = {Type:'Series',Name:'Local',Id:id()};
+  const catalog=files.map(f=>({
+    id:'local_'+createHash('sha256').update(f.Name).digest('hex'),
+    type:'movie',name:f.Name
+  }));
+  const sidecars=catalog.filter(m=>fs.existsSync('media/'+m.name.replace(/mp4$/,'srt')));
   const server = http.createServer(async (req,res) => {
     const {pathname:p,searchParams:q} = new URL(req.url,state.origin);
-    const send = (data,status=200) => {res.writeHead(status);res.end(JSON.stringify(data))};
+    const send = (data,status=200) => {res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data))};
     if (p === '/QuickConnect/Initiate' && req.method === 'POST') return send({Code:'123456',Secret:state.secret});
     if (p === '/QuickConnect/Connect') return send({Authenticated:q.get('secret')===state.secret && state.approved});
     if (p === '/Users/AuthenticateWithQuickConnect') {
@@ -34,20 +39,52 @@ async function peer(t) {
       res.writeHead(state.status);
       return res.end('#EXTM3U\n#EXTINF:-1,Local\nhttps://local.example/public/'+files[0].Name+'\n');
     }
-    if(p==='/player_api.php') {
-      if(q.get('password')!==state.secret) return send({},401);
+    if(p==='/player_api.php' || p==='/xmltv.php') {
+      if(q.get('username')!=='owner' || q.get('password')!==state.secret) return send({},401);
+      if(p==='/xmltv.php') {
+        res.writeHead(200,{'Content-Type':'application/xml'});
+        return res.end('<tv><channel id="local"><display-name>Local</display-name></channel>'+
+          '<programme channel="local" start="20261219090000 +0100" stop="20261219100000 +0100"><title>Morning</title></programme></tv>');
+      }
       if(!q.has('action')) return send({user_info:{auth:1,status:state.approved?'Active':'Expired'}});
-      return send(q.get('action')==='get_vod_streams' ? files.map((f,i)=>({stream_id:i+1,name:f.Name,container_extension:'mp4'})) : []);
+      if(!state.approved) return send({},403);
+      switch(q.get('action')) {
+        case 'get_live_categories': return send([{category_id:'9',category_name:'Lab'}]);
+        case 'get_live_streams': return send([{category_id:'9',name:'Local',stream_id:101,epg_channel_id:'local'}]);
+        case 'get_vod_streams': return send(files.map((f,i)=>({stream_id:i+1,name:f.Name,container_extension:'mp4'})));
+        case 'get_series': return send([{series_id:501,name:series.Name}]);
+        case 'get_series_info': {
+          if(q.get('series_id')!=='501') return send({},404);
+          const episodes=[0,1].map(season=>files.map((f,i)=>({
+            season,id:1000*(season+1)+i,episode_num:i+1,title:f.Name,container_extension:'mp4'
+          })));
+          return send({episodes:{0:episodes[0],1:episodes[1]}});
+        }
+        default: return send({},400);
+      }
     }
     if (p.startsWith('/addon/')) {
       if(req.headers.authorization || req.headers.cookie) return send({},403);
-      if(p.endsWith('/manifest.json')) return send({id:'local.test',version:'1.0.0',name:'Local',types:['movie'],resources:['catalog','stream'],catalogs:[{id:'own',type:'movie'}]});
-      if(p.endsWith('/catalog/movie/own.json')) return send({metas:files.map(f=>({id:f.Id,name:f.Name,type:'movie'}))});
-      const match=files.find(f=>p.endsWith('/stream/movie/'+f.Id+'.json'));
-      return match ? send({streams:[{url:'https://local.example/public/'+match.Name}]}) : send({},404);
+      res.setHeader('Access-Control-Allow-Origin','https://local.example');
+      if(p==='/addon/manifest.json') return send({id:'local.test',version:'1.0.0',name:'Local',description:'Local test files',
+        types:['movie'],resources:['catalog','meta','stream','subtitles'],catalogs:[{id:'own',name:'Own media',type:'movie',extra:[{name:'skip'}]}]});
+      const page=/^\/addon\/catalog\/movie\/own(?:\/skip=(\d+))?\.json$/.exec(p);
+      if(page) return send({metas:catalog.slice(Number(page[1]??0),Number(page[1]??0)+1)});
+      const route=/^\/addon\/(meta|stream|subtitles)\/movie\/(local_[a-f0-9]+)\.json$/.exec(p);
+      const match=route && catalog.find(m=>m.id===route[2]);
+      if(!match) return send({},404);
+      if(route[1]==='meta') return send({meta:{...match,description:'Local file '+match.name}});
+      if(route[1]==='subtitles') return send({subtitles:sidecars.includes(match) ?
+        [{id:match.id+'_eng',url:'https://local.example/public/'+match.name.replace(/mp4$/,'srt'),lang:'eng'}] : []});
+      return send({streams:[{url:'https://local.example/public/'+match.name}]});
     }
-    const file=files.find(f=>p==='/Videos/'+f.Id+'/stream.mp4' || p==='/public/'+f.Name);
-    if(file && req.headers.range==='bytes=0-63' && (p.startsWith('/public/') || q.get('ApiKey')===state.token)) {
+    const sub=sidecars.find(m=>p==='/public/'+m.name.replace(/mp4$/,'srt'));
+    if(sub) return res.end(fs.readFileSync('media/'+sub.name.replace(/mp4$/,'srt')));
+    const xt=state.approved && files.find((f,i)=>
+      p==='/movie/owner/'+state.secret+'/'+(i+1)+'.mp4' ||
+      [1000,2000].some(base=>p==='/series/owner/'+state.secret+'/'+(base+i)+'.mp4'));
+    const file=xt || files.find(f=>p==='/Videos/'+f.Id+'/stream.mp4' || p==='/public/'+f.Name);
+    if(file && req.headers.range==='bytes=0-63' && (xt || p.startsWith('/public/') || (state.token && q.get('ApiKey')===state.token))) {
       const bytes=fs.readFileSync('media/'+file.Name);
       res.writeHead(206,{'Content-Range':'bytes 0-63/'+bytes.length});return res.end(bytes.subarray(0,64));
     }
@@ -115,14 +152,27 @@ test('add-on protocol: manifest, catalog and direct media read without credentia
   const transport=fetchAddonTransport((url,init)=>fetch(origin+new URL(url).pathname,init));
   const addon=createAddonClient({manifestUrl:'https://local.example/addon/manifest.json',transport});
   assert.equal((await addon.manifest()).id,'local.test');
-  const [movie]=await addon.catalog('movie','own');
+  const [movie]=await addon.catalogAll('movie','own');
+  for(const resource of ['meta','stream','subtitles']) assert.ok(await addon.supports(resource,'movie',movie.id));
+  const detail=await addon.meta('movie',movie.id);
+  assert.equal(detail.id,movie.id);
+  assert.equal(detail.name,movie.name);
+  const subtitles=await addon.subtitles('movie',movie.id);
+  assert.equal(subtitles.length,1);
   const [stream]=await addon.streams('movie',movie.id);
   const {filterStream}=await loadTs('src/addons/stream-filter.ts');
   const policy={addonId:'local.test',lane:'user',workKey:'m:tmdb:1',kind:'vod',approvedMediaOrigins:new Set(),approvedSubtitleOrigins:new Set(),allowPrivateHttp:false};
   assert.equal(filterStream(stream,policy).accept,false);
   policy.approvedMediaOrigins.add('https://local.example');
-  const result=filterStream(stream,policy);
+  assert.deepEqual(filterStream({...stream,subtitles},policy).candidate.subtitles,[]);
+  policy.approvedSubtitleOrigins.add('https://local.example');
+  const result=filterStream({...stream,subtitles},policy);
   assert.equal(result.accept,true);
+  const [track]=result.candidate.subtitles;
+  assert.equal(track.format,'srt');
+  assert.equal(track.language,'eng');
+  const response=await fetch(origin+new URL(track.url).pathname);
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),fs.readFileSync('media/lori-tracks-test.srt'));
   await checkMedia(origin+new URL(result.candidate.url).pathname);
 });
 
@@ -138,11 +188,23 @@ test('local M3U and Xtream refresh invalidates prior URLs on quota or account ex
   assert.equal(playlist.channelUrl(ch.id),null);
   state.approved=true;
   const xt=createXtreamLibrary({http,sourceId:'xt',name:'local',credentialRef:'ref',server:{origin:state.origin},credential:{username:'owner',password:state.secret}});
-  const {part}=await xt.load();
+  const {part,channels}=await xt.load();
   assert.ok(!JSON.stringify(part).includes(state.secret));
   const key=part.entries[0].workKey;
   assert.equal(xt.candidates(key).length,1);
+  await checkMedia(xt.candidates(key)[0].url);
+  assert.equal(channels[0].group,'Lab');
+  assert.ok(xt.channelUrl(channels[0].id).endsWith('/101.m3u8'));
+  const guide=await xt.guide(Date.parse('2026-12-19T08:30:00Z'));
+  assert.equal(guide.programmes[0].channelId,channels[0].tvgId);
+  assert.equal(guide.programmes[0].startMs,Date.parse('2026-12-19T08:00:00Z'));
+  const episodes=await xt.episodes(part.entries.find(e=>e.kind==='series').workKey);
+  assert.deepEqual(episodes.map(e=>[e.season,e.number]),[[0,1],[1,1]]);
+  assert.notEqual(episodes[0].workKey,episodes[1].workKey);
+  for(const ep of episodes) await checkMedia(xt.candidates(ep.workKey)[0].url);
   state.approved=false;
   await assert.rejects(xt.load(),{reason:'UNAUTHORIZED'});
   assert.deepEqual(xt.candidates(key),[]);
+  assert.equal(xt.channelUrl(channels[0].id),null);
+  assert.deepEqual(xt.candidates(episodes[0].workKey),[]);
 });

@@ -29,3 +29,37 @@ for (const provider of ['torbox','real-debrid']) test(provider+' broker contract
   status=200;
   assert.deepEqual(await adapter.findOwned('private',key,signal),[]);
 });
+
+const {privateLibrary}=await loadTs('src/providers/owned-media.ts');
+for (const service of ['torbox','real-debrid']) test(service+' private inventory, safe resolution, refresh and revocation',async()=>{
+  const tor=service==='torbox', id=tor?'7':'own';
+  let attempts=0, renewals=0, removals=0, quota=false, now=0;
+  const candidate={providerId:service,credentialRef:'p',lane:'user',refresh:'resolve-again',workKey:key,url:'https://media.example/item.mp4'};
+  const broker={
+    async get(provider,path,ref){
+      assert.equal(provider,service); assert.equal(ref,'p');
+      if (!tor && !attempts++) return {status:401};
+      if (!path.includes('?')) return {status:200,body:tor?{success:true,error:null,data:{plan:1}}:{type:'premium',premium:12}};
+      if (quota) return {status:429};
+      const rows=path.endsWith('offset=0')?Array(50).fill({id:tor?3:'other'}):[{id:tor?7:id,download:'https://ignored.example/'}];
+      return {status:200,body:tor?{success:true,error:null,data:rows}:rows};
+    },
+    async refreshOnce(){renewals++;return true},
+    async forget(){removals++},
+    async resolve(){return [candidate,{...candidate,url:'https://bad.example/'},{...candidate,unsupported:true}]}
+  };
+  const lib=privateLibrary(service,'p',broker,x=>x===id,c=>new URL(c.url).hostname==='media.example',c=>!c.unsupported,()=>now);
+  assert.deepEqual(await lib.findOwned('p',key,signal),[id]);
+  assert.equal(renewals,tor?0:1);
+  assert.deepEqual(await lib.resolveOwned('p',id,key,signal),[candidate]);
+  quota=true;
+  assert.deepEqual(await lib.findOwned('p',key,signal),[]);
+  quota=false;
+  assert.deepEqual(await lib.findOwned('p',key,signal),[]);
+  now=60001;
+  assert.deepEqual(await lib.findOwned('p',key,signal),[id]);
+  broker.get=async()=>({status:401});
+  assert.deepEqual(await lib.findOwned('p',key,signal),[]);
+  assert.equal(removals,1);
+  assert.deepEqual(await lib.findOwned('p',key,signal),[]);
+});

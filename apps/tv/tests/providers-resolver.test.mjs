@@ -46,6 +46,35 @@ test('add-on client: manifest, routes with encoded ids and extras, bounded JSON,
   await assert.rejects(c.createAddonClient({ manifestUrl: `${BASE}/manifest.json`, transport: big }).manifest(), /SIZE_LIMIT/);
 });
 
+test('shared resolver preserves unknown slots, independently ranked candidates and final fallback',async()=>{
+  const reviewedPaths=new Map(['a','b','c'].map(id=>[id,{resolver:id==='c'?'separate':'shared',origin:id,cdn:id}]));
+  const starts=[];
+  const controller={onEvent:()=>()=>{},start:async ({stableSourceId:id})=>{
+    starts.push(id);
+    return id==='b'?{ok:true,generation:1}:{ok:false,failure:'OPEN_FAILED',code:'preflight:INVALID_MEDIA'};
+  }};
+  const s=resolverSetup({},['a','unknown','b','c'].map(id=>cand(id,{providerId:id,url:'https://'+id+'.example/movie.mp4'})),
+    {deps:{controller,reviewedPaths,budget:{maxAttempts:4,totalMs:45000,midstreamMax:2},gate:()=>({ok:true})}});
+  assert.equal((await resolve(s)).stableSourceId,'b');
+  assert.deepEqual(starts,['a','unknown','c','b']);
+});
+
+test('resolver measures a simulated slow preparation budget and respects cancellation',async()=>{
+  for(const cancel of [false,true]){
+    let clock=0;
+    const starts=[];
+    const controller={onEvent:()=>()=>{},start:async ({stableSourceId:id})=>{
+      starts.push(id); clock+=16000;
+      return {ok:false,failure:cancel?'CANCELLED':'OPEN_FAILED',code:'preflight:TIMEOUT'};
+    }};
+    const s=resolverSetup({},['a','b','c','d'].map(id=>cand(id)),{deps:{controller,now:()=>clock}});
+    const result=await resolve(s);
+    assert.equal(result.message,cancel?'CANCELLED':'OFFLINE');
+    assert.equal(starts.length,cancel?1:3);
+    assert.equal(clock,cancel?16000:48000); // Budget checks occur between attempts.
+  }
+});
+
 test('resolver diversifies equivalent reviewed paths, expires penalties and keeps shared fallback', async () => {
   const paths = new Map(['a','b','c'].map(id => [id, { resolver: id, origin: id, cdn: id === 'c' ? 'other' : 'common' }]));
   let now = 0;
