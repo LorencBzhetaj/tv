@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { loadTs } from './ts-load.mjs';
-const {recoverRegistry}=await loadTs('src/providers/registry-recovery.ts');
+const {recoverRegistry,startProviderControl}=await loadTs('src/providers/registry-recovery.ts');
 const {buildRegistryPublication}=await loadTs('src/providers/provider-control.ts');
 const sha256=t=>crypto.createHash('sha256').update(t).digest('hex');
 const keys=()=>crypto.generateKeyPairSync('ec',{namedCurve:'prime256v1'});
@@ -25,6 +25,53 @@ async function setup() {
     }};
 }
 const run=(p,c=chain)=>recoverRegistry(c,p,new AbortController().signal);
+test('strict startup quarantines legacy storage and fails closed on offline restart or clock loss',async()=>{
+  const ports=await setup(), origin='https://local.example';
+  const opts={trust:ports.registryTrust,kv:{get:()=>assert.fail('legacy read')},nowMs:()=>now,
+    build:{apiOrigins:new Set([origin]),mediaOrigins:new Set()}};
+  assert.equal((await startProviderControl(opts)).blocked(origin,'api'),'disabled');
+  const request={ports,signal:new AbortController().signal};
+  const policy=await startProviderControl(opts,{...request,replacement:chain});
+  assert.equal(policy.status,'kept');
+  assert.equal(policy.blocked(origin,'api'),null);
+  ports.trustedTime=()=>null;
+  assert.equal(policy.blocked(origin,'api'),'disabled');
+  ports.trustedTime=()=>now;
+  assert.equal(policy.mediaAllowed(new Set([origin])).size,0);
+  assert.equal((await startProviderControl(opts,request)).status,'kept');
+  ports.authorityKey=await pub(keys());
+  assert.equal((await startProviderControl(opts,request)).status,'rejected:RECOVERY_REQUIRED');
+  ports.request=async()=>{throw Error('offline')};
+  assert.equal((await startProviderControl(opts,request)).rows().length,0);
+});
+
+test('approved signer rotation retains historical revocations on protected restart',async()=>{
+  const ports=await setup(), nextKey=keys(), origin='https://local.example';
+  const make=(sequence,status,id,key)=>Object.fromEntries(buildRegistryPublication(JSON.stringify({
+    schemaVersion:1,kind:'lori-provider-registry',sequence,generatedAt,
+    providers:[{id:'aaa',kind:'xtream',name:'Local',basis:'owner-entitled',basisRef:'Test',
+      status,apiOrigins:[origin],mediaOrigins:[],contentTypes:['movie'],updatedAt:generatedAt}]
+  }),{generatedAt,validUntil:new Date(now+90000).toISOString(),sha256,
+    sign:t=>({scheme:'ecdsa-p256-sha256',keyId:id,value:sign(key,t).toString('base64')})}));
+  const revoke=make(2,'revoked','k',registry), head=make(3,'active','rotated',nextKey);
+  const replacement=JSON.stringify([revoke,head]);
+  const opts={trust:ports.registryTrust,kv:{},nowMs:()=>now,build:{apiOrigins:new Set([origin]),mediaOrigins:new Set()}};
+  ports.request=async challenge=>{
+    const body=JSON.stringify({purpose:'lori-registry-v1',scope:ports.scope,sequence:3,
+      controlSha256:sha256(JSON.parse(head['control.json']).payload),
+      cumulativeDenialsSha256:sha256(JSON.stringify([JSON.stringify(['aaa',[origin],[]])])),
+      validFromMs:now,validUntilMs:now+5000,challenge});
+    return {body,signature:sign(authority,body)};
+  };
+  const request={ports,signal:new AbortController().signal};
+  assert.equal((await startProviderControl(opts,{...request,replacement})).blocked(origin,'api'),'disabled');
+  ports.registryTrust.anchors.set('rotated',await pub(nextKey));
+  const result=await startProviderControl(opts,{...request,replacement});
+  assert.equal(result.status,'kept');
+  assert.equal(result.blocked(origin,'api'),'revoked');
+  assert.equal((await startProviderControl(opts,request)).blocked(origin,'api'),'revoked');
+  assert.equal(await run(ports,JSON.stringify([head])),false);
+});
 test('independent signed challenge, exact migration, restart and replay',async()=>{
   const p=await setup(), request=p.request;
   let last;
