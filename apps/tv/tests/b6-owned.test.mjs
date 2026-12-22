@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {loadTs} from './ts-load.mjs';
+const {ownedMedia}=await loadTs('src/providers/owned-media.ts');
+const signal=new AbortController().signal, key='m:tmdb:1';
+for (const provider of ['torbox','real-debrid']) test(provider+' broker contract, profile fencing and rate limit',async()=>{
+  let calls=0,status=429,now=0,removed=false;
+  const port=async (service,path,ref)=>{
+    calls++;
+    assert.equal(service,provider);
+    assert.equal(path,provider==='torbox'?'/v1/api/user/me':'/rest/1.0/user');
+    assert.equal(ref,'private');
+    return {status,body:provider==='torbox'?{success:true,error:null,data:{plan:2}}:{type:'premium',premium:100}};
+  };
+  const candidate={providerId:provider,workKey:key,lane:'user',credentialRef:'private',refresh:'resolve-again',url:'https://media.example/a.mp4'};
+  const inventory={findOwned:async()=>['a','b','../'],resolveOwned:async()=>[candidate,{...candidate,url:'https://other.example/a.mp4'},{...candidate,workKey:'other'}]};
+  const adapter=ownedMedia(provider,'private',port,inventory,id=>id==='a',c=>c.url===candidate.url,()=>now,async()=>{removed=true});
+  assert.deepEqual(await adapter.findOwned('foreign',key,signal),[]);
+  assert.equal(await adapter.entitlement('private',signal),'unknown');
+  status=200;
+  assert.deepEqual(await adapter.findOwned('private',key,signal),[]);
+  assert.equal(calls,1);
+  now=60001;
+  assert.deepEqual(await adapter.resolveOwned('private','b',key,signal),[]);
+  assert.deepEqual(await adapter.resolveOwned('private','a',key,signal),[candidate]);
+  status=401;
+  assert.deepEqual(await adapter.findOwned('private',key,signal),[]);
+  assert.equal(removed,true);
+  status=200;
+  assert.deepEqual(await adapter.findOwned('private',key,signal),[]);
+});
