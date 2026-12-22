@@ -24,6 +24,23 @@ test('handoff: launches an installed official app; falls back to the default app
   assert.deepEqual(b.calls.at(-1), ['appControl', 'Ahx1yV6i2O.Example', 'http://tizen.org/appcontrol/operation/default']);
 });
 
+test('handoff refuses ambiguous and partial names and rechecks installation at selection',async()=>{
+  const apps=[{id:'A.Netflix',name:'Netflix'},{id:'B.Netflix',name:'Netflix'}];
+  const {scope:host,calls}=scope({apps});
+  const handoff=h.createHandoff(h.tizenAppCatalog(host));
+  assert.equal((await handoff.openByName('Netflix')).ok,false);
+  apps.pop();
+  apps[0].name='Netflix unofficial';
+  assert.equal((await handoff.openByName('Netflix')).ok,false);
+  assert.deepEqual(calls,[]);
+  apps[0].name='Netflix';
+  assert.equal((await handoff.openByName('Netflix')).ok,true);
+  apps.length=0;
+  assert.equal((await handoff.openByName('Netflix')).ok,false);
+  handoff.refresh();
+  assert.equal(calls.length,1);
+});
+
 test('handoff: not installed, missing privilege and missing platform give clear reasons, never a throw', async () => {
   assert.equal((await h.createHandoff(h.tizenAppCatalog(scope({ apps: [{ id: 'Other.App', name: 'Other' }] }).scope)).open(offer())).reason, 'NOT_INSTALLED');
   const denied = scope({ denied: true });

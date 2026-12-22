@@ -51,13 +51,13 @@ Kind regards,
 
 ## Template B: Shqip (RTSH)
 
-Subjekti: Kërkesë për leje: transmetimi live i RTSH në një aplikacion personal TV
+Subjekti: Kërkesë për autorizim për RTSH TANI në aplikacionin personal LORI TV
 
 I nderuar ekip i RTSH,
 
 Quhem [OWNER NAME]. Po ndërtoj LORI TV, një aplikacion personal dhe jo-tregtar për televizorin tim Samsung Smart TV në [COUNTRY]. Aplikacioni nuk shitet, nuk reklamohet dhe nuk shpërndahet publikisht.
 
-E di që RTSH ofron platformën zyrtare RTSH TANI dhe që kushtet e saj lejojnë vetëm përdorim personal brenda saj. Prandaj ju kërkoj leje me shkrim për të përfshirë kanalet live të RTSH në listën e kanaleve të aplikacionit.
+Ju kërkoj leje me shkrim për kanalet e RTSH TANI që mund të shfaqen në LORI TV për Samsung Tizen. Nëse lejohet vetëm hapja e aplikacionit zyrtar RTSH TANI, ju lutem konfirmoni identifikuesin zyrtar dhe mënyrën e mbështetur të hapjes.
 
 Konkretisht:
 1. A mund ta luajë LORI TV transmetimin tuaj zyrtar live brenda aplikacionit?
@@ -65,6 +65,8 @@ Konkretisht:
 3. Për cilat kanale dhe në cilat vende vlen leja?
 4. A mund të përdorë aplikacioni edhe guidën tuaj të programeve?
 5. A ka kushte për përmendjen e burimit, përdorimin e logos ose kohëzgjatjen?
+6. Nëse lejohet riprodhimi direkt, a ofroni dokumentacion për HLS/DASH, hostet HTTPS të manifestit dhe segmenteve, kodekët, autentikimin, rinovimin e sesionit dhe DRM për Samsung AVPlay?
+7. Si njoftohen kufizimet për evente sportive, ndërprerja e autorizimit dhe ndryshimet e programacionit? Cilat janë zona kohore, identifikuesit EPG, intervalet e rifreskimit dhe kufijtë e ruajtjes lokale?
 
 Aplikacioni do të luajë vetëm transmetimin që ju caktoni, të pandryshuar. Nuk do të heqë reklamat, nuk do të regjistrojë, nuk do të rishpërndajë dhe nuk do të anashkalojë asnjë kufizim aksesi ose territori. Do ta shfaq emrin dhe logon tuaj siç kërkoni dhe do ta heq transmetimin menjëherë me kërkesën tuaj.
 

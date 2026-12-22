@@ -61,7 +61,7 @@ export function createHandoff(port: AppCatalogPort | null) {
      */
     async openByName(provider: string): Promise<HandoffResult | { ok: false; reason: 'NOT_INSTALLED' }> {
       if (!port) return { ok: false, reason: 'NO_PLATFORM' };
-      installed ??= await port.list().catch(() => []);
+      installed = await port.list().catch(() => []);
       if (!installed.length) { installed = null; return { ok: false, reason: 'APPS_UNKNOWN' }; }
       const app = matchProviderApp(provider, installed);
       if (!app) return { ok: false, reason: 'NOT_INSTALLED' };
@@ -70,7 +70,7 @@ export function createHandoff(port: AppCatalogPort | null) {
     async open(offer: HandoffOffer): Promise<HandoffResult> {
       if (!offer.appId) return { ok: false, reason: 'NO_APP_ID' };
       if (!port) return { ok: false, reason: 'NO_PLATFORM' };
-      installed ??= await port.list().catch(() => []);
+      installed = await port.list().catch(() => []);
       // An empty list means the app list could not be read (no application.info privilege), not "nothing installed".
       if (!installed.length) { installed = null; return { ok: false, reason: 'APPS_UNKNOWN' }; }
       return launchApp(port, installed, { appId: offer.appId, appControl: null });
@@ -83,7 +83,7 @@ export function createHandoff(port: AppCatalogPort | null) {
     async trailer(key: string, variant: TrailerVariant = 'B'): Promise<TrailerResult> {
       if (!/^[A-Za-z0-9_-]{6,20}$/.test(key)) return { ok: false, reason: 'INVALID' };
       if (!port) return { ok: false, reason: 'NO_PLATFORM' };
-      installed ??= await port.list().catch(() => []);
+      installed = await port.list().catch(() => []);
       if (!installed.length) { installed = null; return { ok: false, reason: 'APPS_UNKNOWN' }; }
       const deep = await launchApp(port, installed, { appId: YOUTUBE_APP_ID, appControl: trailerControl(key, variant) });
       if (deep.ok) return { ok: true, deepLink: true };
@@ -97,7 +97,7 @@ export function createHandoff(port: AppCatalogPort | null) {
      */
     async openMirroring(): Promise<HandoffResult> {
       if (!port) return { ok: false, reason: 'NO_PLATFORM' };
-      installed ??= await port.list().catch(() => []);
+      installed = await port.list().catch(() => []);
       if (!installed.length) { installed = null; return { ok: false, reason: 'APPS_UNKNOWN' }; }
       return launchApp(port, installed, { appId: SCREEN_MIRRORING_APP_ID, appControl: null });
     },
@@ -107,7 +107,7 @@ export function createHandoff(port: AppCatalogPort | null) {
      */
     async installedNames(names: readonly string[]): Promise<Set<string> | null> {
       if (!port) return null;
-      installed ??= await port.list().catch(() => []);
+      installed = await port.list().catch(() => []);
       if (!installed.length) { installed = null; return null; }
       const list = installed;
       return new Set(names.filter(n => !!matchProviderApp(n, list)));
@@ -124,5 +124,9 @@ export function matchProviderApp(provider: string, installed: readonly Installed
   const p = foldName(provider).replace(/\b(with ads|basic|standard|premium|kids|amazon channel|apple tv channel)\b/g, ' ').replace(/\s+/g, ' ').trim();
   if (p.length < 3) return null;
   const visible = installed.filter(a => a.show !== false);
-  return visible.find(a => foldName(a.name) === p) ?? visible.find(a => { const n = foldName(a.name); return n.length >= 3 && (p.includes(n) || n.includes(p)); }) ?? null;
+  // Never guess between multiple registrations or launch a partial-name lookalike.
+  const names = new Set([p]);
+  if (p === 'amazon prime video') names.add('prime video');
+  const matches = visible.filter(a => names.has(foldName(a.name)));
+  return matches.length === 1 ? matches[0]! : null;
 }
