@@ -26,7 +26,15 @@ export function createSourceRegistry(o: { kv: KeyValueStore; credentials: Creden
   async function add(kind: SourceKind, name: string, display: string, secret: string): Promise<{ ok: true; source: SourceDescriptor } | { ok: false; error: AddError }> {
     const list = await load();
     if (list.length >= SOURCE_LIMIT) return { ok: false, error: 'LIMIT' };
-    if (list.some(s => s.kind === kind && s.display === display)) return { ok: false, error: 'DUPLICATE' };
+    // Redacted display strings deliberately collide. Compare M3U references only inside the credential boundary.
+    for (const item of list) {
+      if (item.kind !== kind) continue;
+      if (kind === 'm3u') {
+        if (new URL(item.display).origin !== new URL(display).origin) continue;
+        if (await o.credentials.get(item.credentialRef) !== secret) continue;
+      } else if (item.display !== display) continue;
+      return { ok: false, error: 'DUPLICATE' };
+    }
     const credentialRef = newCredentialHandle(o.randomBytes);
     await o.credentials.put(credentialRef, secret);
     const source: SourceDescriptor = { id: `src-${credentialRef.slice(5, 17)}`, kind, name, display, credentialRef, enabled: true, addedAt: o.now() };

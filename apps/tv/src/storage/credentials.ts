@@ -69,9 +69,11 @@ export function newCredentialHandle(bytes: RandomBytes = secureRandomBytes): str
 export function redactUrl(url: string): string {
   try {
     const u = new URL(url);
-    u.username = u.username ? '<redacted>' : ''; u.password = u.password ? '<redacted>' : '';
-    for (const k of [...u.searchParams.keys()]) if (/user|pass|token|key|auth|sig/i.test(k)) u.searchParams.set(k, '<redacted>');
-    u.pathname = u.pathname.replace(/^\/(live|movie|series)\/[^/]+\/[^/]+\//, '/$1/<redacted>/<redacted>/');
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return '<invalid-url>';
+    u.username = ''; u.password = ''; u.search = ''; u.hash = '';
+    // Opaque signed paths and add-on configuration segments can also carry credentials.
+    const stream = /^\/(live|movie|series)\/[^/]+\/[^/]+\/(\d+\.(?:m3u8|ts|mp4|mkv))$/i.exec(u.pathname);
+    u.pathname = stream ? '/' + stream[1] + '/<redacted>/<redacted>/' + stream[2] : '/<redacted>';
     return u.toString();
   } catch { return '<invalid-url>'; }
 }

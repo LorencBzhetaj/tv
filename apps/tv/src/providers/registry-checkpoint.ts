@@ -9,6 +9,18 @@ export interface RegistryCheckpoint {
   validUntilMs: number;
 }
 
+/** Caller supplies a verified authority response, a new challenge per request and the protected
+ * enrollment floor. This only compares evidence. No local state can mint an activation lease. */
+export function checkRegistryRecovery(local: RegistryCheckpoint | null,
+  reply: (RegistryCheckpoint & { challenge: string }) | null, scope: string, now: number,
+  challenge: string, floor: number, maxAgeMs: number) {
+  if (!reply || !/^[a-f0-9]{64}$/.test(challenge) || challenge !== reply.challenge ||
+      !Number.isSafeInteger(floor) || floor < 1 || !Number.isSafeInteger(maxAgeMs) || maxAgeMs < 1) return 'unavailable';
+  if (reply.sequence < floor) return 'rollback';
+  if (now - reply.validFromMs >= maxAgeMs || reply.validUntilMs - reply.validFromMs > maxAgeMs) return 'stale';
+  return compareRegistryCheckpoint(local, reply, scope, now);
+}
+
 export function compareRegistryCheckpoint(local: RegistryCheckpoint | null, authority: RegistryCheckpoint | null,
   expectedScope: string, trustedNowMs: number) {
   if (!local || !authority || !expectedScope || !Number.isSafeInteger(trustedNowMs) || trustedNowMs <= 0) return 'unavailable';

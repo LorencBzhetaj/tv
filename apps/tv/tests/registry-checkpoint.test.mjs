@@ -5,6 +5,17 @@ const { compareRegistryCheckpoint: compare } = await loadTs('src/providers/regis
 const current = { scope: 'dev/test', sequence: 4, controlSha256: 'a'.repeat(64), cumulativeDenialsSha256: 'b'.repeat(64),
   validFromMs: 100, validUntilMs: 200 };
 const check = (candidate, remote = current, now = 150) => compare(candidate, remote, current.scope, now);
+test('recovery rejects coherent rollback, old challenges, overlong leases and missing enrollment', async () => {
+  const { checkRegistryRecovery } = await loadTs('src/providers/registry-checkpoint.ts');
+  const challenge = 'd'.repeat(64);
+  const run = (floor, extra = {}) => checkRegistryRecovery(current, { ...current, challenge, ...extra }, current.scope, 150, challenge, floor, 100);
+  assert.equal(run(4), 'consistent');
+  assert.equal(run(5), 'rollback');
+  assert.equal(run(4, { challenge: 'e'.repeat(64) }), 'unavailable');
+  assert.equal(run(4, { validUntilMs: 201 }), 'stale');
+  assert.equal(run(0), 'unavailable');
+});
+
 test('checkpoint requires exact control and independent cumulative revocations', () => {
   assert.equal(check({ ...current }), 'consistent');
   for (const key of ['controlSha256', 'cumulativeDenialsSha256']) {

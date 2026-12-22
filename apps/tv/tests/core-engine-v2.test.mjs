@@ -94,6 +94,16 @@ test('stores: per-profile progress and lists keyed by WorkKey; control state nev
   assert.deepEqual((await st.health.get('s1')).failures, []);
 });
 
+test('credential lifecycle: removed session handles and bearer URLs cannot leak through diagnostics', async () => {
+  const h = 'cred-abcdefgh', store = new c.SessionCredentialStore();
+  await store.put(h, 'fixture-only');
+  assert.equal(await new c.SessionCredentialStore().get(h), null);
+  await store.remove(h);
+  assert.equal(await store.get(h), null);
+  for (const url of ['https://a.test/path/fixture-only/video?opaque=fixture-only#fixture-only', 'data:,fixture-only',
+    'https://a.test/series/fixture-only/fixture-only/123.mp4?ticket=fixture-only']) assert.ok(!c.redactUrl(url).includes('fixture-only'));
+});
+
 test('credentials: handles only, session fallback without S1 evidence, URL redaction', async () => {
   const store = c.selectCredentialStore({ widgetData: false, keyManager: false }, { webapis: { widgetdata: { write() {}, read() {}, remove() {} } } });
   assert.equal(store.kind, 'session');

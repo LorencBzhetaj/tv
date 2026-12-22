@@ -32,6 +32,15 @@ test('registry: M3U and Xtream secrets never reach the stored descriptor; status
   assert.equal(await open.status((await open.list())[0]), 'ready');
 });
 
+test('opaque playlist paths stay private without conflating distinct same-origin playlists', async () => {
+  const { r, kv } = make();
+  const one = 'https://a.example/private-one/file?ticket=opaque-one';
+  assert.ok((await r.addM3u('A', one)).ok);
+  assert.ok((await r.addM3u('B', 'https://a.example/private-two/file?ticket=opaque-two')).ok);
+  assert.equal((await r.addM3u('C', one)).error, 'DUPLICATE');
+  assert.doesNotMatch(JSON.stringify(await kv.get('sources/list')), /private-|opaque-|ticket/);
+});
+
 test('registry: input rules (https, no userinfo, server origin only, credential charset, duplicates, limit)', async () => {
   const { r } = make();
   assert.equal((await r.addM3u('', 'https://a.example/x.m3u')).error, 'NAME');
