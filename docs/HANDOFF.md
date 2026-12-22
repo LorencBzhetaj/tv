@@ -1,6 +1,6 @@
 # LORI TV — Agent handoff
 
-Branch checkpoint/b0-2026-11-21 from 98f835e through b70be96 — READY_FOR_REVIEW. [Changes, commands, results and limitations](B5-LOCAL-EVIDENCE.md). Clean Linux builds, strict checks and 728/728 tests passed including Manager. Review authenticated cache migration and the trusted rollback boundary before rollout. Next device gate requires separate approval for a catalog-bearing Dev build and B4 measurements. No hardware run or installation candidate.
+Branch checkpoint/b0-2026-11-21 from accepted local B5 checkpoint 3b94879. B4 preparation READY_FOR_REVIEW. [Exact candidate, commands, evidence, rollback and acceptance session](B4-INTEGRATED-ACCEPTANCE.md). a56fd95 packaged season support, e9f359e independent comparison, 438849e validator isolation, 06043ed benchmark preparation. 731/731 local tests passed. Only outFinal/dev is the unsigned 453-title candidate. Next approval covers signing and a data-safe Dev-only hardware session. No signing or TV activity yet. [B6 and trust dependencies](B6-INTEGRATION-GATES.md). Earlier observations below are historical.
 
 ## Product direction (owner, 2026-12-12)
 

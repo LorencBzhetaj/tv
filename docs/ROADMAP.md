@@ -1,6 +1,6 @@
 # LORI TV — Execution Roadmap v3.5
 
-[B5/B4 status](B5-LOCAL-EVIDENCE.md) — pinned Linux builds and full local regressions passed through b70be96. Review registry migration and external rollback protection, verify real persistence and measure a catalog-bearing Dev build on Samsung. Universal provider rollout remains gated.
+[B5](B5-LOCAL-EVIDENCE.md) accepted locally. [B4 integrated Dev](B4-INTEGRATED-ACCEPTANCE.md) prepared unsigned with 453 actual titles. Next verify data-safe installation, real device performance, focus, persistence, long playback and outage recovery. Larger synthetic runs are separate. [B6](B6-INTEGRATION-GATES.md) requires an owner-approved adapter, service and rights, registry recovery and an independent trusted head before rollout. No production activation.
 
 **2026-11-05 planning update:** See the master delivery sequence at the end of this document for current progress and the next approval gate. Earlier dated authorization and status entries are historical.
 
