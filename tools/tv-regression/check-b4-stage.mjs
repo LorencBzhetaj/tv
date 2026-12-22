@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { loadTs } from '../tests/ts-load.mjs';
-import { devStage, verifyDevStage } from './build-dev-stage.mjs';
-import { packPublication } from '../../../services/catalog-publisher/src/pack.mjs';
+import { loadTs } from '../../apps/tv/tests/ts-load.mjs';
+import { devStage, verifyDevStage } from '../../apps/tv/scripts/build-dev-stage.mjs';
+import { packPublication } from '../../services/catalog-publisher/src/pack.mjs';
 
 const files = await verifyDevStage();
 const original = JSON.parse(await fs.readFile(process.argv[2], 'utf8'));
