@@ -1,6 +1,8 @@
 # LORI TV — Phase tracker
 
-Latest [B4 hardware attempt](B4-HARDWARE-STATUS.md) from ba5bf94 — BLOCKED before signing. Samsung distributor root unverified (PartialChain). No WGT or device changes. Resolve chain trust and data preservation before installation. Earlier readiness notes below are historical.
+Latest [B4 trust recovery](B4-TRUST-RECOVERY.md) from 9eb2186 — BLOCKED before signing. 739/739 PC tests passed through 3e4b66c. [B6 local preparation](B6-INTEGRATION-GATES.md) READY_FOR_REVIEW. New build is validation-only. Preserve original outFinal/dev. Obtain authoritative Samsung distributor-chain evidence and data recovery guarantees. No device access. B7 and B8 remain deferred.
+
+Prior [B4 hardware attempt](B4-HARDWARE-STATUS.md) from ba5bf94 — BLOCKED before signing. Samsung distributor root unverified (PartialChain). No WGT or device changes. Resolve chain trust and data preservation before installation. Earlier readiness notes below are historical.
 
 B5 local checkpoint accepted. [B4 preparation](B4-INTEGRATED-ACCEPTANCE.md) READY_FOR_REVIEW, 731/731 Linux tests and integrated catalog check passed. Unsigned Dev only. Physical Samsung acceptance pending approval. [B6 design](B6-INTEGRATION-GATES.md) READY_FOR_REVIEW. Trusted authority, legacy migration, service access and production activation remain open.
 

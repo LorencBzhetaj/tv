@@ -27,6 +27,28 @@ For unknown quotas, remain disabled until the provider confirms limits. Honor lo
 |Licensed distributors|Require signed partner API documentation, commercial agreement, device limits and territory.|Entitled catalog plus playback license, exact license/CDN origins. DASH/HLS and DRM require supported SDK and track evidence.|No supported license flow means no playback. Obtain vendor approval before development.|
 |[Official applications](https://developer.samsung.com/smarttv/develop/api-references/tizen-web-device-api-references/application-api.html)|Secondary handoff via approved installed ID. Sign-in and payment belong to target app.|No media origin or CORS in LORI. App owns playback, audio and subtitles. Check installed status and documented deep link.|Unavailable on missing app. Confirm regional ID, launch consent and return focus.|
 |[RTSH TANI](https://app.rtsh.al/) and broadcasters|Official app presence alone. Public third-party playback API, quota, price and re-use permissions unconfirmed.|No approved origin or verified Tizen ID. Request documented EPG, geography, captions, languages and distribution format.|Obtain broadcaster permission, otherwise information or separately approved handoff only.|
+|[Vid.ly infrastructure](https://www.encoding.com/faq)|Hosting and HLS for owned assets are documented. Confirm current service, commercial agreement, API auth and quotas.|Approve tenant and delivery hosts individually. Require direct manifest, CORS, AVPlay codecs and track tests.|No approved origin. Reject iframe-only integration. Verify DPA, analytics and redistribution rights first.|
+
+### B6 local follow-up after 9eb2186
+
+The independent COMPETITIVE-DEEP-05 handoff is under %USERPROFILE%/lori-research/COMPETITIVE-DEEP-05, outside Git. No basis for linking Vid.ly with vidly.pro, CINE RIFT or the reported server labels. No embed runtime. Maintain AVPlay primary, Shaka isolated and B7 handoff secondary.
+
+- Existing ProviderEngine capability, format and origin lists are copied and frozen at registration. Discovery snapshots returned candidate fields and suppresses queued results on cancellation. Existing deadline, quality and retry policy stays in place. A simulated shared resolver outage retains a distinct fallback. compareDeliveryPaths is advisory only, using externally reviewed resolver, origin and CDN domains. Missing evidence means unknown. Distinct values do not prove outage isolation. No live mapping or automatic reranking. Future mapping must include scope, expiry and reviewable evidence of shared authentication and delivery dependencies.
+- Session credential removal and new-session isolation tested. Strip opaque query, fragment, userinfo and nonstandard paths from display. Compare same-origin playlists privately through the credential store to avoid false duplicates. No migration of already stored display strings or claims about protected Samsung storage. Never use public descriptor strings for credentials.
+- Recovery comparison now takes a fresh challenge, positive independent sequence floor and bounded freshness window. Reject coherent older pairs against that floor. Caller still needs authenticated input, monotonic trusted time, single-use challenge handling and independently protected enrollment. No production hook. Existing revocations remain authoritative.
+- Sports metadata supports named events without team scores (F1 and UFC fixtures), requires an explicit timezone, prioritizes exact guide ID, and recognizes Vllaznia Shkodër in football listings with whole-word matching. No league-only Watch decision. No real sports feed, channel health probe, new EPG service or broadcaster activation. Review ambiguous team names against stable competition IDs when licensed metadata becomes available.
+
+### Optional account lifecycle decisions
+
+|Connector|Documented starting point|Required behavior before integration|
+|---|---|---|
+|[TorBox](https://support.torbox.app/en/articles/13726368-api-rate-limits)|Key-scoped endpoint limits, cache-dependent accounting|Invalidate handles on key rotation. No automatic acquisition. Cached status establishes neither ownership nor decoder support.|
+|[Real-Debrid](https://api.real-debrid.com/)|OAuth and invalid-token responses|Single authorized refresh per profile if supported, otherwise prompt for reauthorization. Discard pending links on logout.|
+|[AllDebrid](https://docs.alldebrid.com/)|Expiring PIN and key management|Bound polling to PIN expiry, stop on cancellation, revoke locally on denied status. Never log polling identifiers.|
+|[Premiumize](https://www.premiumize.me/api)|Bearer token or API key, OAuth expiry|Use approved client registration only, no client secret in TV. Scope and expiry checked before resolving.|
+|[Debrid-Link](https://debrid-link.com/api_doc/v2/oauth2-refresh-token)|OAuth refresh documentation|Confirm rotation semantics, quotas and service terms first. Reject stale refresh completion after profile switch.|
+
+These lifecycle decisions are proposals, not live account tests. For every connector: do not send title history to query caches without consent. Keep a credential handle per profile, provider and account generation. Resolve only authorized inventory, never persist expiring playback URLs, and treat a cache hit, a direct link and actual playback eligibility as separate states. Require documented API terms, allowed use, exact origins, CORS, AVPlay and privacy review before any network exercise. Start with an owner-approved Jellyfin test library and signed configuration after the B4 gate. No mandatory subscription.
 
 ### Optional adapter boundary
 

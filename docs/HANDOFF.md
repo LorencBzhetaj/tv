@@ -1,6 +1,8 @@
 # LORI TV — Agent handoff
 
-Latest [B4 hardware attempt](B4-HARDWARE-STATUS.md) from ba5bf94 — BLOCKED before signing. Samsung distributor root unverified (PartialChain). No WGT or device changes. Resolve chain trust and data preservation before installation. Earlier readiness notes below are historical.
+Latest [B4 trust recovery](B4-TRUST-RECOVERY.md) from 9eb2186 — BLOCKED before signing. 739/739 PC tests passed through 3e4b66c. [B6 local preparation](B6-INTEGRATION-GATES.md) READY_FOR_REVIEW. New build is validation-only. Preserve original outFinal/dev. Obtain authoritative Samsung distributor-chain evidence and data recovery guarantees. No device access. B7 and B8 remain deferred.
+
+Prior [B4 hardware attempt](B4-HARDWARE-STATUS.md) from ba5bf94 — BLOCKED before signing. Samsung distributor root unverified (PartialChain). No WGT or device changes. Resolve chain trust and data preservation before installation. Earlier readiness notes below are historical.
 
 Branch checkpoint/b0-2026-11-21 from accepted local B5 checkpoint 3b94879. B4 preparation READY_FOR_REVIEW. [Exact candidate, commands, evidence, rollback and acceptance session](B4-INTEGRATED-ACCEPTANCE.md). a56fd95 packaged season support, e9f359e independent comparison, 438849e validator isolation, 06043ed benchmark preparation. 731/731 local tests passed. Only outFinal/dev is the unsigned 453-title candidate. Next approval covers signing and a data-safe Dev-only hardware session. No signing or TV activity yet. [B6 and trust dependencies](B6-INTEGRATION-GATES.md). Earlier observations below are historical.
 
