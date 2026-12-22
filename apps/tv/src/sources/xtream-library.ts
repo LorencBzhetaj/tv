@@ -14,6 +14,7 @@ const yearOf = (v: unknown) => { const m = /\b(19|20)\d{2}\b/.exec(text(v, 40));
 export function createXtreamLibrary(o: { sourceId: string; name: string; credentialRef: string; server: XtreamServer; credential: XtreamCredential; http: LibraryHttp }): UserLibrary {
   const media = new Map<WorkKey, Array<{ kind: 'movie' | 'series'; id: string; ext: 'mp4' | 'm3u8' | 'ts' }>>();
   const series = new Map<WorkKey, { id: string; tmdb: number | null }>(), channels = new Set<string>();
+  let generation = 0;
   const api = (action: string | null, extra: Record<string, string> = {}) => {
     const q = new URLSearchParams({ username: o.credential.username, password: o.credential.password, ...(action ? { action } : {}), ...extra });
     return `${o.server.origin}/player_api.php?${q}`;
@@ -31,11 +32,22 @@ export function createXtreamLibrary(o: { sourceId: string; name: string; credent
       return g.ok ? g : null;
     },
     async load(signal) {
+      const epoch = ++generation;
+      media.clear(); series.clear(); channels.clear();
+      const current = () => {
+        if (signal?.aborted || generation !== epoch) throw new LibraryFailure('NETWORK');
+      };
       const init = signal ? { signal } : {};
       const account = rec(rec(await json(o.http, api(null), init)).user_info);
       // The documented failure answer is HTTP 200 with auth 0.
-      if (int(account.auth, 0, 1) !== 1) throw new LibraryFailure('UNAUTHORIZED');
-      const get = async (action: string) => list(await json(o.http, api(action), init));
+      current();
+      if (int(account.auth, 0, 1) !== 1 || (typeof account.status === 'string' && account.status.toLowerCase() !== 'active')) throw new LibraryFailure('UNAUTHORIZED');
+      const get = async (action: string) => {
+        current();
+        const items = list(await json(o.http, api(action), init));
+        current();
+        return items;
+      };
       const [liveCats, live, vod, shows] = [await get('get_live_categories'), await get('get_live_streams'), await get('get_vod_streams'), await get('get_series')];
       const groups = new Map(liveCats.map(c => [text(rec(c).category_id, 20), text(rec(c).category_name, 64)]));
       const entries = [], report: string[] = [], outChannels: LibraryChannel[] = [], seen = new Set<string>();
@@ -66,6 +78,7 @@ export function createXtreamLibrary(o: { sourceId: string; name: string; credent
     async episodes(key, signal) {
       const s = series.get(key); if (!s) return [];
       const doc = rec(await json(o.http, api('get_series_info', { series_id: s.id }), signal ? { signal } : {})), out: NonNullable<CatalogPart['episodes']> = [];
+      if (signal?.aborted || series.get(key) !== s) throw new LibraryFailure('NETWORK');
       const raw = Array.isArray(doc.episodes) ? doc.episodes.flat() : Object.values(rec(doc.episodes)).flatMap(list);
       for (const x of raw.slice(0, L.episodes)) {
         const r = rec(x), id = int(r.id, 1, 1e12), number = int(r.episode_num, 1, 9999), season = int(r.season, 0, 9999), ext = extOf(r.container_extension);

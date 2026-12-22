@@ -7,16 +7,20 @@ import { LibraryFailure, USER_LIBRARY_LIMITS as L, type LibraryChannel, type Lib
 
 export function createM3uLibrary(o: { sourceId: string; playlistUrl: string; allowPrivateHttp: boolean; http: LibraryHttp }): UserLibrary {
   const urls = new Map<string, string>();
+  let generation = 0;
   return {
     async load(signal) {
+      const epoch = ++generation;
+      urls.clear();
       let r: { status: number; text: string };
       try { r = await o.http(o.playlistUrl, signal ? { signal } : {}); } catch (e) { throw e instanceof LibraryFailure ? e : new LibraryFailure('NETWORK'); }
+      if (signal?.aborted || generation !== epoch) throw new LibraryFailure('NETWORK');
+      if (r.status === 429) throw new LibraryFailure('RATE_LIMITED');
       if (r.status === 401 || r.status === 403) throw new LibraryFailure('UNAUTHORIZED');
       if (r.status < 200 || r.status > 299) throw new LibraryFailure('HTTP_STATUS');
       if (r.text.length > L.responseBytes) throw new LibraryFailure('TOO_LARGE');
       const parsed = parseUserM3u(r.text, { allowPrivateHttp: o.allowPrivateHttp });
       if (!parsed.ok) throw new LibraryFailure(parsed.reason === 'TOO_LARGE' ? 'TOO_LARGE' : 'INVALID_RESPONSE');
-      urls.clear();
       const channels: LibraryChannel[] = parsed.channels.slice(0, L.channels).map((c, i) => {
         const id = String(i + 1); urls.set(id, c.url);
         return { id, name: c.name, group: c.group, tvgId: c.tvgId, logo: c.logo };

@@ -30,12 +30,21 @@ async function peer(t) {
       if (state.approved && JSON.parse(body).Secret===state.secret) return send({AccessToken:state.token,User:{Id:state.user}});
       return send({},401);
     }
+    if(p==='/list.m3u') {
+      res.writeHead(state.status);
+      return res.end('#EXTM3U\n#EXTINF:-1,Local\nhttps://local.example/public/'+files[0].Name+'\n');
+    }
+    if(p==='/player_api.php') {
+      if(q.get('password')!==state.secret) return send({},401);
+      if(!q.has('action')) return send({user_info:{auth:1,status:state.approved?'Active':'Expired'}});
+      return send(q.get('action')==='get_vod_streams' ? files.map((f,i)=>({stream_id:i+1,name:f.Name,container_extension:'mp4'})) : []);
+    }
     if (p.startsWith('/addon/')) {
       if(req.headers.authorization || req.headers.cookie) return send({},403);
       if(p.endsWith('/manifest.json')) return send({id:'local.test',version:'1.0.0',name:'Local',types:['movie'],resources:['catalog','stream'],catalogs:[{id:'own',type:'movie'}]});
       if(p.endsWith('/catalog/movie/own.json')) return send({metas:files.map(f=>({id:f.Id,name:f.Name,type:'movie'}))});
       const match=files.find(f=>p.endsWith('/stream/movie/'+f.Id+'.json'));
-      return match ? send({streams:[{url:state.origin+'/public/'+match.Name}]}) : send({},404);
+      return match ? send({streams:[{url:'https://local.example/public/'+match.Name}]}) : send({},404);
     }
     const file=files.find(f=>p==='/Videos/'+f.Id+'/stream.mp4' || p==='/public/'+f.Name);
     if(file && req.headers.range==='bytes=0-63' && (p.startsWith('/public/') || q.get('ApiKey')===state.token)) {
@@ -108,5 +117,32 @@ test('add-on protocol: manifest, catalog and direct media read without credentia
   assert.equal((await addon.manifest()).id,'local.test');
   const [movie]=await addon.catalog('movie','own');
   const [stream]=await addon.streams('movie',movie.id);
-  await checkMedia(stream.url);
+  const {filterStream}=await loadTs('src/addons/stream-filter.ts');
+  const policy={addonId:'local.test',lane:'user',workKey:'m:tmdb:1',kind:'vod',approvedMediaOrigins:new Set(),approvedSubtitleOrigins:new Set(),allowPrivateHttp:false};
+  assert.equal(filterStream(stream,policy).accept,false);
+  policy.approvedMediaOrigins.add('https://local.example');
+  const result=filterStream(stream,policy);
+  assert.equal(result.accept,true);
+  await checkMedia(origin+new URL(result.candidate.url).pathname);
+});
+
+test('local M3U and Xtream refresh invalidates prior URLs on quota or account expiry',async t=>{
+  const {createM3uLibrary}=await loadTs('src/sources/m3u-library.ts');
+  const {createXtreamLibrary}=await loadTs('src/sources/xtream-library.ts');
+  const state=await peer(t), http=browserLibraryHttp(fetch);
+  const playlist=createM3uLibrary({http,sourceId:'local',playlistUrl:state.origin+'/list.m3u',allowPrivateHttp:false});
+  const [ch]=(await playlist.load()).channels;
+  assert.ok(playlist.channelUrl(ch.id));
+  state.status=429;
+  await assert.rejects(playlist.load(),{reason:'RATE_LIMITED'});
+  assert.equal(playlist.channelUrl(ch.id),null);
+  state.approved=true;
+  const xt=createXtreamLibrary({http,sourceId:'xt',name:'local',credentialRef:'ref',server:{origin:state.origin},credential:{username:'owner',password:state.secret}});
+  const {part}=await xt.load();
+  assert.ok(!JSON.stringify(part).includes(state.secret));
+  const key=part.entries[0].workKey;
+  assert.equal(xt.candidates(key).length,1);
+  state.approved=false;
+  await assert.rejects(xt.load(),{reason:'UNAUTHORIZED'});
+  assert.deepEqual(xt.candidates(key),[]);
 });
