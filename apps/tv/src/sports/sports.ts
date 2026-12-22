@@ -9,6 +9,7 @@ import type { LiveService } from '../live/live-service';
 
 export type EventStatus = 'upcoming' | 'live' | 'finished' | 'postponed' | 'cancelled';
 export interface SportsEvent {
+  eventTitle?: string;
   id: string; sport: string; competition: string; home: string; away: string;
   startMs: number; status: EventStatus; score: { home: number; away: number } | null;
   /** Broadcaster channel names (or tvg-ids) as published by the feed for the user's region. */
@@ -30,15 +31,16 @@ export function parseSportsFeed(text: string, origin: SportsFeed['origin'], fetc
   if (!r || typeof r !== 'object' || !Array.isArray(r.events)) return { ok: false, reason: 'SHAPE' };
   const events: SportsEvent[] = []; let dropped = 0; const seen = new Set<string>();
   for (const e of r.events.slice(0, SPORTS_LIMITS.events) as Array<Record<string, unknown>>) {
-    const startMs = typeof e?.start === 'string' ? Date.parse(e.start) : NaN;
+    const startMs = typeof e?.start === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)$/.test(e.start) ? Date.parse(e.start) : NaN;
     const status = STATUS.includes(e?.status as EventStatus) ? e.status as EventStatus : null;
     const ev = { id: String(e?.id ?? ''), sport: clean(e?.sport), competition: clean(e?.competition), home: clean(e?.home), away: clean(e?.away) };
     const sc = e?.score as { home?: unknown; away?: unknown } | null | undefined;
     const score = sc && Number.isInteger(sc.home) && Number.isInteger(sc.away) && (sc.home as number) >= 0 && (sc.away as number) >= 0 && (sc.home as number) < 1000 && (sc.away as number) < 1000 ? { home: sc.home as number, away: sc.away as number } : null;
-    if (!ID.test(ev.id) || seen.has(ev.id) || !ev.sport || !ev.home || !ev.away || !Number.isFinite(startMs) || !status) { dropped++; continue; }
+    const eventTitle = !ev.home && !ev.away && ev.competition ? clean(e?.eventTitle) : '';
+    if (!ID.test(ev.id) || seen.has(ev.id) || !ev.sport || (!eventTitle && (!ev.home || !ev.away)) || !Number.isFinite(startMs) || !status) { dropped++; continue; }
     // A finished event without a score stays without one: results are never invented.
     seen.add(ev.id);
-    events.push({ ...ev, startMs, status, score: status === 'upcoming' ? null : score, broadcasters: (Array.isArray(e.broadcasters) ? e.broadcasters : []).slice(0, SPORTS_LIMITS.broadcasters).map(clean).filter(Boolean) });
+    events.push({ ...ev, ...(eventTitle ? { eventTitle } : {}), startMs, status, score: eventTitle || status === 'upcoming' ? null : score, broadcasters: (Array.isArray(e.broadcasters) ? e.broadcasters : []).slice(0, SPORTS_LIMITS.broadcasters).map(clean).filter(Boolean) });
   }
   dropped += Math.max(0, r.events.length - SPORTS_LIMITS.events);
   events.sort((a, b) => a.startMs - b.startMs || a.id.localeCompare(b.id));
@@ -63,16 +65,22 @@ export interface ChannelMatch { channelId: string; channelName: string; method: 
 export function mapEventToChannels(e: SportsEvent, live: LiveService | null): ChannelMatch[] {
   if (!live) return [];
   const out = new Map<string, ChannelMatch>();
-  const byKey = new Map(live.channels().map(c => [mergeKey(c.name), c] as const));
+  const channels = live.channels();
+  const byKey = new Map(channels.map(c => [mergeKey(c.name), c] as const));
   for (const b of e.broadcasters) {
-    const c = byKey.get(mergeKey(b)) ?? live.channels().find(x => x.epg?.guideId === b);
+    const c = channels.find(x => x.epg?.guideId === b) ?? byKey.get(mergeKey(b));
     if (c && !out.has(c.id)) out.set(c.id, { channelId: c.id, channelName: c.name, method: 'broadcaster', playable: c.playable });
   }
-  const home = fold(e.home), away = fold(e.away);
-  if (home.length >= 3 && away.length >= 3) {
-    for (const c of live.channels()) {
+  // A named race or fight card requires explicit broadcaster mapping. Never infer it from a league name.
+  const team = (s: string) => fold(e.sport) === 'football' ? fold(s).replace(/^vllaznia shkoder$/, 'vllaznia') : fold(s);
+  const home = team(e.home), away = team(e.away);
+  if (home !== away && home.length >= 3 && away.length >= 3) {
+    for (const c of channels) {
       if (out.has(c.id)) continue;
-      const hit = live.schedule(c.id, e.startMs - 30 * 60000, e.startMs + 30 * 60000, 6).some(p => { const t = fold(p.title); return t.includes(home) && t.includes(away); });
+      const hit = live.schedule(c.id, e.startMs - 30 * 60000, e.startMs + 30 * 60000, 6).some(p => {
+        const t = ' ' + fold(p.title) + ' ';
+        return t.includes(' ' + home + ' ') && t.includes(' ' + away + ' ');
+      });
       if (hit) out.set(c.id, { channelId: c.id, channelName: c.name, method: 'guide', playable: c.playable });
     }
   }

@@ -488,7 +488,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       const matches = kids ? [] : mapEventToChannels(e, s.live ?? null), target = kids ? null : watchTarget(e, matches, now);
       const b = btn(id, '', `channel${target ? '' : ' info-only'}`);
       const score = e.score ? `${e.score.home}–${e.score.away}` : e.status === 'finished' ? t('sportsNoScore') : hhmm(e.startMs);
-      b.append(el('span', 'ch-number', score), el('span', 'ch-name', `${e.home} – ${e.away}`));
+      b.append(el('span', 'ch-number', score), el('span', 'ch-name', e.eventTitle || `${e.home} – ${e.away}`));
       const where = matches.length ? matches.map(m => m.channelName + (m.playable ? '' : ` (${t('unavailable')})`)).join(', ') : t('sportsNoChannel');
       b.append(el('span', 'ch-info', `${e.sport} · ${e.competition} · ${where}`));
       b.addEventListener('click', () => { if (target && s.live) watchChannel(s.live, target.channelId); else f.status(e.status === 'finished' ? t('sportsEnded') : e.status === 'cancelled' ? t('sportsCancelled') : !matches.length ? t('sportsNoChannel') : (e.status === 'live' || watchTarget(e, matches.map(m => ({ ...m, playable: true })), Date.parse(s.now()))) ? t('channelUnavailable') : t('sportsNotLive')); });

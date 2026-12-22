@@ -31,6 +31,30 @@ test('feed parsing is strict and bounded; finished without score stays without o
   assert.equal(S.isStale(r.feed, NOW + 16 * M), true);
 });
 
+test('F1 and UFC event cards need competition and timezone, never infer results or a channel', () => {
+  const race = { id: 'gp', sport: 'Racing', competition: 'Formula 1', eventTitle: 'Grand Prix', status: 'live',
+    start: '2026-12-05T19:00:00+01:00', score: { home: 2, away: 1 } };
+  const r = S.parseSportsFeed(JSON.stringify({ events: [race, { ...race, id: 'card', competition: 'UFC', sport: 'MMA', eventTitle: 'Fight Night' },
+    { ...race, id: 'bad', competition: '' }, { ...race, id: 'local', start: '2026-12-05T19:00:00' }] }), 'fixture', NOW);
+  assert.equal(r.dropped, 2);
+  for (const e of r.feed.events) {
+    assert.equal(e.startMs, NOW);
+    assert.equal(e.score, null);
+    assert.ok(e.eventTitle);
+    assert.deepEqual(S.mapEventToChannels(e, { channels: () => [{ name: 'Formula 1' }] }), []);
+    assert.equal(S.watchTarget(e, [], NOW), null);
+  }
+});
+
+test('football guide uses folded whole names and Vllaznia alias without granting playback', () => {
+  const e = { sport: 'Football', home: 'Vllaznia Shkodër', away: 'Tirana', broadcasters: [], startMs: NOW, status: 'live' };
+  const guide = title => S.mapEventToChannels(e, { channels: () => [{ id: 'one', name: 'Sport', playable: false }], schedule: () => [{ title }] });
+  assert.equal(guide('Vllaznia vs Tiranax').length, 0);
+  const m = guide('Live: Vllaznia – Tirana');
+  assert.equal(m.length, 1);
+  assert.equal(S.watchTarget(e, m, NOW), null);
+});
+
 test('event → channel: broadcaster by merge key, then guide title with both teams; Watch only when live/imminent and playable', () => {
   const CH = [{ id: 's1', name: 'Sport 1 HD', url: 'https://ok.test/s1', group: 'Sport', tvgId: null }, { id: 's2', name: 'Sport 2', url: 'https://blocked.test/s2', group: 'Sport', tvgId: 'sport2.x' },
     { id: 'n', name: 'News', url: 'https://ok.test/n', group: 'News', tvgId: 'news.x' }];
