@@ -1,6 +1,8 @@
 # LORI TV — Agent handoff
 
-Latest [B4 trust recovery](B4-TRUST-RECOVERY.md) from 9eb2186 — BLOCKED before signing. 739/739 PC tests passed through 3e4b66c. [B6 local preparation](B6-INTEGRATION-GATES.md) READY_FOR_REVIEW. New build is validation-only. Preserve original outFinal/dev. Obtain authoritative Samsung distributor-chain evidence and data recovery guarantees. No device access. B7 and B8 remain deferred.
+Latest [B6 protocol evidence](B6-LOCAL-PROTOCOL.md) through 45fbe4e — local READY_FOR_REVIEW, 748/748 PC. B4 BLOCKED by SDB application control, independent trust, device authorization and data-safe update gates. Preserve outFinal/dev. No TV or external provider activation.
+
+Previous record. Latest [B4 trust recovery](B4-TRUST-RECOVERY.md) from 9eb2186 — BLOCKED before signing. 739/739 PC tests passed through 3e4b66c. [B6 local preparation](B6-INTEGRATION-GATES.md) READY_FOR_REVIEW. New build is validation-only. Preserve original outFinal/dev. Obtain authoritative Samsung distributor-chain evidence and data recovery guarantees. No device access. B7 and B8 remain deferred.
 
 Prior [B4 hardware attempt](B4-HARDWARE-STATUS.md) from ba5bf94 — BLOCKED before signing. Samsung distributor root unverified (PartialChain). No WGT or device changes. Resolve chain trust and data preservation before installation. Earlier readiness notes below are historical.
 
