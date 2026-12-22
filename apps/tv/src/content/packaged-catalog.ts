@@ -71,8 +71,11 @@ export function createPackagedFeed(o: { read: PackagedRead; catalog: CatalogServ
     if (touch(k)) return false;
     const works = await bounded(shard(o.index.shard.get(source)!));
     const w = works?.find(x => obj(x) && x.workKey === source);
-    const r = w ? parseWork(w, packagedImage) : null;
+    const r = w ? parseWork(w, packagedImage, 'packed-details') : null;
     if (!r?.ok || open.has(k)) return false;
+    const summaries = (w as Record<string, unknown>).seasons;
+    if (summaries !== undefined && (!Array.isArray(summaries) || summaries.length !== r.extras.seasons.length ||
+        new Set(r.extras.seasons.map(s => s.number)).size !== summaries.length)) return false;
     const files = new Map<number, number[]>();
     for (const s of Array.isArray((w as Record<string, unknown>).seasons) ? (w as { seasons: unknown[] }).seasons : []) if (obj(s) && Number.isInteger(s.number) && Array.isArray(s.files))
     {

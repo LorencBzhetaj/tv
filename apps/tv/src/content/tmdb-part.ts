@@ -86,7 +86,7 @@ function parseWatch(v: unknown): Record<string, WatchOffer[]> {
   }
   return out;
 }
-export function parseWork(w: unknown, image: ImageRule): { ok: true; entry: CatalogEntry; extras: WorkExtras } | { ok: false; reason: string } {
+export function parseWork(w: unknown, image: ImageRule, mode?: 'packed-details'): { ok: true; entry: CatalogEntry; extras: WorkExtras } | { ok: false; reason: string } {
   if (!obj(w) || typeof w.workKey !== 'string' || !KEY.test(w.workKey)) return { ok: false, reason: 'tmdb: invalid work' };
   const kind = w.workKey.startsWith('m:') ? 'movie' : 'series';
   if (w.kind !== kind || w.playable !== false) return { ok: false, reason: `${w.workKey}: invalid kind/playable` };
@@ -112,7 +112,7 @@ export function parseWork(w: unknown, image: ImageRule): { ok: true; entry: Cata
     lastEpisode: mark(w.lastEpisode), nextEpisode: mark(w.nextEpisode),
     anime: w.anime === true,
     // Season 0 holds specials (B2): kept, listed after the regular seasons by the screens.
-    seasons: arr(w.seasons).filter(obj).filter(s => int(s.number, 0, 500) !== null).slice(0, TMDB_LIMITS.seasons).map(s => {
+    seasons: arr(w.seasons).filter(obj).filter(s => int(s.number, 0, mode ? 9999 : 500) !== null).slice(0, mode ? 600 : TMDB_LIMITS.seasons).map(s => {
       const d = details.get(s.number);
       return { number: s.number as number, name: str(s.name, 120), episodeCount: int(s.episodeCount) ?? 0, airDate: date(s.airDate),
         episodes: parseEpisodes(d?.episodes) };

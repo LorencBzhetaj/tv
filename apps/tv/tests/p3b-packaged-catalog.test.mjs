@@ -20,6 +20,27 @@ function app(files, o = {}) {
   return { log, catalog, index: r.index, feed: P.createPackagedFeed({ read, catalog, index: r.index, ...o }) };
 }
 
+test('packed long series preserves high season numbers and rejects overflow or duplicate summaries', async () => {
+  const d = doc(0), w = d.works[0];
+  w.seasons = Array.from({ length: 556 }, (_, i) => ({ number: i + 1, episodeCount: 1 }));
+  w.seasonDetails = [{ number: 556, episodes: eps(1) }];
+  const x = app(packPublication(d));
+  assert.equal(await x.feed.season(w.workKey, 556), true);
+  const list = x.catalog.extras(w.workKey).seasons;
+  assert.equal(list.length, 556);
+  assert.equal(list.at(-1).episodes.length, 1);
+  w.seasons.push({ number: 556 });
+  assert.throws(() => packPublication(d), /PACK_SEASON_LIMIT/);
+  w.seasons[556].number = 2026;
+  const year = app(packPublication(d));
+  assert.ok(await year.feed.details(w.workKey));
+  assert.equal(year.catalog.extras(w.workKey).seasons.at(-1).number, 2026);
+  w.seasons[556].number = 10000;
+  assert.throws(() => packPublication(d), /PACK_SEASON_LIMIT/);
+  w.seasons = Array.from({ length: 601 }, (_, number) => ({ number }));
+  assert.throws(() => packPublication(d), /PACK_SEASON_LIMIT/);
+});
+
 test('pack rejects overflow and a missing season part cannot expose a prefix', async () => {
   const huge = doc(0);
   huge.works[0].seasonDetails[0].episodes = eps(PACK_LIMITS.episodes + 1);

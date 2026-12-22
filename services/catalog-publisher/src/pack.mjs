@@ -41,7 +41,11 @@ export function packPublication(doc, { max = PACK_LIMITS.works, image = u => u ?
         }
       }
       flush();
-      if (seasons?.length > 200 || [...where.values()].some(files => files.length > 12)) throw new Error('PACK_SEASON_LIMIT');
+      // Lecture Room has 556 season summaries. Episode data stays in separately bounded shards.
+      const numbers = (seasons ?? []).map(s => s.number);
+      if (numbers.length > 600 || new Set(numbers).size !== numbers.length ||
+          numbers.some(n => !Number.isInteger(n) || n < 0 || n > 9999) || // Some series use calendar years.
+          [...where].some(([n, files]) => !numbers.includes(n) || files.length > 12)) throw new Error('PACK_SEASON_LIMIT');
       full.seasons = (seasons ?? []).map(s => some({ number: s.number, name: s.name, episodeCount: s.episodeCount, airDate: s.airDate, files: where.get(s.number) ?? null }));
     }
     (titles[shard] ??= []).push(full);
