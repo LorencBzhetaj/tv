@@ -12,7 +12,7 @@ import { execFileSync } from 'node:child_process';
 
 const [port, outDir, ...rest] = process.argv.slice(2);
 if (!port || !outDir) { console.error('usage: node b4-bench.mjs <port> <outDir> [sizes...]'); process.exit(1); }
-const sizes = (rest.length ? rest : ['500', '1000', '2000', '5000', 'full']).map(s => (s === 'full' ? null : Number(s)));
+const sizes = (rest.length ? rest : ['500', '1000', '2000', 'full']).map(s => (s === 'full' ? null : Number(s)));
 if (sizes.some(n => n !== null && (!Number.isSafeInteger(n) || n < 50 || n > 5000))) throw Error('invalid benchmark size');
 const BUDGET = Object.freeze({ bootMs: 3000, heapMb: 25, stepP95Ms: 120, moviesMs: 1500 });
 const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
@@ -43,6 +43,15 @@ const MEASURE = `
   window.__lazyRows = true;
   r.moviesMs = await browse('movies');
   if (r.moviesMs === null) throw Error('Movies did not render');
+  const posters = [...document.querySelectorAll('#frame-screen img')].filter(i => {
+    const b = i.getBoundingClientRect();
+    return b.width && b.height && b.top < innerHeight && b.bottom > 0 && b.left < innerWidth && b.right > 0;
+  });
+  r.visibleImages = posters.length;
+  const artStart = performance.now();
+  if (posters.length) await H.waitFor(() => posters.every(i => i.complete), 5000, 25);
+  r.imagesLoaded = posters.filter(i => i.complete && i.naturalWidth > 0).length;
+  r.artworkWaitMs = posters.length && r.imagesLoaded === posters.length ? Math.round(performance.now() - artStart) : null;
   r.cards = document.querySelectorAll('[id^="grid-movies-"]').length; r.rails = document.querySelectorAll('[id^="disc-"]').length;
   const first = document.querySelector('[id^="grid-movies-0"]') || document.querySelector('[id^="disc-"]'); if (first) first.focus();
   const steps = [];
@@ -80,15 +89,17 @@ function requireDev() {
   if (target?.id !== devId || !target.ready) throw Error('Unverified Dev benchmark target');
 }
 requireDev();
-fs.mkdirSync(outDir, { recursive: true });
+const available = run('return window.__loriBench.tmdbWorks');
+if (!Number.isSafeInteger(available) || available < 1) throw Error('Missing packaged catalog');
+fs.mkdirSync(outDir);
 const results = [];
 const previous = run(`let prior; ${idb("const req = tx.objectStore('kv').get('bench/catalogLimit'); req.onsuccess = () => { prior = req.result }").replace("'readwrite'", "'readonly'")}; return { empty: prior === undefined };`);
 if (!previous?.empty) throw Error('Cannot safely reserve bench/catalogLimit');
 try {
   for (const n of sizes) {
     const label = n === null ? 'full' : String(n);
-    if (n !== null && n > 2000) {
-      results.push({ size: label, withinBudget: false, error: 'UNSUPPORTED_PACKAGED_LIMIT' });
+    if (n !== null && (n > 2000 || n > available)) {
+      results.push({ size: label, withinBudget: false, error: n > 2000 ? 'UNSUPPORTED_PACKAGED_LIMIT' : 'INSUFFICIENT_REAL_TITLES' });
       continue;
     }
     requireDev();
@@ -97,7 +108,8 @@ try {
     requireDev();
     const r = run(MEASURE);
     const row = { size: label, at: new Date().toISOString(), ...r };
-    row.withinBudget = !r.error && r.bench?.limit === n && r.bench.tmdbWorks > 0 && (n === null || r.bench.tmdbWorks === n) &&
+    row.moviesTargetMet = Number.isFinite(r.moviesMs) && r.moviesMs <= 700;
+    row.withinBudget = !r.error && r.bench?.limit === n && r.bench.tmdbWorks === (n ?? available) &&
       [r.bootMs, r.heapEnd, r.heapGrowthMb, r.moviesMs, r.seriesMs, r.detailsMs, r.seasonEpisodesMs, r.idbOpenReadMs, r.searchMs, r.stepP95Ms].every(Number.isFinite) &&
       r.stepMoved > 0 && r.bootMs <= BUDGET.bootMs && r.heapEnd <= BUDGET.heapMb && r.stepP95Ms <= BUDGET.stepP95Ms && r.moviesMs <= BUDGET.moviesMs;
     results.push(row); fs.writeFileSync(path.join(outDir, `b4-${label}.json`), JSON.stringify(row, null, 1) + '\n');
@@ -107,6 +119,8 @@ try {
   requireDev();
   if (!setLimit(null)?.ok) throw Error('cleanup failed: remove bench/catalogLimit before use');
   relaunch();
+  requireDev();
+  if (run('return window.__loriBench.limit === null && window.__loriBench.tmdbWorks') !== available) throw Error('Full catalog restoration unverified');
 }
 const best = results.filter(r => r.withinBudget && r.size !== 'full').map(r => Number(r.size)).sort((a, b) => b - a)[0] ?? null;
 const summary = { budget: BUDGET, results: results.map(r => ({ size: r.size, error: r.error, works: r.bench?.tmdbWorks ?? null, bootMs: r.bootMs, heapEnd: r.heapEnd, heapGrowthMb: r.heapGrowthMb, moviesMs: r.moviesMs, seriesMs: r.seriesMs, detailsMs: r.detailsMs, seasonEpisodesMs: r.seasonEpisodesMs, idbOpenReadMs: r.idbOpenReadMs, stepP95Ms: r.stepP95Ms, searchMs: r.searchMs, withinBudget: r.withinBudget })),

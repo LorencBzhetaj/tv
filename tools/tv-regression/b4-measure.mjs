@@ -14,12 +14,21 @@ const here = path.dirname(fileURLToPath(import.meta.url)), argv = process.argv.s
 const [port, outDir, label] = argv, opt = k => { const i = argv.indexOf(k); return i > 0 ? Number(argv[i + 1]) : null; };
 if (!port || !outDir || !label) { console.error('usage: b4-measure.mjs <port> <outDir> <label> [--cold] [--works N] [--runs N]'); process.exit(64); }
 const cold = argv.includes('--cold'), works = opt('--works'), runs = opt('--runs') ?? 1;
+const dev = 'LoriDv0001.LORITVDev';
+if (!/^\d{1,5}$/.test(port) || port !== (process.env.LORI_INSPECT_PORT || '9301') ||
+    (process.env.LORI_APP || dev) !== dev || !process.env.LORI_TV || !/^[\w-]+$/.test(label) ||
+    !Number.isInteger(runs) || runs < 1 || runs > 10 ||
+    (argv.includes('--works') && (!Number.isInteger(works) || works < 50 || works > 2000))) throw Error('Invalid Dev benchmark parameters');
 if (cold && works) { console.error('a cold start runs the packaged catalog only'); process.exit(64); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function attach() {
   const targets = await (await fetch(`http://127.0.0.1:${port}/json`, { signal: AbortSignal.timeout(5000) })).json();
-  const ws = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerUrl);
+  const pages = targets.filter(t => t.type === 'page');
+  if (pages.length !== 1) throw Error('Ambiguous inspector');
+  const endpoint = new URL(pages[0].webSocketDebuggerUrl);
+  if (endpoint.protocol !== 'ws:' || !['localhost', '127.0.0.1'].includes(endpoint.hostname) || endpoint.port !== port) throw Error('Unexpected inspector');
+  const ws = new WebSocket(endpoint);
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = () => j(new Error('ws')); });
   let id = 0; const pending = new Map();
   ws.onmessage = m => { const d = JSON.parse(m.data); pending.get(d.id)?.(d); pending.delete(d.id); };
@@ -27,6 +36,9 @@ async function attach() {
   const call = (method, params = {}, ms = 240000) => new Promise((res, rej) => { const n = ++id, g = setTimeout(() => rej(new Error(`${method} timeout`)), ms);
     pending.set(n, d => { clearTimeout(g); d.error ? rej(new Error(`${method}: ${d.error.message}`)) : res(d.result); }); ws.send(JSON.stringify({ id: n, method, params })); });
   const ev = async (expression, ms) => { const r = await call('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, ms); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
+  if (await ev('window.tizen?.application.getCurrentApplication().appInfo.id') !== dev) {
+    ws.close(); throw Error('Unexpected application');
+  }
   return { call, ev, close: () => ws.close() };
 }
 
@@ -78,6 +90,8 @@ const READY = `(async () => { const at0 = performance.now(), already = document.
 
 async function connectWithin(ms) { const t = Date.now(); for (;;) { try { return await attach(); } catch (e) { if (Date.now() - t > ms) throw e; await sleep(60); } } }
 fs.mkdirSync(outDir, { recursive: true });
+if (fs.existsSync(path.join(outDir, label + '.json'))) throw Error('Preserve prior evidence');
+if (cold) (await attach()).close();
 const out = { label, mode: cold ? 'cold' : 'warm-reload', works, at: new Date().toISOString(), runs: [] };
 for (let i = 0; i < runs; i++) {
   let c, boot;
@@ -92,6 +106,14 @@ for (let i = 0; i < runs; i++) {
     await sleep(500); const t = Date.now(); for (;;) { try { boot = await c.ev(BOOT, 120000); if (boot.readyMs !== null) break; } catch { /* navigating */ } if (Date.now() - t > 180000) throw new Error('reload not ready'); await sleep(100); }
     if (boot.synth) { boot.adjustedReadyMs = boot.readyMs - boot.synth.overheadMs; if (boot.bench) boot.adjustedParseMs = boot.bench.parseMs - boot.synth.overheadMs; }
   }
+  if (boot.bench?.limit !== null || !boot.bench?.tmdbWorks ||
+      (works && (!boot.synth || boot.bench.tmdbWorks !== works))) throw Error('Unverified benchmark population');
+  if (boot.bench.readyMs > 0) {
+    boot.readyMs = boot.bench.readyMs;
+    boot.upperBound = false;
+  }
+  boot.startTargetMs = cold ? 3000 : 2000;
+  boot.startTargetMet = !boot.upperBound && boot.readyMs > 0 && boot.readyMs <= boot.startTargetMs;
   await sleep(1500);
   const heap = async () => { await c.call('HeapProfiler.collectGarbage'); const h = await c.call('Runtime.getHeapUsage'); return { usedMb: +(h.usedSize / 1048576).toFixed(1), totalMb: +(h.totalSize / 1048576).toFixed(1), backingMb: h.backingStorageSize != null ? +(h.backingStorageSize / 1048576).toFixed(1) : null }; };
   const heapBoot = await heap(), screens = await c.ev(MEASURE), heapEnd = await heap();
