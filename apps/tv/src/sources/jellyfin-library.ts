@@ -15,16 +15,16 @@ const header = (c: JellyfinClient, token?: string) => ({ Authorization: `MediaBr
 /** Quick Connect: `begin` gives the code to show; `poll` returns the session once the user approved it. */
 export function jellyfinQuickConnect(o: { origin: string; client: JellyfinClient; http: LibraryHttp }) {
   return {
-    async begin(): Promise<{ code: string; secret: string }> {
-      const r = rec(await json(o.http, `${o.origin}/QuickConnect/Initiate`, { method: 'POST', headers: header(o.client) }));
+    async begin(signal?: AbortSignal): Promise<{ code: string; secret: string }> {
+      const r = rec(await json(o.http, `${o.origin}/QuickConnect/Initiate`, { ...(signal ? { signal } : {}), method: 'POST', headers: header(o.client) }));
       const code = text(r.Code, 12), secret = text(r.Secret, 128);
       if (!/^\w{4,12}$/.test(code) || !/^[A-Za-z0-9]{16,128}$/.test(secret)) throw new LibraryFailure('INVALID_RESPONSE');
       return { code, secret };
     },
-    async poll(secret: string): Promise<JellyfinSession | null> {
-      const state = rec(await json(o.http, `${o.origin}/QuickConnect/Connect?secret=${encodeURIComponent(secret)}`, { headers: header(o.client) }));
+    async poll(secret: string, signal?: AbortSignal): Promise<JellyfinSession | null> {
+      const state = rec(await json(o.http, `${o.origin}/QuickConnect/Connect?secret=${encodeURIComponent(secret)}`, { ...(signal ? { signal } : {}), headers: header(o.client) }));
       if (state.Authenticated !== true) return null;
-      const r = rec(await json(o.http, `${o.origin}/Users/AuthenticateWithQuickConnect`, { method: 'POST', headers: { ...header(o.client), 'Content-Type': 'application/json' }, body: JSON.stringify({ Secret: secret }) }));
+      const r = rec(await json(o.http, `${o.origin}/Users/AuthenticateWithQuickConnect`, { ...(signal ? { signal } : {}), method: 'POST', headers: { ...header(o.client), 'Content-Type': 'application/json' }, body: JSON.stringify({ Secret: secret }) }));
       const token = text(r.AccessToken, 128), userId = text(rec(r.User).Id, 40);
       if (!TOKEN.test(token) || !ID.test(userId)) throw new LibraryFailure('INVALID_RESPONSE');
       return { token, userId };
@@ -32,21 +32,36 @@ export function jellyfinQuickConnect(o: { origin: string; client: JellyfinClient
   };
 }
 
-interface File { itemId: string; sourceId: string; container: string; quality: string | null; audio: string[] }
+interface File { itemId: string; sourceId: string; container: string; quality: string | null; subtitles: string[]; audio: string[] }
 const quality = (h: number | null) => (h === null ? null : h > 1100 ? '2160p' : h > 800 ? '1080p' : h > 500 ? '720p' : '480p');
 
-export function createJellyfinLibrary(o: { sourceId: string; name: string; credentialRef: string; origin: string; client: JellyfinClient; session: JellyfinSession; http: LibraryHttp; pageSize?: number }): UserLibrary {
+export function createJellyfinLibrary(o: { sourceId: string; name: string; credentialRef: string; origin: string; client: JellyfinClient; session: JellyfinSession; http: LibraryHttp; pageSize?: number }): UserLibrary & {
+  subtitleLanguages(key: WorkKey): string[];
+  signOut(forget: (ref: string) => Promise<void>, signal?: AbortSignal): Promise<void>;
+} {
   const files = new Map<WorkKey, File[]>(), series = new Map<WorkKey, { id: string; tmdb: number | null }>();
+  let closed = false, revision = 0;
+  function invalidate() { closed = true; revision++; files.clear(); series.clear(); }
   const page = o.pageSize ?? 200, init = (signal?: AbortSignal) => ({ headers: header(o.client, o.session.token), ...(signal ? { signal } : {}) });
   const all = async (path: string, q: Record<string, string>, max: number, signal?: AbortSignal) => {
+    const epoch = revision;
+    const check = () => {
+      if (closed) throw new LibraryFailure('UNAUTHORIZED');
+      if (signal?.aborted || epoch !== revision) throw new LibraryFailure('NETWORK');
+    };
     const out: unknown[] = []; let total = Infinity;
     while (out.length < Math.min(total, max)) {
-      const r = rec(await json(o.http, `${o.origin}${path}?${new URLSearchParams({ userId: o.session.userId, ...q, startIndex: String(out.length), limit: String(page) })}`, init(signal)));
+      check();
+      const r = rec(await json(o.http, `${o.origin}${path}?${new URLSearchParams({ userId: o.session.userId, ...q, startIndex: String(out.length), limit: String(page) })}`, init(signal)).catch(error => {
+        if (error instanceof LibraryFailure && error.reason === 'UNAUTHORIZED') invalidate();
+        throw error;
+      }));
+      check();
       const items = list(r.Items); total = int(r.TotalRecordCount, 0, 1e7) ?? items.length;
       if (!items.length) break; // A server that repeats an empty page must not loop.
       out.push(...items);
     }
-    return { items: out.slice(0, max), total };
+    return { items: out.slice(0, max), total, check };
   };
   /** Only the original file, and only containers this TV is known to play. */
   const register = (key: WorkKey, itemId: string, sources: unknown) => {
@@ -54,15 +69,24 @@ export function createJellyfinLibrary(o: { sourceId: string; name: string; crede
       const m = rec(x), id = text(m.Id, 40), container = text(m.Container, 60), streams = list(m.MediaStreams).map(rec);
       if (!ID.test(id) || formatOf(container) !== 'mp4') return [];
       const video = streams.find(s => s.Type === 'Video');
-      return [{ itemId, sourceId: id, container: 'mp4', quality: quality(int(video?.Height, 1, 10000)), audio: [...new Set(streams.filter(s => s.Type === 'Audio').map(s => text(s.Language, 8)).filter(Boolean))] }];
+      return [{ itemId, sourceId: id, container: 'mp4', quality: quality(int(video?.Height, 1, 10000)), subtitles: [...new Set(streams.filter(s => s.Type === 'Subtitle').map(s => text(s.Language, 8)).filter(Boolean))], audio: [...new Set(streams.filter(s => s.Type === 'Audio').map(s => text(s.Language, 8)).filter(Boolean))] }];
     });
     if (found.length) files.set(key, [...(files.get(key) ?? []), ...found]);
     return found.length > 0;
   };
   return {
+    subtitleLanguages: key => [...new Set(files.get(key)?.flatMap(f => f.subtitles))],
+    async signOut(forget, signal) {
+      invalidate();
+      await forget(o.credentialRef);
+      const r = await o.http(o.origin + '/Sessions/Logout', { ...init(signal), method: 'POST' });
+      if (r.status !== 401 && (r.status < 200 || r.status >= 300)) throw new LibraryFailure('HTTP_STATUS');
+    },
     async load(signal) {
+      revision++;
       files.clear(); series.clear();
-      const { items, total } = await all('/Items', { includeItemTypes: 'Movie,Series', recursive: 'true', fields: 'ProviderIds,MediaSources,Overview,Genres', sortBy: 'SortName' }, L.movies, signal);
+      const { items, total, check } = await all('/Items', { includeItemTypes: 'Movie,Series', recursive: 'true', fields: 'ProviderIds,MediaSources,Overview,Genres', sortBy: 'SortName' }, L.movies, signal);
+      check();
       const entries = [], seen = new Set<string>(); let unplayable = 0;
       for (const raw of items) {
         const r = rec(raw), id = text(r.Id, 40), title = text(r.Name, 200), kind = r.Type === 'Movie' ? 'movie' as const : r.Type === 'Series' ? 'series' as const : null;
@@ -78,7 +102,8 @@ export function createJellyfinLibrary(o: { sourceId: string; name: string; crede
     },
     async episodes(key, signal) {
       const s = series.get(key); if (!s) return [];
-      const { items } = await all(`/Shows/${s.id}/Episodes`, { fields: 'MediaSources', isMissing: 'false' }, L.episodes, signal), out: NonNullable<CatalogPart['episodes']> = [];
+      const { items, check } = await all(`/Shows/${s.id}/Episodes`, { fields: 'MediaSources', isMissing: 'false' }, L.episodes, signal), out: NonNullable<CatalogPart['episodes']> = [];
+      check();
       for (const raw of items) {
         const r = rec(raw), id = text(r.Id, 40), season = int(r.ParentIndexNumber, 0, 9999), number = int(r.IndexNumber, 1, 9999);
         if (!ID.test(id) || season === null || number === null) continue;

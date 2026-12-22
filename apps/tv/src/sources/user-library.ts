@@ -12,7 +12,7 @@ export const USER_LIBRARY_LIMITS = Object.freeze({ responseBytes: 16 * 1024 * 10
 export interface HttpRequest { method?: 'GET' | 'POST'; headers?: Record<string, string>; body?: string; signal?: AbortSignal }
 /** Injected transport: bounded, no cookies, redirects refused (a redirect could carry the credential elsewhere). */
 export type LibraryHttp = (url: string, init?: HttpRequest) => Promise<{ status: number; text: string }>;
-export type LibraryError = 'NETWORK' | 'HTTP_STATUS' | 'UNAUTHORIZED' | 'INVALID_RESPONSE' | 'TOO_LARGE';
+export type LibraryError = 'RATE_LIMITED' | 'NETWORK' | 'HTTP_STATUS' | 'UNAUTHORIZED' | 'INVALID_RESPONSE' | 'TOO_LARGE';
 export class LibraryFailure extends Error { constructor(readonly reason: LibraryError) { super(reason); } }
 export interface LibraryChannel { id: string; name: string; group: string | null; tvgId: string | null; logo: string | null }
 export interface UserLibrary {
@@ -41,6 +41,7 @@ export function formatOf(container: string): MediaFormat | null {
 export async function json(http: LibraryHttp, url: string, init?: HttpRequest): Promise<unknown> {
   let r: { status: number; text: string };
   try { r = await http(url, init); } catch (e) { throw e instanceof LibraryFailure ? e : new LibraryFailure('NETWORK'); }
+  if (r.status === 429) throw new LibraryFailure('RATE_LIMITED');
   if (r.status === 401 || r.status === 403) throw new LibraryFailure('UNAUTHORIZED');
   if (r.status < 200 || r.status > 299) throw new LibraryFailure('HTTP_STATUS');
   if (r.text.length > USER_LIBRARY_LIMITS.responseBytes) throw new LibraryFailure('TOO_LARGE');

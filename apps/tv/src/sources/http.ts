@@ -7,14 +7,26 @@ export function browserLibraryHttp(fetchImpl: typeof fetch, o: { timeoutMs?: num
   const max = o.maxBytes ?? USER_LIBRARY_LIMITS.responseBytes;
   return async (url, init = {}) => {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), o.timeoutMs ?? SOURCE_HTTP_TIMEOUT_MS);
-    const outer = init.signal; if (outer) { if (outer.aborted) ctl.abort(); else outer.addEventListener('abort', () => ctl.abort(), { once: true }); }
+    const outer = init.signal, cancel = () => ctl.abort();
+    if (outer?.aborted) cancel(); else outer?.addEventListener('abort', cancel, { once: true });
     try {
       const r = await fetchImpl(url, { method: init.method ?? 'GET', ...(init.headers ? { headers: init.headers } : {}), ...(init.body !== undefined ? { body: init.body } : {}), credentials: 'omit', redirect: 'error', cache: 'no-store', signal: ctl.signal });
       const declared = Number(r.headers.get('content-length') ?? '0');
       if (declared > max) throw new LibraryFailure('TOO_LARGE');
+      if (r.body) {
+        const reader = r.body.getReader(), decoder = new TextDecoder('utf-8', { fatal: true });
+        let bytes = 0, text = '';
+        for (;;) {
+          const chunk = await reader.read();
+          if (chunk.done) return { status: r.status, text: text + decoder.decode() };
+          bytes += chunk.value.byteLength;
+          if (bytes > max) throw new LibraryFailure('TOO_LARGE');
+          text += decoder.decode(chunk.value, { stream: true });
+        }
+      }
       const text = await r.text();
       if (text.length > max) throw new LibraryFailure('TOO_LARGE');
       return { status: r.status, text };
-    } finally { clearTimeout(timer); }
+    } finally { clearTimeout(timer); outer?.removeEventListener('abort', cancel); cancel(); }
   };
 }
