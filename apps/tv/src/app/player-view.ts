@@ -24,6 +24,9 @@ import type { Candidate, HandoffOffer } from '../providers/contracts';
 import type { GateContext } from '../resolver/gate';
 import { pickSubtitle } from '../player/subtitle-priority';
 import { watchFor } from '../content/tmdb-part';
+import { createScreenSaverGuard, type ScreenSaverPort } from '../player/screen-saver';
+import { nextEpisodeFor, type NextEpisode } from './next-episode';
+import { autoplayDecision, PROGRESS_RULES } from '../progress/policy';
 
 export interface PlayerHost {
   controller: SessionController;
@@ -39,7 +42,12 @@ export interface PlayerHost {
   /** Package 3: gate state of the owner's connected sources (absent: every user source is refused). */
   userSource?: GateContext['userSource']; credentialAvailable?: GateContext['credentialAvailable'];
   userAddonsAllowed?: () => boolean;
+  /** Samsung's screensaver switch (player/screen-saver.ts); absent on a PC. */
+  screenSaver?: ScreenSaverPort | null;
 }
+/** Controls hide after this long without a key while a video plays (ACCEPTANCE_TESTS, Phase 01.5). */
+export const CONTROLS_HIDE_MS = 4000;
+const EPISODE_TAG = / · S\d+ E\d+$/;
 
 /** Offline recovery (DEC-24 N8b): at most this many re-resolves per play, each after the network is back and a backoff. */
 export const OFFLINE_RETRIES = 3;
@@ -80,7 +88,7 @@ export function createPlayerView(o: {
   };
   title.id = 'player-title'; status.setAttribute('role', 'status'); track.append(fill);
   const buttons = el('div', 'player-buttons');
-  const ids = ['player-toggle', 'player-chdown', 'player-chup', 'player-back10', 'player-forward10', 'player-audio', 'player-subtitles', 'player-sleep', 'player-handoff', 'player-close'] as const;
+  const ids = ['player-toggle', 'player-retry', 'player-next', 'player-chdown', 'player-chup', 'player-back10', 'player-forward10', 'player-audio', 'player-subtitles', 'player-sleep', 'player-handoff', 'player-close'] as const;
   const b = Object.fromEntries(ids.map(id => { const n = el('button'); n.type = 'button'; n.id = id; buttons.append(n); return [id, n]; })) as Record<typeof ids[number], HTMLButtonElement>;
   bar.append(title, time, track, status, buttons); overlay.append(caption, bar); o.parent.append(overlay);
   o.focus.register({ id: 'player', initial: 'player-toggle', fallback: 'player-close', nodes: ids.map((id, i) => ({ id, region: 'player', element: () => document.getElementById(id),
@@ -92,6 +100,27 @@ export function createPlayerView(o: {
   let live: { service: LiveService; zapper: Zapper; channelId: string | null; cap: QualityCap; variant: number } | null = null;
   const healthKey: Partial<Record<HealthStatus, MessageKey>> = { connecting: 'healthConnecting', buffering: 'healthBuffering', recovering: 'recovering' };
   const health = createStreamHealth(h => { if (!live || !open || closing) return; const k = healthKey[h.status]; if (k) say(k); else if (h.status === 'playing') say(null); });
+  // Controls: hidden by opacity only, so the focused button stays focused and readable; the status line stays visible.
+  let hidden = false, hideTimer: ReturnType<typeof setTimeout> | null = null;
+  const saver = createScreenSaverGuard(o.host.screenSaver ?? null);
+  const BUSY: ReadonlySet<string> = new Set(['opening', 'preparing', 'starting', 'playing', 'recovering']);
+  /** Something waits for the viewer, or nothing plays: the controls must be there. */
+  const needsControls = () => !!retry || upNext || !!handoffOffer || !['playing', 'paused', 'recovering'].includes(engine.state());
+  function showControls(on: boolean): void {
+    if (hideTimer !== null) { clearTimeout(hideTimer); hideTimer = null; }
+    hidden = !on; overlay.dataset.controls = on ? 'shown' : 'hidden';
+    if (on && open && !closing) hideTimer = setTimeout(() => { hideTimer = null; if (open && !closing && engine.state() === 'playing' && !needsControls()) showControls(false); }, CONTROLS_HIDE_MS);
+  }
+  /** Follows the player: keeps controls up when they are needed, starts the idle count when a video starts to play. */
+  function follow(): void {
+    saver.playing(open && !document.hidden && BUSY.has(engine.state()));
+    if (hidden ? needsControls() : hideTimer === null && engine.state() === 'playing') showControls(true);
+  }
+  /** What "Try again" repeats, after playback could not start or stopped. */
+  let retry: { key: WorkKey; at: number } | { channel: string } | null = null, asked: WorkKey | null = null;
+  /** The episode after this one; `upNext` once this one is finished and it is offered. */
+  let following: NextEpisode | null = null, upNext = false;
+  let lastMs = 0, lastDurationMs = 0;
   let open = false, closing = false, current: CatalogEntry | null = null, audio = 0, text: number | 'off' = 'off', statusKey: MessageKey | null = null, statusArgs: Array<string | number> = [];
   let offlineWait: AbortController | null = null;
   /** W7: after every source failed, the official app is OFFERED as a secondary button; focus stays on Close, nothing opens by itself (AC-HND-3). */
@@ -104,7 +133,7 @@ export function createPlayerView(o: {
   async function settle(outcome: ResolveOutcome, workKey: WorkKey | null, startMs: number, until = engine.deadline()): Promise<void> {
     const mine = session, live = () => mine === session && open && !closing;
     if (!live() || (outcome.kind === 'unavailable' && outcome.message === 'CANCELLED')) return;
-    for (let retry = 0; workKey && outcome.kind === 'unavailable' && outcome.message === 'OFFLINE' && o.host.network && retry < OFFLINE_RETRIES && live(); retry++) {
+    for (let round = 0; workKey && outcome.kind === 'unavailable' && outcome.message === 'OFFLINE' && o.host.network && round < OFFLINE_RETRIES && live(); round++) {
       // The TV itself is offline: the wait is the viewer's, and a new deadline starts when the network is back. Otherwise
       // the servers did not answer, and further rounds share the deadline of the Play press.
       const wasOffline = !o.host.network.isOnline();
@@ -112,7 +141,7 @@ export function createPlayerView(o: {
       say('waitingNetwork'); o.focus.focus('player-close');
       const ctl = new AbortController(); offlineWait = ctl;
       const back = await waitForOnline(o.host.network, { timeoutMs: OFFLINE_WAIT_MS, signal: ctl.signal });
-      if (back === 'online') await abortableDelay(backoffDelayMs(retry, { baseMs: 2000, maxMs: 15000 }), ctl.signal);
+      if (back === 'online') await abortableDelay(backoffDelayMs(round, { baseMs: 2000, maxMs: 15000 }), ctl.signal);
       if (offlineWait === ctl) offlineWait = null;
       if (!live()) return;
       if (back !== 'online' || ctl.signal.aborted) break;
@@ -124,7 +153,9 @@ export function createPlayerView(o: {
     started = outcome.kind === 'playing';
     if (outcome.kind === 'unavailable') {
       handoffOffer = (outcome.message === 'ALL_SOURCES_FAILED' || outcome.message === 'TIMED_OUT' || outcome.message === 'NO_ELIGIBLE_SOURCE') && o.services.handoff ? outcome.offers[0] ?? null : null;
-      say(outcome.message === 'NO_ELIGIBLE_SOURCE' ? (o.services.providers?.locked ? 'providersLocked' : 'noSource') : outcome.message === 'OFFLINE' ? 'offline' : outcome.message === 'PLAYER_STUCK' ? 'playerStuck' : outcome.message === 'TIMED_OUT' ? 'playTimedOut' : 'allFailed'); o.focus.focus('player-close');
+      say(outcome.message === 'NO_ELIGIBLE_SOURCE' ? (o.services.providers?.locked ? 'providersLocked' : 'noSource') : outcome.message === 'OFFLINE' ? 'offline' : outcome.message === 'PLAYER_STUCK' ? 'playerStuck' : outcome.message === 'TIMED_OUT' ? 'playTimedOut' : 'allFailed');
+      if (workKey) retry = { key: workKey, at: startMs };
+      labels(); o.focus.focus(retry && !handoffOffer ? 'player-retry' : 'player-close');
     }
     labels();
   }
@@ -167,6 +198,7 @@ export function createPlayerView(o: {
     onEvent: e => {
       if (!open) return;
       if (live) health.observe(e);
+      if (e.type === 'position') { lastMs = e.ms; lastDurationMs = e.durationMs; }
       if (e.type === 'position' && e.durationMs > 0) { time.textContent = `${clock(e.ms)} / ${clock(e.durationMs)}`; fill.style.width = `${Math.min(100, (e.ms / e.durationMs) * 100)}%`; }
       if (e.type === 'state') labels();
       if (e.type === 'recovering' && !closing) say('recovering');
@@ -174,10 +206,11 @@ export function createPlayerView(o: {
       if (e.type === 'recovered' && !closing) say(null);
       if (e.type === 'failed' && !closing) say('playbackFailed', e.failure);
       if (e.type === 'subtitle') showCaption(text === 'off' ? '' : e.text, e.durationMs);
-      if (e.type === 'ended') { if (live?.channelId) void reopenLive(live.channelId); else { say('ended'); void close(); } }
+      if (e.type === 'ended') { if (live?.channelId) void reopenLive(live.channelId); else finished(); }
     },
   });
   function labels(): void {
+    follow();
     b['player-toggle'].textContent = engine.state() === 'paused' ? t('play') : t('pause');
     const left = sleep.remainingMs();
     b['player-sleep'].textContent = left === null ? `${t('sleep')}: ${t('off')}` : format(o.locale(), 'sleepLeft', Math.ceil(left / 60000));
@@ -190,6 +223,8 @@ export function createPlayerView(o: {
     const prog = ch ? live!.service.nowNext(ch.id, Date.parse(o.services.now())).now : null;
     title.textContent = ch ? `${ch.number} ${ch.name}${prog ? ` · ${prog.title}` : ''}` : current?.title ?? t('player');
     // ±10 s works only once playback is verified (the controller refuses seeks while it checks the stream, ~3 s on the TV).
+    b['player-retry'].hidden = !retry; b['player-retry'].textContent = t('retry');
+    b['player-next'].hidden = !following || !!live; if (following) b['player-next'].textContent = format(o.locale(), 'playNext', following.season, following.number);
     const seekable = engine.state() === 'playing' || engine.state() === 'paused';
     for (const id of ['player-back10', 'player-forward10'] as const) { b[id].hidden = !!live; b[id].disabled = !seekable; }
     for (const id of ['player-chdown', 'player-chup'] as const) b[id].hidden = !live;
@@ -198,6 +233,42 @@ export function createPlayerView(o: {
     if (live) { time.textContent = ''; fill.style.width = '0%'; }
     if (statusKey) status.textContent = format(o.locale(), statusKey, ...statusArgs);
   }
+  /** The stream reached its end. An end far before the known length is a broken stream: it can be tried again from there. */
+  function finished(): void {
+    const mine = session, key = asked, early = lastDurationMs > 0 && lastMs < lastDurationMs * PROGRESS_RULES.completedRatio;
+    started = false;
+    if (early && key) { retry = { key, at: Math.max(0, lastMs - PROGRESS_RULES.resumeBackMs) }; say('endedEarly'); labels(); o.focus.focus('player-retry'); }
+    else {
+      // DEC-11/DEC-27: moving on by itself is optional and off (no setting offers it yet), so the next episode is only offered.
+      const next = following, d = autoplayDecision({ enabled: false, contentKind: next ? 'episode' : 'movie', completed: true, endOfStream: true, playerPlaying: true, appVisible: !document.hidden, sleepTimerExpired: false,
+        next: next && key ? { workKey: next.workKey, seriesKey: key, season: next.season, number: next.number, eligible: true } : null, pinRequired: false, chainCount: 0 });
+      if (d.action !== 'up-next' || !next) { say('ended'); void close(); return; }
+      upNext = true; say('upNext', next.season, next.number); labels(); o.focus.focus('player-next');
+    }
+    // The picture is over: the decoder is freed while the question stays on screen.
+    void engine.stop().then(r => { if (mine === session && open && !closing) { if (r !== 'released') say('playerStuck'); labels(); } });
+  }
+  /** One playback of a title in the open player: the first, a retry or the next episode. */
+  async function begin(workKey: WorkKey, startMs: number): Promise<void> {
+    const mine = ++session, until = engine.deadline();
+    offlineWait?.abort(); offlineWait = null;
+    retry = null; upNext = false; handoffOffer = null; started = false; asked = workKey; lastMs = startMs; lastDurationMs = 0;
+    following = nextEpisodeFor(workKey, o.services.catalog, { canFind: k => o.services.canDiscover?.(k) ?? false, today: (o.services.now?.() ?? new Date().toISOString()).slice(0, 10) });
+    audio = 0; text = 'off'; time.textContent = ''; fill.style.width = '0%'; showCaption('', 0); say('preparing'); labels();
+    const outcome = await engine.play(workKey, startMs, until);
+    if (mine === session) await settle(outcome, workKey, startMs, until);
+  }
+  b['player-retry'].addEventListener('click', () => {
+    const r = retry; if (!r || closing) return;
+    o.focus.focus('player-close'); retry = null;
+    if ('channel' in r) void reopenLive(r.channel); else void begin(r.key, r.at);
+  });
+  b['player-next'].addEventListener('click', () => {
+    const n = following; if (!n || closing || !current) return;
+    if (o.services.profiles && !o.services.profiles.allows(current.workKey, k => o.services.catalog.certification(k as WorkKey))) { void close(); return refuse(); }
+    current = { ...current, title: `${current.title.replace(EPISODE_TAG, '')} · S${n.season} E${n.number}` };
+    o.focus.focus('player-close'); void begin(n.workKey, 0);
+  });
   b['player-toggle'].addEventListener('click', () => { engine.togglePause(); labels(); });
   b['player-handoff'].addEventListener('click', async () => {
     const offer = handoffOffer, h = o.services.handoff; if (!offer || !h) return;
@@ -226,7 +297,7 @@ export function createPlayerView(o: {
   async function openChannel(id: string): Promise<void> {
     const l = live; if (!l || !open || closing) return;
     const c = l.service.get(id); if (!c) return;
-    l.channelId = id; lastLive = id; audio = 0; text = 'off'; language = null; showCaption('', 0); health.reset(); say('preparing'); labels();
+    l.channelId = id; lastLive = id; retry = null; audio = 0; text = 'off'; language = null; showCaption('', 0); health.reset(); say('preparing'); labels();
     const until = engine.deadline();
     if (engine.state() !== 'idle' && engine.state() !== 'ended') { const r = await engine.stop(); if (r !== 'released') { say('playerStuck'); return; } }
     if (!open || closing || live !== l) return;
@@ -240,6 +311,7 @@ export function createPlayerView(o: {
       onTry: (n, of) => { l.variant = n - 1; say('trying', n, of); },
     });
     if (out.kind === 'cancelled') return;
+    if (out.kind !== 'playing') retry = { channel: id };
     if (out.kind === 'stuck') say('playerStuck');
     else if (out.kind === 'failed') say(out.reason === 'MEDIA_ORIGIN_NOT_APPROVED' ? 'channelUnavailable' : out.reason === 'TIMED_OUT' ? 'playTimedOut' : 'allFailed');
     else say(null);
@@ -260,7 +332,8 @@ export function createPlayerView(o: {
 
   // S1/Tizen lifecycle: leaving the app (Home, source change) hides the page. The session is released
   // (progress saved first) rather than left running in the background; Continue Watching resumes it.
-  document.addEventListener('visibilitychange', () => { if (document.hidden && open) void close(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && open) void close(); follow(); });
+  window.addEventListener('pagehide', () => saver.playing(false));
 
   function close(): Promise<boolean> {
     if (!open) return Promise.resolve(false);
@@ -268,17 +341,19 @@ export function createPlayerView(o: {
   }
   /** Back is acknowledged at once: from here on no answer of this session reaches the screen; the player is freed behind it. */
   async function shut(): Promise<boolean> {
-    closing = true; session++; started = false; offlineWait?.abort(); offlineWait = null; say('stopping');
+    closing = true; session++; started = false; offlineWait?.abort(); offlineWait = null; retry = null; upNext = false; showControls(true); say('stopping');
     const result = await engine.stop();
-    closing = false;
+    closing = false; follow();
     if (result !== 'released') { say('playerStuck'); return true; }
-    open = false; overlay.hidden = true; showCaption('', 0); sleep.cancel(); o.covering(false); o.focus.pop();
+    open = false; showControls(true); overlay.hidden = true; showCaption('', 0); following = null; asked = null; sleep.cancel(); o.covering(false); o.focus.pop();
     const key = current?.workKey ?? null; current = null;
     if (live) { live.zapper.dispose(); live = null; health.reset(); }
     o.closed(key);
     return true;
   }
 
+  overlay.dataset.controls = 'shown';
+  for (const type of ['mousemove', 'mousedown', 'touchstart']) overlay.addEventListener(type, () => { if (open && !closing) showControls(true); });
   const refuse = (): void => { const fs = document.getElementById('frame-status'); if (fs) fs.textContent = t('restricted'); };
   return {
     isOpen: () => open,
@@ -287,13 +362,10 @@ export function createPlayerView(o: {
       if (o.services.profiles && !o.services.profiles.allows(entry.workKey, k => o.services.catalog.certification(k as WorkKey))) return refuse();
       if (closingNow) { const asked = ++waitingPlay; await closingNow; if (asked !== waitingPlay) return; }
       if (open) return;
-      const mine = ++session, until = engine.deadline();
-      handoffOffer = null; open = true; current = entry; audio = 0; text = 'off'; language = null; time.textContent = ''; fill.style.width = '0%';
-      overlay.hidden = false; o.covering(true); say('preparing'); labels();
+      open = true; current = entry; language = null; retry = null; upNext = false; handoffOffer = null; following = null; say('preparing'); labels(); showControls(true);
+      overlay.hidden = false; o.covering(true);
       if (!o.focus.push('player')) { open = false; overlay.hidden = true; o.covering(false); return; }
-      started = false;
-      const outcome = await engine.play(workKey, startMs, until);
-      if (mine === session) await settle(outcome, workKey, startMs, until);
+      await begin(workKey, startMs);
     },
     /** Live TV: open the overlay on a channel; CH± zaps within the service's channel list, or only within `ring` (Multi-Watch pinned channels). */
     async playLive(service: LiveService, channelId: string, ring?: readonly string[] | null): Promise<void> {
@@ -304,7 +376,7 @@ export function createPlayerView(o: {
       const cap = await qualityCap();
       if (open) return;
       if (o.services.profiles?.restricted()) return refuse();
-      handoffOffer = null; open = true; current = null; time.textContent = ''; fill.style.width = '0%';
+      session++; handoffOffer = null; retry = null; upNext = false; following = null; asked = null; open = true; current = null; time.textContent = ''; fill.style.width = '0%';
       live = { service, channelId: null, cap, variant: 0, zapper: createZapper({ channels: () => (ring && ring.length ? service.channels().filter(c => ring.includes(c.id)) : service.channels()), eligible: id => !!service.get(id)?.playable, open: id => openChannel(id), scheduler: realScheduler }) };
       overlay.hidden = false; o.covering(true); say('preparing'); labels();
       if (!o.focus.push('player')) { open = false; overlay.hidden = true; o.covering(false); live.zapper.dispose(); live = null; return; }
@@ -314,8 +386,21 @@ export function createPlayerView(o: {
     settled: () => closingNow ?? Promise.resolve(true),
     liveChannel: () => live?.channelId ?? null,
     lastLiveChannel: () => lastLive,
-    /** Back while the overlay is up: always consumed; closes after release. */
-    back: () => { if (!open) return false; void close(); return true; },
+    /**
+     * Back while the overlay is up: always consumed. Over a running or paused video it first hides the controls (UI_UX_SPEC,
+     * Phase 01.5); with the controls hidden, or when nothing plays yet, it closes after release.
+     */
+    back: () => { if (!open) return false; if (!closing && !hidden && !needsControls() && engine.state() !== 'recovering') showControls(false); else void close(); return true; },
+    /** Closes whatever the player shows (profile change, lifecycle). */
+    close: () => close(),
+    /** Any other key: brings the controls back. True when the key did only that. */
+    wake(action: RemoteAction | null): boolean {
+      if (!open || closing) return false;
+      const was = hidden; showControls(true);
+      if (!was || action === null || ['play', 'pause', 'playPause', 'channelUp', 'channelDown'].includes(action)) return false;
+      o.focus.focus('player-toggle'); return true;
+    },
+    controls: () => (hidden ? 'hidden' : 'shown') as 'hidden' | 'shown', screenSaver: () => saver.state(),
     /** Media keys while the overlay is up. */
     media(action: RemoteAction): boolean {
       if (!open || closing) return false;

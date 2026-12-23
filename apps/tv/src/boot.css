@@ -94,6 +94,8 @@ html[data-player='open'],html[data-player='open'] body,.app-frame[data-player='o
 video.player-surface { background:#000; object-fit:contain; }
 .player-bar { position:relative; padding:var(--space-32) var(--safe) var(--safe); background:linear-gradient(transparent,#000c 40%); display:flex; flex-direction:column; gap:calc(12 * var(--unit)); }
 .player-bar h2 { margin:0; }
+.player[data-controls='hidden'] .player-bar { background:none; pointer-events:none; }
+.player[data-controls='hidden'] .player-bar > :not(.player-status) { opacity:0; }
 .player-time { color:var(--muted); }
 .player-track { height:calc(6 * var(--unit)); border-radius:calc(3 * var(--unit)); background:#ffffff33; overflow:hidden; }
 .player-track span { display:block; height:100%; width:0; background:var(--focus); }

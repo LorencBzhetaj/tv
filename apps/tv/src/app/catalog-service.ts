@@ -242,7 +242,8 @@ export function createCatalogService(parts: readonly CatalogPart[], offers: read
   const userLibs = new Map<string, { keys: Map<WorkKey, number>; candidates: (k: WorkKey) => Candidate[]; episodes: EpisodeInfo[]; part: CatalogPart;
     /** W2: this library's own key → the existing title it was linked to (title + year, or the owner's join). */
     aliases: Map<WorkKey, WorkKey>; aliasTitles: Map<WorkKey, string> }>(), userOnly = new Set<WorkKey>();
-  const matchInfo = (e: CatalogEntry): MatchInfo => ({ workKey: e.workKey, kind: e.kind, titles: [e.title, ...Object.values(e.titles), ...e.aliases], year: e.year,
+  // The original title is for search only: matching between sources keeps its own rules (a Japanese title can normalise to a bare number).
+  const matchInfo = (e: CatalogEntry): MatchInfo => ({ workKey: e.workKey, kind: e.kind, titles: [e.title, ...Object.values(e.titles), ...e.aliases.filter(a => a !== extras.get(e.workKey)?.originalTitle)], year: e.year,
     runtimeMin: e.runtimeMin ?? extras.get(e.workKey)?.runtimeMin ?? null });
   const retarget = (k: WorkKey) => (c: Candidate): Candidate => (c.workKey === k ? c : { ...c, workKey: k });
   const changed = () => { entries = null; index = null; version++; };

@@ -40,13 +40,15 @@ export const GRID_PAGE = 60, GRID_MAX = 360;
 export const FIRST_ROWS = 5;
 /** Episodes shown at once; longer seasons get a row of ranges (a TMDB season can have hundreds). */
 export const EPISODE_PAGE = 50;
+/** Season buttons shown at once; a series with more gets a row of season ranges (one packaged series has 556). */
+export const SEASON_PAGE = 24;
 /** Longest discovery rail once the catalog service has added pages to it. */
 const RAIL_CARDS = 100;
 /** Results the local index returns for one query; further pages are not asked for beyond it. */
 const SEARCH_LIMIT = 60;
-export type Screen = 'home' | 'live' | 'guide' | 'sports' | 'movies' | 'series' | 'search' | 'watchlist' | 'apps' | 'profiles' | 'settings' | 'details' | 'sources';
+export type Screen = 'home' | 'live' | 'guide' | 'sports' | 'movies' | 'series' | 'search' | 'favorites' | 'watchlist' | 'apps' | 'profiles' | 'settings' | 'details' | 'sources';
 export type NavScreen = Exclude<Screen, 'details' | 'sources'>;
-export const NAV_SCREENS: readonly NavScreen[] = ['home', 'live', 'guide', 'sports', 'movies', 'series', 'search', 'watchlist', 'apps', 'profiles', 'settings'];
+export const NAV_SCREENS: readonly NavScreen[] = ['home', 'live', 'guide', 'sports', 'movies', 'series', 'search', 'favorites', 'watchlist', 'apps', 'profiles', 'settings'];
 /** Live and Guide need a live source; without one (production today) their nav items stay disabled. */
 export const LIVE_SCREENS: ReadonlySet<NavScreen> = new Set(['live', 'guide']);
 /** Package-local artwork only (img-src 'self'); remote image URLs are never rendered. */
@@ -369,10 +371,12 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       // Enough for the first view, plus everything up to the card the viewer comes back to.
       while (pending.length && (rows.length < FIRST_ROWS || (preferred && !document.getElementById(preferred)))) rows.push(...pending.shift()!());
       initial = rows[1]?.[0] ?? null;
-    } else if (screen === 'watchlist') {
-      const list = watchlist.flatMap(w => { const e = s.catalog.get(w.workKey); return e && (!kids || allows(e.workKey)) ? [plain(e)] : []; });
-      if (!list.length) f.container.append(el('p', 'empty', t('emptyWatchlist')));
-      rows = grid(list, 'grid-watchlist');
+    } else if (screen === 'watchlist' || screen === 'favorites') {
+      const saved = screen === 'watchlist' ? watchlist : await s.stores.favorites.all(profile).catch(() => []);
+      if (mine !== seq) return;
+      const list = saved.flatMap(w => { const e = s.catalog.get(w.workKey); return e && (!kids || allows(e.workKey)) ? [plain(e)] : []; });
+      if (!list.length) f.container.append(el('p', 'empty', t(screen === 'watchlist' ? 'emptyWatchlist' : 'emptyFavorites')));
+      rows = grid(list, `grid-${screen}`);
     } else if (screen === 'apps') {
       if (kids) f.container.append(el('p', 'empty', t('kidsNoApps')));
       else if (s.apps) { rows = await renderApps(s.apps, mine); initial = appsState.selected ? 'app-fav' : rows.flat().find(id => /^app-\d+$/.test(id)) ?? null; }
@@ -402,12 +406,14 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     else if (screen === 'details' && detailsKey) {
       const entry = s.catalog.get(detailsKey);
       if (entry && !allows(entry.workKey)) f.container.append(el('p', 'empty', t('restricted')));
-      else if (entry) ({ rows, initial } = await renderDetails(entry, progress, watchlist.some(w => w.workKey === detailsKey)));
+      else if (entry) ({ rows, initial } = await renderDetails(entry, progress, watchlist.some(w => w.workKey === detailsKey), await s.stores.favorites.has(profile, entry.workKey).catch(() => false)));
     }
     if (mine !== seq) return;
     const { scope, start } = graph(rows, initial);
     f.focus.activate(scope, preferred && document.getElementById(preferred) ? preferred : start);
     f.main.scrollTop = keepScroll ? top : preferred ? f.main.scrollTop : 0;
+    // A long description pushes the buttons below the first view: the focused one must still be seen.
+    if (screen === 'details' && !keepScroll && !preferred) document.activeElement?.scrollIntoView({ block: 'nearest' });
   }
 
   function originNote(live: LiveService) {
@@ -789,7 +795,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     return rows;
   }
 
-  async function renderDetails(e: CatalogEntry, progress: ProgressRecord[], inList: boolean) {
+  async function renderDetails(e: CatalogEntry, progress: ProgressRecord[], inList: boolean, favorite: boolean) {
     const x = s.catalog.extras(e.workKey);
     const wrap = el('section', 'details'), art = el('div', 'details-art', e.posterUrl ? '' : t('noArtwork')), body = el('div', 'details-body');
     art.setAttribute('aria-hidden', 'true');
@@ -829,10 +835,16 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     }
     const w = btn('details-watchlist', inList ? t('removeWatchlist') : t('addWatchlist'));
     w.addEventListener('click', async () => {
-      if (inList) await s.stores.watchlist.remove(s.profileId(), e.workKey); else await s.stores.watchlist.add(s.profileId(), e.workKey, s.now());
-      await render('details-watchlist', true);
+      try { if (inList) await s.stores.watchlist.remove(s.profileId(), e.workKey); else await s.stores.watchlist.add(s.profileId(), e.workKey, s.now()); } catch { f.status(t('storageError')); return; }
+      if (screen === 'details' && detailsKey === e.workKey) await render('details-watchlist', true);
     });
     actions.append(w); row.push(w.id);
+    const fav = btn('details-favorite', t(favorite ? 'removeFavorite' : 'addFavorite'));
+    fav.addEventListener('click', async () => {
+      try { if (favorite) await s.stores.favorites.remove(s.profileId(), e.workKey); else await s.stores.favorites.add(s.profileId(), e.workKey, s.now()); } catch { f.status(t('storageError')); return; }
+      if (screen === 'details' && detailsKey === e.workKey) await render('details-favorite', true);
+    });
+    actions.append(fav); row.push(fav.id);
     const trailer = x?.trailers[0];
     if (trailer && s.handoff && !kids) { // Other apps are closed to kids profiles.
       const b = btn('details-trailer', t('trailer'));
@@ -898,9 +910,21 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     if (x?.seasons.length) {
       const seasonsRow: string[] = [], bar = el('div', 'season-bar');
       const ordered = seasonOrder(x.seasons), chosen = ordered.find(z => z.number === detailsSeason) ?? ordered[0]!;
-      for (const z of ordered) {
+      // Hundreds of seasons: one range of season buttons on screen, every range one press away. Choosing a range opens its first season.
+      const page = Math.floor(ordered.indexOf(chosen) / SEASON_PAGE) * SEASON_PAGE;
+      const pick = (z: (typeof ordered)[number], focusId: string) => async () => { detailsSeason = z.number; episodeFrom = 0; const key = e.workKey; if (s.feed && !z.episodes.length) await s.feed.season(key, z.number); if (screen === 'details' && detailsKey === key && detailsSeason === z.number) void render(focusId, true); };
+      if (ordered.length > SEASON_PAGE) {
+        const ranges = el('div', 'chips season-ranges'), ids: string[] = [];
+        for (let a = 0; a < ordered.length; a += SEASON_PAGE) {
+          const part = ordered.slice(a, a + SEASON_PAGE), named = part.filter(z => z.number !== 0), b = btn(`seasons-${a}`, named.length ? format(f.locale(), 'seasonRange', String(named[0]!.number), String(named[named.length - 1]!.number)) : t('specials'), a === page ? 'chip selected' : 'chip');
+          b.setAttribute('aria-pressed', String(a === page)); b.addEventListener('click', pick(part[0]!, b.id));
+          ranges.append(b); ids.push(b.id);
+        }
+        body.append(ranges); rows.push(ids);
+      }
+      for (const z of ordered.slice(page, page + SEASON_PAGE)) {
         const b = btn(`season-${z.number}`, z.number === 0 ? t('specials') : z.name || format(f.locale(), 'seasonN', String(z.number)), z === chosen ? 'chip selected' : 'chip');
-        b.addEventListener('click', async () => { detailsSeason = z.number; episodeFrom = 0; const key = e.workKey; if (s.feed && !z.episodes.length) await s.feed.season(key, z.number); if (screen === 'details' && detailsKey === key && detailsSeason === z.number) void render(b.id, true); });
+        b.addEventListener('click', pick(z, b.id));
         bar.append(b); seasonsRow.push(b.id);
       }
       body.append(bar); rows.push(seasonsRow);
@@ -1169,6 +1193,8 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     // Checked here, so every way in is covered: buttons, a phone, a deep link, a card drawn before a profile change.
     if (next === 'sources' && refused()) return;
     if (next === 'details' && key && !allows(key)) { f.status(t('restricted')); return; }
+    // A second press while the screen opens must not open it twice (Back would then seem to do nothing).
+    if (next === screen && ((next === 'details' && key === detailsKey) || next === 'sources')) return;
     if (next === 'details' || next === 'sources') {
       const from = navOf(screen);
       if (!f.navigation.push({ screen: next, focus: null, state: { workKey: key, from } }, { screen, focus: f.focus.capture(), state: { workKey: detailsKey, from: navOf(screen) } })) return;
@@ -1192,10 +1218,11 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     s.feed?.pinNavigation?.(detailsKey);
     if (screen === 'details' && detailsKey) { const key = detailsKey, mine = seq; await openDetails(key); if (mine !== seq || detailsKey !== key) return; }
     let preferred = origin;
-    if (prevScreen === 'details' && screen === 'watchlist' && prevKey && origin && !(await s.stores.watchlist.has(s.profileId(), prevKey))) {
-      const left = (await s.stores.watchlist.all(s.profileId())).length, old = Array.from({ length: left + 1 }, (_, j) => `grid-watchlist-${j}`);
+    const list = screen === 'watchlist' || screen === 'favorites' ? screen : null;
+    if (prevScreen === 'details' && list && prevKey && origin && !(await s.stores[list].has(s.profileId(), prevKey))) {
+      const left = (await s.stores[list].all(s.profileId())).length, old = Array.from({ length: left + 1 }, (_, j) => `grid-${list}-${j}`);
       const survivor = nearestSurvivor(old, origin), at = old.indexOf(origin), si = survivor ? old.indexOf(survivor) : -1;
-      preferred = si < 0 ? 'frame-nav-watchlist' : `grid-watchlist-${si > at ? si - 1 : si}`;
+      preferred = si < 0 ? `frame-nav-${list}` : `grid-${list}-${si > at ? si - 1 : si}`;
     }
     await render(preferred);
     if (entry.focus && preferred === origin) { const top = entry.focus.scroll.main?.top; if (typeof top === 'number') f.main.scrollTop = top; }

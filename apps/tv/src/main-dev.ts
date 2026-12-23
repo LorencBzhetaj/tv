@@ -55,6 +55,7 @@ import { createSourceConnector, type LiveFeed } from './sources/connector';
 import { browserLibraryHttp } from './sources/http';
 import { createUserAddons } from './addons/user-addons';
 import { fetchAddonTransport } from './addons/fetch-transport';
+import { platformScreenSaver } from './player/screen-saver';
 import { createFixtureNetwork, type ProviderFixtures } from './sources/fixture-network';
 import type { LibraryHttp } from './sources/user-library';
 import type { AddonTransport } from './addons/stremio-client';
@@ -148,7 +149,7 @@ async function start(): Promise<void> {
   const avplay = createSessionController(port, { rect: () => [0, 0, 1920, 1080], policy: S1_POLICY, allowUrl: url => mediaOriginApproved(url, mediaApproved), ...(networked ? { loadSidecar: networked.loadSidecar } : {}) });
   const engineLearning = createStores(kv).learning;
   const player: PlayerHost = { controller: createEngineRouter({ avplay, shaka: null, capabilities: () => ({ shakaEnabled: false, mse: typeof MediaSource !== 'undefined', codecs: {}, tsTransmuxOk: false }),
-    stats: { get: () => engineLearning.engines(), put: s => engineLearning.putEngines(s) } }), surface, network: browserNetwork(window), preflight: networked?.preflight ?? null };
+    stats: { get: () => engineLearning.engines(), put: s => engineLearning.putEngines(s) } }), surface, network: browserNetwork(window), screenSaver: platformScreenSaver(), preflight: networked?.preflight ?? null };
   // R3 network changes reach the controller (bounded by NETWORK_REOPENS); offline results recover in the player view.
   window.addEventListener('offline', () => player.controller.notifyNetwork(false));
   window.addEventListener('online', () => player.controller.notifyNetwork(true));
@@ -201,10 +202,10 @@ async function start(): Promise<void> {
   const catalogClient = __LORI_CATALOG_SERVICE__ ? createCatalogClient({ origin: __LORI_CATALOG_SERVICE__.origin, kv, nowMs: () => Date.now(), onUpdate: () => refreshRows.run(),
     trust: { allowTestSignature: false, anchors: new Map([[__LORI_CATALOG_SERVICE__.keyId, await importAnchor(__LORI_CATALOG_SERVICE__.publicJwk)]]), sha256: sha256Text },
     transport: createCatalogTransport({ origin: __LORI_CATALOG_SERVICE__.origin, fetch: (u, init) => fetch(u, init), gateOpen: () => true }) }) : null;
-  /** Titles of the active profile that must stay known: its watchlist and what it is watching (an episode counts as its series). */
+  /** Titles of the active profile that must stay known: its watchlist, favourites and what it is watching (an episode counts as its series). */
   const ownTitles = async (): Promise<Set<WorkKey>> => {
-    const p = profiles.activeId(), stores = createStores(kv), [w, r] = await Promise.all([stores.watchlist.all(p), stores.progress.all(p)]);
-    return new Set([...r.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), ...w].map(x => { const m = /^e:tmdb:(\d+):/.exec(x.workKey); return (m ? `s:tmdb:${m[1]}` : x.workKey) as WorkKey; }));
+    const p = profiles.activeId(), stores = createStores(kv), [w, l, r] = await Promise.all([stores.watchlist.all(p), stores.favorites.all(p), stores.progress.all(p)]);
+    return new Set([...r.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), ...w, ...l].map(x => { const m = /^e:tmdb:(\d+):/.exec(x.workKey); return (m ? `s:tmdb:${m[1]}` : x.workKey) as WorkKey; }));
   };
   const remoteFeed = catalogClient ? createCatalogFeed({ client: catalogClient, catalog, protect: ownTitles, maxWorks: dynamicCapacity(packagedIndex?.part.entries.length ?? 0) }) : null;
   // Package 3, W1: Play asks every source at once. Lane A and attached libraries come from the catalog; providers

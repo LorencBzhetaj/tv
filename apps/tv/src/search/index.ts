@@ -34,6 +34,7 @@ export function createSearchIndex(entries: readonly CatalogEntry[], cache?: Sear
     if (d.titles.some(t => t.startsWith(q))) return { score: 80, matched: 'title' };
     if (d.titles.some(t => tokens.every(tok => t.split(' ').some(w => w.startsWith(tok))))) return { score: 60, matched: 'title' };
     if (d.aliases.some(a => a === q || a.startsWith(q))) return { score: 50, matched: 'alias' };
+    if (d.aliases.some(a => tokens.every(tok => a.split(' ').some(w => w.startsWith(tok))))) return { score: 45, matched: 'alias' };
     if (d.people.some(p => p.folded === q || tokens.every(tok => p.folded.split(' ').some(w => w.startsWith(tok))))) return { score: 40, matched: 'person' };
     if (d.genres.some(g => g === q)) return { score: 20, matched: 'genre' };
     if (/^\d{4}$/.test(q) && d.year === q) return { score: 10, matched: 'year' };

@@ -93,7 +93,7 @@ export function parseWork(w: unknown, image: ImageRule, mode?: 'packed-details')
   const title = str(w.title, TMDB_LIMITS.title); if (!title) return { ok: false, reason: `${w.workKey}: no title` };
   const r = obj(w.rating) && typeof w.rating.value === 'number' && w.rating.value >= 0 && w.rating.value <= 10 && int(w.rating.votes, 1, 1e9) ? { value: w.rating.value, votes: w.rating.votes as number } : null;
   const cast = arr(w.cast).filter(obj).map(c => ({ name: str(c.name, 120), character: str(c.character, 120) || null })).filter(c => c.name).slice(0, TMDB_LIMITS.cast);
-  const entry: CatalogEntry = { workKey: w.workKey, kind, title, titles: { en: title }, aliases: [], description: str(w.overview),
+  const entry: CatalogEntry = { workKey: w.workKey, kind, title, titles: { en: title }, aliases: [str(w.originalTitle, TMDB_LIMITS.title)].filter(o => o && o !== title), description: str(w.overview),
     year: int(w.year, 1800, 3000), genres: arr(w.genres).map(g => str(g, 60)).filter(Boolean).slice(0, TMDB_LIMITS.genres), people: cast.map(c => c.name),
     posterUrl: image(w.posterUrl), rating: r, availability: 'unavailable', sourceCount: 0, lanes: [], offers: [], series: null };
   const cert = obj(w.certification) && /^[A-Z]{2}$/.test(String(w.certification.country)) && str(w.certification.rating, 12) ? { country: String(w.certification.country), rating: str(w.certification.rating, 12) } : null;

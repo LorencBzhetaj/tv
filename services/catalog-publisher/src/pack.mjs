@@ -22,7 +22,7 @@ export function packPublication(doc, { max = PACK_LIMITS.works, image = u => u ?
   works.forEach((w, i) => {
     const shard = Math.floor(i / PACK_LIMITS.shard), { seasonDetails, seasons, tmdb, source, ...rest } = w;
     const poster = image(w.posterUrl), backdrop = image(w.backdropUrl);
-    index.push({ d: shard, ...some({ workKey: w.workKey, kind: w.kind, title: w.title, year: w.year, genres: w.genres, posterUrl: poster, rating: w.rating, certification: w.certification, imdb: w.imdb,
+    index.push({ d: shard, ...some({ workKey: w.workKey, kind: w.kind, title: w.title, originalTitle: w.originalTitle !== w.title ? w.originalTitle : null, year: w.year, genres: w.genres, posterUrl: poster, rating: w.rating, certification: w.certification, imdb: w.imdb,
       releaseDate: w.releaseDate, firstAirDate: w.firstAirDate, collection: w.collection, originalLanguage: w.originalLanguage, anime: w.anime, lastEpisode: w.lastEpisode, nextEpisode: w.nextEpisode,
       cast: (w.cast ?? []).slice(0, PACK_LIMITS.indexCast).map(c => ({ name: c.name })) }) });
     const full = { ...some({ ...rest, posterUrl: poster, backdropUrl: backdrop, cast: (w.cast ?? []).map(c => some({ name: c.name, character: c.character })) }), playable: false };

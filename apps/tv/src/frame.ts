@@ -136,7 +136,7 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
     status:text=>{status.textContent=text;},
     play:(entry,action)=>{if(player)void player.play(entry,action.workKey,action.startMs);},
     playLive:(id,ring)=>{if(player&&services.live)void player.playLive(services.live,id,ring);},activeLive:()=>player?player.lastLiveChannel():null,
-    profileChanged:()=>{void player?.back();void services.stores.ranking.get(services.profileId()).then(p=>{qualityValue=p.qualityCap===1080?'1080':p.qualityCap===720?'720':'auto';render();}).catch(()=>undefined);},
+    profileChanged:()=>{void player?.close();void services.stores.ranking.get(services.profileId()).then(p=>{qualityValue=p.qualityCap===1080?'1080':p.qualityCap===720?'720':'auto';render();}).catch(()=>undefined);},
   },services);
   const player=options.player?createPlayerView({parent:frame,focus,locale:()=>prefs.locale,services,host:options.player,
     covering:on=>{covered=on;frame.dataset.player=on?'open':'closed';document.documentElement.dataset.player=on?'open':'closed';render();},
@@ -188,6 +188,7 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
       if(editing&&event.key==='Backspace')return false;
       navigation.back({dismissModal:()=>{if(dialog){closeDialog();return true;}if(player?.back())return true;return screens.closeSources()||screens.searchBack();},dismissMenu:()=>{if(!menuOpen)return false;setMenu(false);return true;},restore:entry=>{void screens.restore(entry);},requestExit:()=>{if(screens.screen()!=='home')void screens.go('home');else openDialog('exit');}},performance.now());return true;
     }
+    if(player?.wake(action))return true;
     if(player?.media(action))return true;
     if(action==='menu'){if(!dialog&&!covered){if(prefs.viewMode==='full')setMenu(!menuOpen);else focus.focus(`frame-nav-${currentNav}`);}return true;}
     if(action==='toggleView'){if(dialog||menuOpen||covered||target.matches('select'))return false;setView(prefs.viewMode==='full'?'standard':'full');return true;}
