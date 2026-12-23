@@ -83,7 +83,7 @@ export interface AppServices {
   /** Result of applying the signed Manager lineup (roadmap 12b), shown in Settings → Sources. */
   lineup?: { status: string; sequence: number | null; channels: number; scheme: 'test-only' | 'ecdsa-p256-sha256' | null } | null;
   /** Signed provider registry (providers/provider-control.ts), shown in Settings → Sources. */
-  providers?: Pick<ProviderControl, 'rows' | 'status' | 'sequence' | 'scheme'> | null;
+  providers?: Pick<ProviderControl, 'rows' | 'status' | 'sequence' | 'scheme' | 'locked'> | null;
   /** Sports Center feed (fixture until a licensed feed is chosen). Null: the Sports item stays disabled. */
   sports?: (() => SportsFeed) | null;
   /** The user's own sources (M5). Null when this build has no Source Manager. */
@@ -379,6 +379,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     } else if (screen === 'search') { rows = kids ? [] : await renderSearch(mine); if (!kids && !nativeKeyboard) initial = 'osk-1-0'; }
     else if (screen === 'settings') {
       rows = f.settingsRows();
+      if (s.providers?.locked) { const n = el('p', 'storage-warning', t('providersLocked')); n.id = 'providers-locked'; f.container.append(n); }
       if (s.catalog.attributions.length) { const about = el('section', 'attribution'); about.append(el('h3', '', t('dataSources'))); for (const a of s.catalog.attributions) {
         // TMDB API Terms §3: the approved logo next to the notice, less prominent than LORI's own name.
         if (/\bTMDB\b/.test(a)) { const logo = el('img', 'tmdb-logo') as HTMLImageElement; logo.src = 'media/tmdb/logo.svg'; logo.alt = 'TMDB'; about.append(logo); }

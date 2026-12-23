@@ -102,7 +102,10 @@ async function start(): Promise<void> {
 
   // 3B: the signed provider registry is applied before any source, add-on or catalog file. It only narrows this package's origins.
   const providers = await startProviderControl({ kv: unread ? unreadableStore : kv, trust: { allowTestSignature: true, anchors: new Map(), sha256: sha256Text }, nowMs: () => Date.now(), build: { apiOrigins: APPROVED_API_ORIGINS, mediaOrigins: BUILD_MEDIA_ORIGINS } });
-  const registryStatus = await providers.accept(JSON.parse(__LORI_BUNDLED_REGISTRY__) as Record<string, string> | null);
+  const bundledRegistry = JSON.parse(__LORI_BUNDLED_REGISTRY__) as Record<string, string> | null;
+  let registryStatus = await providers.accept(bundledRegistry);
+  // A failed write is tried again here: the catalog below reads the allowed servers once. Afterwards the next start repairs it.
+  for (let i = 0; i < 2 && providers.locked && !unread; i++) { await new Promise(r => setTimeout(r, 250)); registryStatus = await providers.accept(bundledRegistry); }
   if (registryStatus.startsWith('rejected')) console.warn('Provider registry not applied:', registryStatus);
   const APPROVED_MEDIA_ORIGINS: ReadonlySet<string> = providers.mediaAllowed(BUILD_MEDIA_ORIGINS);
   const registryBlocks = (origin: string) => providers.blocked(origin, 'api') !== null;

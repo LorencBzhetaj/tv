@@ -112,7 +112,7 @@ export function createPlayerView(o: {
     started = outcome.kind === 'playing';
     if (outcome.kind === 'unavailable') {
       handoffOffer = (outcome.message === 'ALL_SOURCES_FAILED' || outcome.message === 'NO_ELIGIBLE_SOURCE') && o.services.handoff ? outcome.offers[0] ?? null : null;
-      say(outcome.message === 'NO_ELIGIBLE_SOURCE' ? 'noSource' : outcome.message === 'OFFLINE' ? 'offline' : outcome.message === 'PLAYER_STUCK' ? 'playerStuck' : 'allFailed'); o.focus.focus('player-close');
+      say(outcome.message === 'NO_ELIGIBLE_SOURCE' ? (o.services.providers?.locked ? 'providersLocked' : 'noSource') : outcome.message === 'OFFLINE' ? 'offline' : outcome.message === 'PLAYER_STUCK' ? 'playerStuck' : 'allFailed'); o.focus.focus('player-close');
     }
     labels();
   }

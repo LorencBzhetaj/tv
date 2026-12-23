@@ -94,7 +94,7 @@ export async function startProviderControl(o: Startup, recovery?: {
 }): Promise<ProviderControl> {
   if (o.trust.allowTestSignature) return createProviderControl(o);
   const denied: ProviderControl = {
-    status:'rejected:RECOVERY_REQUIRED', sequence:null, scheme:null,
+    status:'rejected:RECOVERY_REQUIRED', sequence:null, scheme:null, locked:true,
     blocked:()=>'disabled', mediaAllowed:()=>new Set(), rows:()=>[],
     accept:async ()=>'rejected:RECOVERY_REQUIRED',
   };
