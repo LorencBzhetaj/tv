@@ -1,6 +1,6 @@
 // PC performance check of a built stage with its full catalog, in the real browser of tests/browser.mjs.
 //   node tests/app-perf.mjs <stage folder> [cpu slowdown, default 6]
-// The slowed-down PC finds regressions between two builds. Single runs vary (key P95 111 to 431 ms for the SAME build):
+// The slowed-down PC finds regressions between two builds. Single runs vary (key P95 111 to 338 ms for the SAME build):
 // alternate the two builds several times and compare the sum of the down keys. It is NOT a Samsung figure and cannot be converted to one.
 import path from 'node:path';
 import fs from 'node:fs';
