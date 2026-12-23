@@ -24,7 +24,11 @@ const go = async (b, screen) => { await b.run(`document.getElementById('frame-na
 /** Presses a button once it is there (a screen is drawn again after the player closes). */
 const click = async (b, id) => { await b.until(`!!document.getElementById(${JSON.stringify(id)})`); await b.run(`document.getElementById(${JSON.stringify(id)}).click()`); };
 const card = title => `[...document.querySelectorAll('button.card')].find(c => c.querySelector('.card-title')?.textContent === ${JSON.stringify(title)})`;
-const openTitle = async (b, screen, title) => { await go(b, screen); await b.until(`!!${card(title)}`); await b.run(`${card(title)}.click()`); await b.until(`document.querySelector('.details-title')?.textContent === ${JSON.stringify(title)}`); };
+/** Searches for a title: works with the small test catalog and with a full one, where Movies shows rows. */
+const find = async (b, words) => { await go(b, 'search'); await b.run(`(i => { i.value = ${JSON.stringify(words)}; i.dispatchEvent(new Event('input', { bubbles: true })); })(document.getElementById('search-input'))`); };
+const openTitle = async (b, title) => { await find(b, title.replace(' [Test]', '')); await b.until(`!!${card(title)}`); await b.run(`${card(title)}.click()`); await b.until(`document.querySelector('.details-title')?.textContent === ${JSON.stringify(title)}`); };
+/** A restricted session: search is closed and no screen shows the unrated test titles. */
+const closed = async b => { await go(b, 'search'); assert.equal(await b.run(`!!document.getElementById('search-input')`), false); for (const s of ['home', 'movies', 'series']) { await go(b, s); assert.doesNotMatch(await b.run(text), /LORI (Test|Track)/, s); } };
 const text = `document.getElementById('frame-content').innerText`;
 
 test('an app that cannot start fails this test: a broken script is noticed', { timeout: 30000 }, async () => {
@@ -65,25 +69,25 @@ test(`the application in ${browserName ?? 'a browser'} with its real IndexedDB`,
       await click(b, 'details-primary'); await b.until(playing); await b.until(`${status} === ''`); /* the picture moves about 3 s before playback counts as verified */ await click(b, 'player-close'); await b.until(`!(${playerOpen})`);
     });
     await step('a source that cannot play says so and offers another try, which works once the source does', async () => {
-      await openTitle(b, 'movies', 'LORI Test Clip'); // not played yet: Chrome keeps a video it has loaded, good or bad, for the life of the page
+      await openTitle(b, 'LORI Test Clip'); // not played yet: Chrome keeps a video it has loaded, good or bad, for the life of the page
       broken = true; await click(b, 'details-primary'); await b.until(`!document.getElementById('player-retry').hidden`); assert.match(await b.run(status), /No source could be played/); assert.equal(await b.run('document.activeElement.id'), 'player-retry');
       broken = false; await b.key('Enter'); await b.until(playing); await b.until(`${status} === ''`); assert.equal(await b.run(`document.getElementById('player-retry').hidden`), true); await click(b, 'player-close'); await b.until(`!(${playerOpen})`);
     });
     await step('series: an episode plays; at its end the next one is offered and plays', async () => {
-      await openTitle(b, 'series', 'LORI Test Series [Test]'); assert.match(await b.run(text), /S1 E3/); await click(b, 'pubep-1-1'); await b.until(playing);
+      await openTitle(b, 'LORI Test Series [Test]'); assert.match(await b.run(text), /S1 E3/); await click(b, 'pubep-1-1'); await b.until(playing);
       assert.match(await b.run(`document.getElementById('player-next').textContent`), /S1 E2/); await b.run(`document.querySelector('video').currentTime = 11.4`);
       await b.until(`/Up next: S1 E2/.test(${status})`, 6000); assert.equal(await b.run('document.activeElement.id'), 'player-next'); await b.until('window.__saver.at(-1) === 1');
       await b.key('Enter'); await b.until(playing); assert.match(await b.run(`document.getElementById('player-title').textContent`), /S1 E2$/); await click(b, 'player-close'); await b.until(`!(${playerOpen})`);
       seen.push(...(await b.run(dbKeys)).filter(k => k.startsWith('progress/')));
     });
     await step('favourites are kept; a second press does not open a title twice', async () => {
-      await go(b, 'movies'); await b.run(`(c => { c.click(); c.click(); })(${card('LORI Test Clip')})`); await b.until(`!!document.getElementById('details-favorite')`); await click(b, 'details-favorite'); await b.until(`document.getElementById('details-favorite').textContent.startsWith('Remove')`);
+      await find(b, 'LORI Test'); await b.until(`!!${card('LORI Test Clip')}`); await b.run(`(c => { c.click(); c.click(); })(${card('LORI Test Clip')})`); await b.until(`!!document.getElementById('details-favorite')`); await click(b, 'details-favorite'); await b.until(`document.getElementById('details-favorite').textContent.startsWith('Remove')`);
       await b.key('Escape'); await b.until(`!document.querySelector('.details')`); await go(b, 'favorites'); assert.equal(await b.run(`!!${card('LORI Test Clip')}`), true);
     });
     await step('a kids profile stays restricted through a reload: no sources, no unrated titles', async () => {
       await go(b, 'profiles'); await b.run(`(i => { i.value = 'Kid'; i.dispatchEvent(new Event('input')); })(document.getElementById('profile-name'))`); await click(b, 'profile-kids'); await click(b, 'profile-add'); await b.until(`!!document.getElementById('profile-1')`); await sleep(200);
       await click(b, 'profile-1'); await b.until(`${dbGet('profiles:active')}.then(x => !!x && x !== 'default')`); await b.goto(site.url); await b.until(READY); await sleep(300);
-      await go(b, 'movies'); assert.equal(await b.run(`document.querySelectorAll('button.card').length`), 0); await go(b, 'favorites'); assert.equal(await b.run(`document.querySelectorAll('button.card').length`), 0, 'lists are per profile');
+      await closed(b); await go(b, 'favorites'); assert.equal(await b.run(`document.querySelectorAll('button.card').length`), 0, 'lists are per profile');
       await go(b, 'settings'); assert.equal(await b.run(`!!document.getElementById('settings-sources')`), false);
       await go(b, 'profiles'); await click(b, 'profile-0'); await b.until(`${dbGet('profiles:active')}.then(x => x === 'default')`);
     });
@@ -96,8 +100,8 @@ test(`the application in ${browserName ?? 'a browser'} with its real IndexedDB`,
       assert.equal((await b.run(dbGet('providers/registry/floor'))).hash, rec.hash); await go(b, 'settings'); assert.equal(await b.run(`!!document.getElementById('providers-locked')`), false);
     });
     await step('a damaged profile list starts restricted, deletes nothing and recovers', async () => {
-      const list = await b.run(dbGet('profiles:list')); await b.run(dbPut('profiles:list', 'damaged')); await startApp(b, site.url); await go(b, 'movies'); assert.equal(await b.run(`document.querySelectorAll('button.card').length`), 0); assert.match(await b.run(text), /restricted mode/i);
-      assert.equal(await b.run(dbGet('profiles:list')), 'damaged', 'left as found'); await b.run(dbPut('profiles:list', list)); await startApp(b, site.url); await go(b, 'movies'); assert.ok(await b.run(`document.querySelectorAll('button.card').length`) >= 2);
+      const list = await b.run(dbGet('profiles:list')); await b.run(dbPut('profiles:list', 'damaged')); await startApp(b, site.url); assert.match(await b.run(text), /restricted mode/i); await closed(b);
+      assert.equal(await b.run(dbGet('profiles:list')), 'damaged', 'left as found'); await b.run(dbPut('profiles:list', list)); await startApp(b, site.url); await find(b, 'LORI Test'); await b.until(`!!${card('LORI Test Clip')}`);
     });
     await step('no script error and no outside address in the whole run', async () => { assert.deepEqual(b.problems, []); assert.deepEqual(b.requests.filter(u => !u.startsWith(site.url) && !/^(data|blob|about):/.test(u)), []); });
   } finally { await b.close(); site.close(); fs.rmSync(b.profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
