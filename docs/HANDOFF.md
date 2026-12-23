@@ -1,6 +1,8 @@
 # LORI TV — Agent handoff
 
-Latest [B4 isolated benchmark and B6 continuation](B4-BENCHMARK-LOCAL.md) through 0f60ad2 — READY_FOR_REVIEW locally. Full suite 755/755 plus one additional rotation test in 35/35 targeted. Samsung signing and hardware blocked, real Jellyfin pending image approval. B7 local handoff hardening and B8 unsent draft only.
+Latest [stabilization, unsigned candidate, recovery steps and first TV session](STABILIZATION-2026-12-23.md), code at 5d6e59c. Local only: nothing signed, installed or pushed. Run tests in a clone: `scripts/test.mjs` replaces `Build/dev`.
+
+Previous record. Latest [B4 isolated benchmark and B6 continuation](B4-BENCHMARK-LOCAL.md) through 0f60ad2 — READY_FOR_REVIEW locally. Full suite 755/755 plus one additional rotation test in 35/35 targeted. Samsung signing and hardware blocked, real Jellyfin pending image approval. B7 local handoff hardening and B8 unsent draft only.
 
 Previous record. Latest [B6 protocol evidence](B6-LOCAL-PROTOCOL.md) through 45fbe4e — local READY_FOR_REVIEW, 748/748 PC. B4 BLOCKED by SDB application control, independent trust, device authorization and data-safe update gates. Preserve outFinal/dev. No TV or external provider activation.
 
