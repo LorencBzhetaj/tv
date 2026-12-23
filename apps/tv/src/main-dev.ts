@@ -22,7 +22,8 @@ import { browserNetwork } from './net/backoff';
 import { createMediaPreflight } from './net/media-preflight';
 import { fetchSidecar } from './player/sidecar-subtitles';
 import { S1_POLICY } from './player/config';
-import { IndexedDbStore, MemoryStore, type KeyValueStore } from './storage/kv';
+import { openStorage, unreadableStore } from './storage/startup';
+import { translate } from './locales';
 import { createStores } from './storage/stores';
 import { createHandoff, tizenAppCatalog } from './home/handoff';
 import { createAppsService } from './home/apps-service';
@@ -37,7 +38,7 @@ import { sportsFixture } from './sports/sports-fixture';
 import { watchFixture } from './content/watch-fixture';
 import { loadGuides } from './live/live-loader';
 import { createSourceRegistry } from './sources/source-registry';
-import { createProfileService } from './profiles/profile-service';
+import { createProfileService, guardActions, RestrictedError } from './profiles/profile-service';
 import { selectCredentialStore } from './storage/credentials';
 import { readPreferences } from './preferences';
 import { mountRelayBridge } from './remote/relay-dom';
@@ -86,12 +87,6 @@ const APPROVED_API_ORIGINS = new Set<string>(JSON.parse(__LORI_API_ORIGINS__) as
 declare const __LORI_PROVIDER_FIXTURES__: string;
 const PROVIDER_FIXTURES = JSON.parse(__LORI_PROVIDER_FIXTURES__) as ProviderFixtures | null;
 
-async function probe(kv: KeyValueStore): Promise<boolean> {
-  const timeout = new Promise<false>(resolve => setTimeout(() => resolve(false), 2000));
-  const check = (async () => { await kv.put('probe', 1); return (await kv.get('probe')) === 1; })().catch(() => false);
-  return Promise.race([check, timeout]);
-}
-
 async function start(): Promise<void> {
   const bootStatus = document.getElementById('boot-status'), host = document.getElementById('app');
   if (!bootStatus || !host) throw new Error('Required boot elements are missing.');
@@ -100,11 +95,13 @@ async function start(): Promise<void> {
   // B5: the catalog index is a package file, read while the rest starts; details and seasons are read when opened.
   const readPackaged = __LORI_PACKAGED_CATALOG__ ? packagedReader(p => fetch(p, { credentials: 'omit', redirect: 'error' })) : null;
   const indexText = readPackaged ? readPackaged('index.json').catch(() => null) : Promise.resolve(null);
-  let kv: KeyValueStore = new MemoryStore();
-  try { const idb = new IndexedDbStore(window.indexedDB); if (await probe(idb)) kv = idb; } catch { /* Memory fallback; the footer says so. */ }
+  // Nothing is mounted until the saved data answered. When it does not, the session is restricted (unknown is never "adult")
+  // and the provider registry is treated as unreadable, so a revoked provider cannot return through an empty store.
+  const saved = await openStorage({ factory: window.indexedDB, onSlow: () => { bootStatus.textContent = translate(readPreferences(storage).locale, 'storageSlow'); } });
+  const kv = saved.kv, unread = saved.state === 'unavailable';
 
   // 3B: the signed provider registry is applied before any source, add-on or catalog file. It only narrows this package's origins.
-  const providers = await startProviderControl({ kv, trust: { allowTestSignature: true, anchors: new Map(), sha256: sha256Text }, nowMs: () => Date.now(), build: { apiOrigins: APPROVED_API_ORIGINS, mediaOrigins: BUILD_MEDIA_ORIGINS } });
+  const providers = await startProviderControl({ kv: unread ? unreadableStore : kv, trust: { allowTestSignature: true, anchors: new Map(), sha256: sha256Text }, nowMs: () => Date.now(), build: { apiOrigins: APPROVED_API_ORIGINS, mediaOrigins: BUILD_MEDIA_ORIGINS } });
   const registryStatus = await providers.accept(JSON.parse(__LORI_BUNDLED_REGISTRY__) as Record<string, string> | null);
   if (registryStatus.startsWith('rejected')) console.warn('Provider registry not applied:', registryStatus);
   const APPROVED_MEDIA_ORIGINS: ReadonlySet<string> = providers.mediaAllowed(BUILD_MEDIA_ORIGINS);
@@ -161,8 +158,8 @@ async function start(): Promise<void> {
   // Verified, anti-rollback against the last accepted sequence, joined with TV-held streams; any failure keeps the fixture channels.
   const held = new Map(fixture.channels.map(c => [c.id, c.url]));
   const lineup = await applyLineup(JSON.parse(__LORI_BUNDLED_LINEUP__) as Record<string, string> | null, { allowTestSignature: true, anchors: new Map(), sha256: sha256Text },
-    { nowMs: Date.now(), lastSequence: (await kv.get<number>('lineup/sequence')) ?? null, current: fixture.channels, stream: c => (c.sourceId === 'synthetic' ? held.get(c.id) ?? null : null) });
-  if (lineup.status === 'applied' && lineup.sequence !== null) await kv.put('lineup/sequence', lineup.sequence); else if (lineup.status !== 'none') console.warn('Lineup not applied:', lineup.status);
+    { nowMs: Date.now(), lastSequence: (await kv.get<number>('lineup/sequence').catch(() => undefined)) ?? null, current: fixture.channels, stream: c => (c.sourceId === 'synthetic' ? held.get(c.id) ?? null : null) });
+  if (lineup.status === 'applied' && lineup.sequence !== null) await kv.put('lineup/sequence', lineup.sequence).catch(() => undefined); else if (lineup.status !== 'none') console.warn('Lineup not applied:', lineup.status);
   const baseLive = { channels: lineup.channels, guides, playable: (url: string) => mediaOriginApproved(url, mediaApproved), ...(lineup.manual ? { merge: { manual: lineup.manual } } : {}) };
   const live = createLiveService({ ...baseLive, origin: 'synthetic' });
   /** W4: the owner's channels and guides join the lineup; a stream outside this package's media origins is listed but not playable. */
@@ -176,13 +173,18 @@ async function start(): Promise<void> {
   // (connect-src 'none', no internet privilege). Credentials go to KeyManager (S1 H9; keymanager privilege
   // approved for the dev identity 2026-12-03); session memory if it is unavailable.
   const credentials = selectCredentialStore({ widgetData: false, keyManager: true }, window as never);
-  const sources = createSourceRegistry({ kv, credentials, networkAllowed: () => APPROVED_API_ORIGINS.size > 0 || !!PROVIDER_FIXTURES, allowPrivateHttp: () => false, now: () => new Date().toISOString() });
+  const sourceRegistry = createSourceRegistry({ kv, credentials, networkAllowed: () => APPROVED_API_ORIGINS.size > 0 || !!PROVIDER_FIXTURES, allowPrivateHttp: () => false, now: () => new Date().toISOString() });
   // M7 profiles and parental PIN (ADR-006, accepted 2026-12-03): every store follows the active profile.
   // Salt and ids come only from Web Crypto; without it these calls throw and the action fails closed.
-  const profiles = await createProfileService({ kv, sha256: sha256Text, now: () => Date.now(), randomId: () => secureHex(5), randomSalt: () => secureHex(16) });
+  const profiles = await createProfileService({ kv, sha256: sha256Text, now: () => Date.now(), randomId: () => secureHex(5), randomSalt: () => secureHex(16), trusted: !unread });
+  // Parental control sits inside the actions: a kids (or unknown) session cannot add, change, approve, connect or remove a
+  // source or add-on, nor open another app, whichever screen, remote or link asks.
+  const restricted = () => profiles.restricted();
+  const sources = guardActions(sourceRegistry, restricted, ['addM3u', 'addXtream', 'addJellyfin', 'setSecret', 'setEnabled', 'remove'],
+    a => (a === 'addM3u' || a === 'addXtream' || a === 'addJellyfin' ? Promise.resolve({ ok: false, error: 'RESTRICTED' }) : Promise.reject(new RestrictedError())));
   // E6 LORI Home apps: installed-app list and explicit launch (application.info/launch, dev identity).
-  const appPort = tizenAppCatalog(window as never), handoff = createHandoff(appPort);
-  const apps = appPort ? createAppsService({ port: appPort, kv, selfId: 'LoriDv0001.LORITVDev', profileId: () => profiles.activeId() }) : null;
+  const appPort = tizenAppCatalog(window as never), handoff = guardActions(createHandoff(appPort), restricted, ['open', 'openByName', 'trailer', 'openMirroring'], () => Promise.resolve({ ok: false, reason: 'RESTRICTED' }));
+  const apps = appPort ? guardActions(createAppsService({ port: appPort, kv, selfId: 'LoriDv0001.LORITVDev', profileId: () => profiles.activeId() }), restricted, ['launch'], () => Promise.resolve({ ok: false, reason: 'RESTRICTED' })) : null;
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { apps?.refresh(); handoff.refresh(); } });
   { const wf = watchFixture(); if (wf) parts.push(wf); } // labelled Where to Watch test data (Dev only)
   const titleLinks = createTitleLinkStore(kv);
@@ -244,7 +246,7 @@ async function start(): Promise<void> {
   const addonTransport: AddonTransport = { get: (u, l) => (fixtures && fixtures.origins.has(new URL(u).origin) ? fixtures.addon.get(u, l) : realAddons ? realAddons.get(u, l) : refuse()) };
   const sourceOrigins = new Set([...APPROVED_API_ORIGINS, ...(fixtures?.origins ?? [])]);
   const sourcesOn = (__LORI_NETWORKED__ && APPROVED_API_ORIGINS.size > 0) || !!fixtures;
-  const connector = sourcesOn ? createSourceConnector({ registry: sources, credentials, kv, http: sourceHttp, catalog,
+  const connector = sourcesOn ? createSourceConnector({ registry: sourceRegistry, credentials, kv, http: sourceHttp, catalog,
     buildOrigins: sourceOrigins, registryBlocks, mediaOrigins: APPROVED_MEDIA_ORIGINS, allowPrivateHttp: () => false, nowMs: () => Date.now(), randomId: () => secureHex(16), onLive: feeds => { services.live = liveWith(feeds); } }) : null;
   // W6: user add-ons, registered in the provider engine; off unless the signed control and the owner's switch allow them.
   const addons = sourcesOn ? createUserAddons({ kv, credentials, engine: providerEngine, transport: addonTransport,
@@ -252,8 +254,10 @@ async function start(): Promise<void> {
   player.userSource = id => connector?.userSource(id) ?? addons?.userSource(id) ?? null;
   player.credentialAvailable = ref => connector?.credentialAvailable(ref) ?? false;
   player.userAddonsAllowed = () => addons?.allowed() ?? false;
-  const services: AppServices = { build: 'dev', online: __LORI_NETWORKED__, live, lineup: { status: lineup.status, sequence: lineup.sequence, channels: lineup.status === 'applied' ? lineup.channels.length : 0, scheme: lineup.scheme }, sports: () => sportsFixture(Date.now()), sources, profiles, apps, handoff, catalog, feed: combineFeeds(packagedFeed, remoteFeed), imageOrigin: __LORI_CATALOG_SERVICE__?.origin ?? null, providers, stores: createStores(kv), recent: createRecentSearches(kv), persistent: kv.kind === 'indexeddb', mediaApproved,
-    titleLinks, connector, addons, findSources, canDiscover, subtitles, ...(fixtures ? { fixtureNotice: fixtures.notice } : {}), profileId: () => profiles.activeId(), now: () => new Date().toISOString() };
+  const services: AppServices = { build: 'dev', online: __LORI_NETWORKED__, live, lineup: { status: lineup.status, sequence: lineup.sequence, channels: lineup.status === 'applied' ? lineup.channels.length : 0, scheme: lineup.scheme }, sports: () => sportsFixture(Date.now()), sources, profiles, apps, handoff, restart: () => window.location.reload(), catalog, feed: combineFeeds(packagedFeed, remoteFeed), imageOrigin: __LORI_CATALOG_SERVICE__?.origin ?? null, providers, stores: createStores(kv), recent: createRecentSearches(kv), persistent: saved.state === 'persistent' && saved.writable, mediaApproved,
+    titleLinks,
+    connector: connector && guardActions(connector, restricted, ['approve', 'revoke', 'test', 'connect', 'disconnect', 'jellyfinSignIn', 'signOut', 'setGuideOffset']),
+    addons: addons && guardActions(addons, restricted, ['setSwitch', 'add', 'approve', 'setEnabled', 'remove', 'connect']), findSources, canDiscover, subtitles, ...(fixtures ? { fixtureNotice: fixtures.notice } : {}), profileId: () => profiles.activeId(), now: () => new Date().toISOString() };
   mountFrame(host, services, { storage, player, optionalKeys: ['ChannelUp', 'ChannelDown', 'MediaPlayPause', 'MediaPlay', 'MediaPause', ...(__LORI_REMOTE_RELAY__ ? ['ColorF2Yellow'] : [])], expose: api => { frameApi = api; (bench as { buildAll?: () => void }).buildAll = () => api.buildAll(); } });
   // LORI Remote (dev flag only). The network gate stays closed (connect-src 'none') until DEC-24.
   if (__LORI_REMOTE_RELAY__) {
@@ -264,7 +268,7 @@ async function start(): Promise<void> {
       load: async () => { const raw = await credentials.get(RELAY_HANDLE).catch(() => null); try { return raw ? JSON.parse(raw) as RelaySaved : null; } catch { return null; } },
       save: async (v: RelaySaved | null) => { if (v) await credentials.put(RELAY_HANDLE, JSON.stringify(v)); else await credentials.remove(RELAY_HANDLE).catch(() => undefined); },
     };
-    if (frameEl) mountRelayBridge({ frame: frameEl, catalog, origin: __LORI_REMOTE_RELAY__, locale: () => readPreferences(storage).locale, restricted: async () => !!(await profiles.active()).kids,
+    if (frameEl) mountRelayBridge({ frame: frameEl, catalog, origin: __LORI_REMOTE_RELAY__, locale: () => readPreferences(storage).locale, restricted: async () => profiles.restricted(),
       app: () => frameApi, sources: { addM3u: (n, u) => sources.addM3u(n, u), addXtream: (n, sv, us, pw) => sources.addXtream(n, sv, us, pw) }, persist });
   }
   bench.readyMs = Math.round(performance.now());

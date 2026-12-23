@@ -92,6 +92,8 @@ export interface AppServices {
   handoff?: Handoff | null;
   /** Profiles and parental PIN (M7, ADR-006). */
   profiles?: ProfileService | null;
+  /** Starts the app again (offered when the saved profiles could not be opened). */
+  restart?: () => void;
   /** Installed apps launcher (E6 LORI Home). Null without the application API. */
   apps?: AppsService | null;
   /** Catalog service origin whose image proxy may be shown besides package artwork. Absent: package artwork only. */
@@ -145,6 +147,10 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   /** "All titles" grows by pages (B4): the screen stays bounded whatever the catalog size; filters and search reach the rest. */
   const gridShown: Record<'movies' | 'series', number> = { movies: GRID_PAGE, series: GRID_PAGE };
   const t = (key: MessageKey) => translate(f.locale(), key);
+  /** Parental control: asked again at every action, never remembered from a render. Fails closed (profile-service.ts). */
+  const restricted = () => !!s.profiles?.restricted();
+  const allows = (k: WorkKey) => !s.profiles || s.profiles.allows(k, x => s.catalog.certification(x));
+  const refused = (): boolean => { if (!restricted()) return false; f.status(t('restricted')); return true; };
   const navOf = (x: Screen): NavScreen => (x === 'details' ? (f.navigation.current.state.from as NavScreen | undefined) ?? 'home' : x === 'sources' ? 'settings' : x);
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const btn = (id: string, text: string, cls = '') => { const b = el('button', cls, text); b.type = 'button'; b.id = id; return b; };
@@ -249,6 +255,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   let finding: AbortController | undefined;
   async function findAndPlay(entry: CatalogEntry, key: WorkKey, title: string, startMs: number): Promise<void> {
     if (!s.findSources) return;
+    if (!allows(entry.workKey)) { f.status(t('restricted')); return; }
     finding?.abort();
     const request = finding = new AbortController();
     f.status(t('findingSource'));
@@ -261,7 +268,8 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   async function render(preferred?: string | null, keepScroll = false): Promise<void> {
     finding?.abort();
     const mine = ++seq, profile = s.profileId();
-    const [progress, watchlist, pinned] = await Promise.all([s.stores.progress.all(profile), s.stores.watchlist.all(profile), s.stores.quickSwitch ? s.stores.quickSwitch.get(profile) : Promise.resolve([] as string[])]);
+    // A failing list is shown as empty: a render that stopped here would leave the previous screen, perhaps another profile's, in place.
+    const [progress, watchlist, pinned] = await Promise.all([s.stores.progress.all(profile).catch(() => []), s.stores.watchlist.all(profile).catch(() => []), s.stores.quickSwitch ? s.stores.quickSwitch.get(profile).catch(() => []) : Promise.resolve([] as string[])]);
     quick = pinned;
     if (mine !== seq) return;
     const top = f.main.scrollTop;
@@ -270,12 +278,11 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     f.showing(screen, navOf(screen));
     let rows: string[][] = [], initial: string | null = null;
     pending = []; shownRows = [];
-    const active = s.profiles ? await s.profiles.active() : null, kids = !!active?.kids;
-    if (mine !== seq) return;
+    const active = s.profiles ? s.profiles.current() : null, kids = restricted();
     // Kids profiles fail closed (T05-01): only titles with an explicit kids-safe certification. The
     // catalog has no certification data yet, so a kids profile shows nothing rather than guessing.
     const entries = kids ? s.catalog.entries.filter(e => kidsVisible(e, k => s.catalog.certification(k))) : s.catalog.entries;
-    if (kids && screen !== 'profiles' && screen !== 'settings' && screen !== 'sources') f.container.append(el('p', 'muted kids-note', format(f.locale(), 'kidsActive', active!.name)));
+    if (kids && screen !== 'profiles' && screen !== 'settings' && screen !== 'sources') f.container.append(el('p', 'muted kids-note', active!.name ? format(f.locale(), 'kidsActive', active!.name) : t('profilesUnread')));
     if (screen === 'home') {
       const known = s.catalog.episodes, episodes = [...known, ...episodesFromProgress(progress, known)];
       const model = homeModel(entries, { continueWatching: continueWatching(progress, episodes, s.now()), progress, watchlist, episodes, ...(s.findSources && s.canDiscover ? { canFind: s.canDiscover } : {}) });
@@ -363,7 +370,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       while (pending.length && (rows.length < FIRST_ROWS || (preferred && !document.getElementById(preferred)))) rows.push(...pending.shift()!());
       initial = rows[1]?.[0] ?? null;
     } else if (screen === 'watchlist') {
-      const list = watchlist.flatMap(w => { const e = s.catalog.get(w.workKey); return e ? [plain(e)] : []; });
+      const list = watchlist.flatMap(w => { const e = s.catalog.get(w.workKey); return e && (!kids || allows(e.workKey)) ? [plain(e)] : []; });
       if (!list.length) f.container.append(el('p', 'empty', t('emptyWatchlist')));
       rows = grid(list, 'grid-watchlist');
     } else if (screen === 'apps') {
@@ -383,17 +390,18 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
         b.addEventListener('click', () => { sub.next(); void render('settings-subtitles', true); });
         sec.append(el('h3', '', t('subtitleLanguages')), el('p', 'muted', t('subtitleLanguagesCopy')), b); f.container.append(sec); rows = [...rows, [b.id]];
       }
-      if (s.sources) { const b = btn('settings-sources', t('manageSources')); b.addEventListener('click', () => { void go('sources'); }); f.container.append(b); rows = [['settings-sources'], ...rows]; }
+      if (s.sources && !kids) { const b = btn('settings-sources', t('manageSources')); b.addEventListener('click', () => { void go('sources'); }); f.container.append(b); rows = [['settings-sources'], ...rows]; }
       if (!kids) {
         // Phone mirroring (explicit mode): guidance plus Samsung's own receiver; LORI never captures the phone.
         const m = el('section', 'mirroring'); m.append(el('h3', '', t('mirrorTitle')), el('p', 'muted', t('mirrorAndroid')), el('p', 'muted', t('mirrorIphone')), el('p', 'muted', t('mirrorPrivacy')));
         f.container.append(m);
-        if (s.handoff) { const h = s.handoff, b = btn('settings-mirror', t('mirrorOpen')); b.addEventListener('click', async () => { const r = await h.openMirroring(); f.status(r.ok ? t('mirrorOpened') : t('mirrorUnavailable')); }); m.append(b); const i = rows[0]?.[0] === 'settings-sources' ? 1 : 0; rows = [...rows.slice(0, i), ['settings-mirror'], ...rows.slice(i)]; }
+        if (s.handoff) { const h = s.handoff, b = btn('settings-mirror', t('mirrorOpen')); b.addEventListener('click', async () => { if (refused()) return; const r = await h.openMirroring(); f.status(r.ok ? t('mirrorOpened') : t('mirrorUnavailable')); }); m.append(b); const i = rows[0]?.[0] === 'settings-sources' ? 1 : 0; rows = [...rows.slice(0, i), ['settings-mirror'], ...rows.slice(i)]; }
       }
-    } else if (screen === 'sources' && s.sources) rows = await renderSources(s.sources, mine);
+    } else if (screen === 'sources' && s.sources) { if (kids) f.container.append(el('p', 'empty', t('restricted'))); else rows = await renderSources(s.sources, mine); }
     else if (screen === 'details' && detailsKey) {
       const entry = s.catalog.get(detailsKey);
-      if (entry) ({ rows, initial } = await renderDetails(entry, progress, watchlist.some(w => w.workKey === detailsKey)));
+      if (entry && !allows(entry.workKey)) f.container.append(el('p', 'empty', t('restricted')));
+      else if (entry) ({ rows, initial } = await renderDetails(entry, progress, watchlist.some(w => w.workKey === detailsKey)));
     }
     if (mine !== seq) return;
     const { scope, start } = graph(rows, initial);
@@ -405,6 +413,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     if (live.origin === 'synthetic') f.container.append(el('p', 'muted live-note', t('liveSynthetic')));
   }
   function watchChannel(live: LiveService, id: string) {
+    if (refused()) return;
     const c = live.get(id);
     if (!c?.playable) { f.status(t('channelUnavailable')); return; }
     f.playLive(id);
@@ -427,7 +436,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       if (tile.active) head.append(el('span', 'mw-badge', t('mwWatching')));
       b.append(head, el('span', 'mw-now', tile.playable ? (tile.now ? `${t('nowLabel')}: ${tile.now.title}` : t('noGuide')) : t('unavailable')));
       if (tile.next) b.append(el('span', 'mw-next', `${t('nextLabel')}: ${tile.next.title} · ${hhmm(tile.next.startMs)}`));
-      b.addEventListener('click', () => { if (!tile.playable) { f.status(t('channelUnavailable')); return; } f.playLive(tile.id, ring); });
+      b.addEventListener('click', () => { if (refused()) return; if (!tile.playable) { f.status(t('channelUnavailable')); return; } f.playLive(tile.id, ring); });
       row.append(b); ids.push(id);
     });
     f.container.append(row, el('p', 'muted mw-note', t('mwOneStream')));
@@ -527,7 +536,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   const sportsState: { tab: SportsTab; sport: string | null } = { tab: 'live', sport: null };
   const connectKey: Record<ConnectStatus, MessageKey> = { disabled: 'srcDisabled', 'credential-missing': 'srcCredentialMissing', 'not-in-build': 'srcNotInBuild', 'needs-approval': 'srcNeedsApproval', 'needs-sign-in': 'srcNeedsSignIn', ready: 'srcReady', connected: 'srcConnected', failed: 'srcFailed', 'blocked-by-registry': 'srcRegistryBlocked' };
   const statusKey: Record<SourceStatus, MessageKey> = { 'waiting-network': 'srcWaitingNetwork', disabled: 'srcDisabled', 'credential-missing': 'srcCredentialMissing', ready: 'srcReady' };
-  const errorKey = (e: AddError): MessageKey => ({ NAME: 'srcErrName', URL_INVALID: 'srcErrUrl', HTTPS_REQUIRED: 'srcErrSecure', CREDENTIALS_IN_URL: 'srcErrUserinfo', PATH_NOT_ALLOWED: 'srcErrServer', QUERY_NOT_ALLOWED: 'srcErrServer', CREDENTIAL_CHARSET: 'srcErrCharset', LIMIT: 'srcErrLimit', DUPLICATE: 'srcErrDuplicate' } as const)[e];
+  const errorKey = (e: AddError): MessageKey => ({ NAME: 'srcErrName', URL_INVALID: 'srcErrUrl', HTTPS_REQUIRED: 'srcErrSecure', CREDENTIALS_IN_URL: 'srcErrUserinfo', PATH_NOT_ALLOWED: 'srcErrServer', QUERY_NOT_ALLOWED: 'srcErrServer', CREDENTIAL_CHARSET: 'srcErrCharset', LIMIT: 'srcErrLimit', DUPLICATE: 'srcErrDuplicate', RESTRICTED: 'restricted' } as const)[e];
   const shown = (d: string) => { try { return decodeURI(d); } catch { return d; } };
   /** Samsung IME: Done/Cancel leave the field so the remote keeps working (S1 K1-1). */
   function field(id: string, label: string, type = 'text') {
@@ -679,16 +688,24 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     if (c.reason === 'WRONG') return format(f.locale(), 'pinWrong', c.left ?? 0);
     if (c.reason === 'LOCKED') return format(f.locale(), 'pinLocked', Math.max(1, Math.ceil((c.retryAfterMs ?? 60000) / 60000)));
     if (c.reason === 'INVALID') return t('pinInvalid');
+    if (c.reason === 'RESTRICTED') return t('restricted');
     return t('pinNotSet');
   };
+  const refusal = (r: GateResult): string => (r === 'UNKNOWN' ? t('profileUnknown') : r === 'RESTRICTED' ? t('restricted') : r === 'STORAGE' ? t('profilesUnread') : pinMessage(r) ?? '');
   async function guarded(label: string, run: (pin?: string) => Promise<GateResult>, done: () => Promise<void>) {
     const r = await run();
     if (r === 'PIN_REQUIRED') { gate = { label, run: pin => run(pin), done }; await render('pin-gate-input', true); return; }
     if (r === 'ok') { await done(); return; }
-    f.status(r === 'UNKNOWN' ? t('profileUnknown') : pinMessage(r) ?? '');
+    f.status(refusal(r));
   }
   async function renderProfiles(p: ProfileService, active: Profile, mine: number): Promise<string[][]> {
-    const list = await p.list(); if (mine !== seq) return [];
+    if (!p.known()) {
+      // The saved profiles could not be read: say so and offer the two ways on. Nothing is reset or guessed here.
+      const again = btn('profiles-retry', t('retry'), 'primary');
+      again.addEventListener('click', async () => { f.status(t('preparingProfiles')); if (await p.retry()) { f.profileChanged(); await go('home'); } else if (s.restart) s.restart(); else f.status(t('profilesUnread')); });
+      f.container.append(el('p', 'empty', t('profilesUnread')), again); return [[again.id]];
+    }
+    const list = await p.list().catch(() => [active]); if (mine !== seq) return [];
     const rows: string[][] = [];
     if (gate) {
       const g = gate, sec = el('section', 'source-form pin-gate'), input = field('pin-gate-input', t('pinEnter'), 'password');
@@ -697,7 +714,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       ok.addEventListener('click', async () => {
         const r = await g.run(input.input.value); input.input.value = '';
         if (r === 'ok') { gate = null; await g.done(); return; }
-        f.status(pinMessage(r) ?? t('profileUnknown'));
+        f.status(refusal(r));
       });
       cancel.addEventListener('click', async () => { gate = null; await render('profile-0', true); });
       sec.append(el('h3', '', g.label), input.wrap, ok, cancel); f.container.append(sec);
@@ -712,13 +729,14 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       if (x.kids) b.append(el('span', 'badge', t('kids')));
       b.setAttribute('aria-pressed', String(x.id === active.id));
       b.addEventListener('click', () => guarded(format(f.locale(), 'pinToSwitch', x.name), pin => p.switchTo(x.id, pin), async () => {
+        query = ''; browse.movies = { ...NO_FILTER }; browse.series = { ...NO_FILTER }; clear(f.container); // Nothing of the previous profile stays on screen.
         f.profileChanged(); await go('home'); f.status(format(f.locale(), 'profileSwitched', x.name));
       }));
       row.append(b); ids.push(b.id);
     });
     f.container.append(row); rows.push(ids);
     const others = list.filter(x => x.id !== 'default' && x.id !== active.id);
-    if (others.length && !active.kids) {
+    if (others.length && !restricted()) {
       const rm = el('div', 'chips'), rmIds: string[] = [];
       others.forEach((x, i) => {
         const b = btn(`profile-remove-${i}`, pendingRemove === x.id ? t('srcConfirmRemove') : format(f.locale(), 'removeProfile', x.name), 'chip');
@@ -731,7 +749,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       });
       f.container.append(rm); rows.push(rmIds);
     }
-    if (active.kids) return rows; // Kids profiles cannot add profiles or change the PIN.
+    if (restricted()) return rows; // Kids profiles cannot add profiles or change the PIN.
     if (list.length < PROFILE_LIMITS.max) {
       const sec = el('section', 'source-form'), name = field('profile-name', t('srcName'));
       let kidsOn = false;
@@ -740,7 +758,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       const add = btn('profile-add', t('addProfile'), 'primary');
       add.addEventListener('click', async () => {
         const r = await p.create(name.input.value, kidsOn);
-        if ('error' in r) { f.status(t(r.error === 'NAME' ? 'srcErrName' : 'profileLimit')); return; }
+        if ('error' in r) { f.status(t(r.error === 'NAME' ? 'srcErrName' : r.error === 'RESTRICTED' ? 'restricted' : 'profileLimit')); return; }
         await render('profile-0', true); f.status(format(f.locale(), 'profileAdded', r.name));
       });
       sec.append(el('h3', '', t('addProfile')), name.wrap, kidsBtn, add); f.container.append(sec);
@@ -789,9 +807,10 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     const coming = upcomingDate(x, s.now()); if (coming) body.append(el('p', 'meta', format(f.locale(), 'comingOn', coming)));
     const news = e.kind === 'series' ? episodeNews(x, s.now()) : null;
     if (news) body.append(el('p', 'meta news', news.kind === 'new' ? format(f.locale(), 'newEpisode', news.season, news.number) : format(f.locale(), 'nextEpisode', news.season, news.number, news.date)));
+    const kids = restricted();
     const action = primaryAction(e, { locale: f.locale(), progress, episodes: s.catalog.episodes });
     const actions = el('div', 'actions'), row: string[] = [];
-    if (action.kind === 'unavailable') body.append(el('p', 'availability', action.label));
+    if (action.kind === 'unavailable' || (kids && action.kind !== 'play')) body.append(el('p', 'availability', action.kind === 'unavailable' ? action.label : t('kidsNoApps')));
     else {
       const p = btn('details-primary', action.label, 'primary');
       // A series primary action plays an episode: the player title carries its tag, as the episode rows do.
@@ -814,7 +833,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     });
     actions.append(w); row.push(w.id);
     const trailer = x?.trailers[0];
-    if (trailer && s.handoff) {
+    if (trailer && s.handoff && !kids) { // Other apps are closed to kids profiles.
       const b = btn('details-trailer', t('trailer'));
       b.addEventListener('click', async () => {
         const r = await s.handoff!.trailer(trailer.key);
@@ -833,7 +852,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     const sources = sourcesPanel(e, candidates.map((c, i) => ({ stableSourceId: c.stableSourceId, label: c.name, quality: c.qualityLabel, lane: c.lane === 'user' ? 'user' as const : 'catalog' as const, lastFailureClass: health[i]?.lastFailureClass ?? null })));
     if (sources.length) { const b = btn('details-sources', `${t('sources')} (${sources.length})`); b.addEventListener('click', () => openSources(sources)); actions.append(b); row.push(b.id); }
     // W2: a source linked by title and year can be separated again; the decision is stored and survives refreshes.
-    if (s.titleLinks) s.catalog.linkedTo(e.workKey).slice(0, 4).forEach((l, i) => {
+    if (s.titleLinks && !kids) s.catalog.linkedTo(e.workKey).slice(0, 4).forEach((l, i) => {
       const b = btn(`details-split-${i}`, format(f.locale(), 'notSameTitle', l.title || l.workKey), 'quiet');
       b.addEventListener('click', async () => {
         try { s.catalog.setLinks(await s.titleLinks!.split(l.workKey, e.workKey)); f.status(format(f.locale(), 'titleSplit', l.title || l.workKey)); void render('details-primary', true); }
@@ -854,6 +873,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
         if (seen.has(label)) return; seen.add(label);
         const b = btn(`wtw-${i}`, label, 'chip');
         b.addEventListener('click', async () => {
+          if (refused()) return;
           if (!s.handoff) { f.status(t('trailerFromHome')); return; }
           const r = await s.handoff.openByName(o.provider);
           f.status(r.ok ? format(f.locale(), 'wtwOpening', o.provider) : r.reason === 'NOT_INSTALLED' ? format(f.locale(), 'wtwNotInstalled', o.provider) : t('trailerFromHome'));
@@ -872,7 +892,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
         }).catch(() => {});
       }
     }
-    const mates = collectionMates(e.workKey, x, s.catalog.discovery, k => !!s.catalog.get(k));
+    const mates = collectionMates(e.workKey, x, s.catalog.discovery, k => !!s.catalog.get(k) && allows(k));
     if (mates.length && x?.collection) rows.push(rail(format(f.locale(), 'partOf', x.collection.name), mates.map(k => plain(s.catalog.get(k)!)), 'coll', body));
     if (x?.seasons.length) {
       const seasonsRow: string[] = [], bar = el('div', 'season-bar');
@@ -940,6 +960,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
   }
 
   async function handoff(e: CatalogEntry, appName: string): Promise<void> {
+    if (refused()) return;
     const offer = e.offers[0];
     const r: HandoffResult = offer && s.handoff ? await s.handoff.open(offer) : { ok: false, reason: 'NO_PLATFORM' };
     if (r.ok) { f.status(format(f.locale(), 'handoffOpening', appName)); return; }
@@ -1052,9 +1073,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
       if (suggestions.length) chips(suggestions.map((x, i): [string, string, () => void] => [`suggest-${i}`, x, () => { query = x; void s.recent.add(s.profileId(), x); void render('search-input'); }]));
       const m = searchModel(withAnswers(index.search(q), s.feed?.answers?.(q) ?? []));
       // Programmes on TV (roadmap row 13): mapped guides only, never for a kids profile (live is closed to kids).
-      const kidsActive = s.profiles ? !!(await s.profiles.active())?.kids : false;
-      if (!current() || q !== query) return [];
-      const live = s.live && !kidsActive ? s.live : null;
+      const live = s.live && !restricted() ? s.live : null;
       const onTv = live ? live.searchProgrammes(q, Date.parse(s.now()), { limit: 12 }) : [];
       if (m.empty && !onTv.length) {
         frag.append(el('p', 'empty', t('noResults')));
@@ -1146,6 +1165,9 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     finding?.abort();
     closeSources();
     f.status('');
+    // Checked here, so every way in is covered: buttons, a phone, a deep link, a card drawn before a profile change.
+    if (next === 'sources' && refused()) return;
+    if (next === 'details' && key && !allows(key)) { f.status(t('restricted')); return; }
     if (next === 'details' || next === 'sources') {
       const from = navOf(screen);
       if (!f.navigation.push({ screen: next, focus: null, state: { workKey: key, from } }, { screen, focus: f.focus.capture(), state: { workKey: detailsKey, from: navOf(screen) } })) return;
@@ -1165,6 +1187,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
     finding?.abort();
     const prevScreen = screen, prevKey = detailsKey, origin = entry.focus?.node ?? null;
     screen = entry.screen as Screen; detailsKey = (entry.state.workKey as WorkKey | null) ?? null;
+    if ((screen === 'sources' && restricted()) || (screen === 'details' && detailsKey && !allows(detailsKey))) { await go('home'); return; }
     s.feed?.pinNavigation?.(detailsKey);
     if (screen === 'details' && detailsKey) { const key = detailsKey, mine = seq; await openDetails(key); if (mine !== seq || detailsKey !== key) return; }
     let preferred = origin;

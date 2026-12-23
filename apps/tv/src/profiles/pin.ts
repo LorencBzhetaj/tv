@@ -7,7 +7,7 @@ import type { KeyValueStore } from '../storage/kv';
 export const PIN_RULES = Object.freeze({ digits: 4, maxAttempts: 5, lockoutMs: 60000, maxLockoutMs: 30 * 60000, iterations: 2000 });
 interface PinRecord { salt: string; hash: string; iterations: number }
 interface AttemptRecord { failures: number; lockedUntil: number; lockouts: number }
-export type PinCheck = { ok: true } | { ok: false; reason: 'NO_PIN' | 'WRONG' | 'LOCKED' | 'INVALID'; retryAfterMs?: number; left?: number };
+export type PinCheck = { ok: true } | { ok: false; reason: 'NO_PIN' | 'WRONG' | 'LOCKED' | 'INVALID' | 'RESTRICTED'; retryAfterMs?: number; left?: number };
 
 export function createPinService(o: { kv: KeyValueStore; sha256: (text: string) => string; now: () => number; random: () => string }) {
   const KEY = 'pin:record', ATT = 'pin:attempts';

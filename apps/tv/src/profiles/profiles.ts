@@ -6,6 +6,11 @@ import type { CatalogEntry } from '../catalog/unified';
 
 export interface Profile { id: string; name: string; kids: boolean; createdAt: string }
 export const DEFAULT_PROFILE: Profile = Object.freeze({ id: 'default', name: 'LORI', kids: false, createdAt: '1970-01-01T00:00:00.000Z' });
+/**
+ * The session profile while the saved profiles cannot be read, or when they name an active profile that is not in the
+ * list. It has a kids profile's limits: unknown never means adult.
+ */
+export const RESTRICTED_PROFILE: Profile = Object.freeze({ id: 'restricted', name: '', kids: true, createdAt: '1970-01-01T00:00:00.000Z' });
 export const PROFILE_LIMITS = Object.freeze({ max: 6, name: 24 });
 /** Certifications treated as suitable for children (US MPAA/TV, UK BBFC, PEGI-style numeric ≤ 7). */
 export const KIDS_CERTIFICATIONS: ReadonlySet<string> = new Set(['G', 'TV-Y', 'TV-Y7', 'TV-G', 'U', 'PG-0', '0', '6', '7', 'ALL']);
@@ -18,7 +23,13 @@ export function kidsVisible(entry: Pick<CatalogEntry, 'workKey'>, certification:
 export function createProfiles(o: { kv: KeyValueStore; now: () => string; newId: () => string }) {
   const KEY = 'profiles:list', ACTIVE = 'profiles:active';
   const clean = (name: string) => String(name ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, PROFILE_LIMITS.name);
-  async function list(): Promise<Profile[]> { const l = await o.kv.get<Profile[]>(KEY); return l?.length ? l : [DEFAULT_PROFILE]; }
+  /** Nothing saved yet means the first run (one adult profile). A damaged list throws; a record without a clear `kids: false` counts as kids. */
+  async function list(): Promise<Profile[]> {
+    const l = await o.kv.get<Profile[]>(KEY);
+    if (l === undefined) return [DEFAULT_PROFILE];
+    if (!Array.isArray(l) || !l.length || !l.every(p => p && typeof p.id === 'string' && p.id && typeof p.name === 'string')) throw new Error('PROFILES_INVALID');
+    return l.map(p => ({ ...p, kids: p.kids !== false }));
+  }
   return {
     list,
     async create(name: string, kids: boolean): Promise<Profile | { error: 'LIMIT' | 'NAME' }> {
@@ -36,7 +47,7 @@ export function createProfiles(o: { kv: KeyValueStore; now: () => string; newId:
       if ((await o.kv.get<string>(ACTIVE)) === id) await o.kv.put(ACTIVE, DEFAULT_PROFILE.id);
       return true;
     },
-    async active(): Promise<Profile> { const id = await o.kv.get<string>(ACTIVE), l = await list(); return l.find(p => p.id === id) ?? l[0]!; },
+    async active(): Promise<Profile> { const id = await o.kv.get<string>(ACTIVE), l = await list(); return id === undefined ? l[0]! : l.find(p => p.id === id) ?? RESTRICTED_PROFILE; },
     /**
      * Switching profiles. Leaving a kids profile for a non-kids one requires the PIN when one is set
      * (profile escape, T05-02); `pinOk` is the result of the PIN gate the UI ran.

@@ -24,19 +24,24 @@ export class MemoryStore implements KeyValueStore {
 /** IndexedDB key-value adapter. Each call is one committed transaction (resolves on `complete`). */
 export class IndexedDbStore implements KeyValueStore {
   readonly kind = 'indexeddb' as const;
-  #db: Promise<IDBDatabase>;
+  #db: Promise<IDBDatabase> | null = null;
+  #open: () => Promise<IDBDatabase>;
   constructor(factory: IDBFactory, name = 'lori-tv', store = 'kv') {
     this.#store = store;
-    this.#db = new Promise((resolve, reject) => {
+    this.#open = () => new Promise((resolve, reject) => {
       const request = factory.open(name, 1);
       request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains(store)) request.result.createObjectStore(store); };
-      request.onsuccess = () => resolve(request.result);
+      // The platform may close an idle connection; the next call opens a new one instead of failing for the whole session.
+      request.onsuccess = () => { const db = request.result; db.onclose = () => { this.#db = null; }; resolve(db); };
       request.onerror = () => reject(request.error ?? new Error('IDB_OPEN'));
     });
+    this.#db = this.#connect();
+    this.#db.catch(() => undefined); // Reported by the first call.
   }
   #store: string;
+  #connect(): Promise<IDBDatabase> { const p = this.#open(); p.catch(() => { if (this.#db === p) this.#db = null; }); return p; }
   async #tx<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest | null): Promise<T | undefined> {
-    const db = await this.#db;
+    const db = await (this.#db ??= this.#connect());
     return new Promise((resolve, reject) => {
       const tx = db.transaction(this.#store, mode);
       const request = work(tx.objectStore(this.#store));

@@ -262,9 +262,12 @@ export function createPlayerView(o: {
     return true;
   }
 
+  const refuse = (): void => { const fs = document.getElementById('frame-status'); if (fs) fs.textContent = t('restricted'); };
   return {
     isOpen: () => open,
     async play(entry: CatalogEntry, workKey: WorkKey, startMs: number): Promise<void> {
+      // Parental control at the last step before playback, whoever asked for it.
+      if (o.services.profiles && !o.services.profiles.allows(entry.workKey, k => o.services.catalog.certification(k as WorkKey))) return refuse();
       if (open) return;
       handoffOffer = null; open = true; current = entry; audio = 0; text = 'off'; language = null; time.textContent = ''; fill.style.width = '0%';
       overlay.hidden = false; o.covering(true); say('preparing'); labels();
@@ -275,9 +278,11 @@ export function createPlayerView(o: {
     /** Live TV: open the overlay on a channel; CH± zaps within the service's channel list, or only within `ring` (Multi-Watch pinned channels). */
     async playLive(service: LiveService, channelId: string, ring?: readonly string[] | null): Promise<void> {
       if (open) return;
+      if (o.services.profiles?.restricted()) return refuse();
       const c = service.get(channelId); if (!c?.playable) return;
       const cap = await qualityCap();
       if (open) return;
+      if (o.services.profiles?.restricted()) return refuse();
       handoffOffer = null; open = true; current = null; time.textContent = ''; fill.style.width = '0%';
       live = { service, channelId: null, cap, variant: 0, zapper: createZapper({ channels: () => (ring && ring.length ? service.channels().filter(c => ring.includes(c.id)) : service.channels()), eligible: id => !!service.get(id)?.playable, open: id => openChannel(id), scheduler: realScheduler }) };
       overlay.hidden = false; o.covering(true); say('preparing'); labels();

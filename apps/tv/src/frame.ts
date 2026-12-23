@@ -136,7 +136,7 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
     status:text=>{status.textContent=text;},
     play:(entry,action)=>{if(player)void player.play(entry,action.workKey,action.startMs);},
     playLive:(id,ring)=>{if(player&&services.live)void player.playLive(services.live,id,ring);},activeLive:()=>player?player.lastLiveChannel():null,
-    profileChanged:()=>{void services.stores.ranking.get(services.profileId()).then(p=>{qualityValue=p.qualityCap===1080?'1080':p.qualityCap===720?'720':'auto';render();}).catch(()=>undefined);},
+    profileChanged:()=>{void player?.back();void services.stores.ranking.get(services.profileId()).then(p=>{qualityValue=p.qualityCap===1080?'1080':p.qualityCap===720?'720':'auto';render();}).catch(()=>undefined);},
   },services);
   const player=options.player?createPlayerView({parent:frame,focus,locale:()=>prefs.locale,services,host:options.player,
     covering:on=>{covered=on;frame.dataset.player=on?'open':'closed';document.documentElement.dataset.player=on?'open':'closed';render();},
@@ -214,10 +214,10 @@ export function mountFrame(host: HTMLElement, services: AppServices, options: Fr
   // Chrome-only Home scope until the first screen render resolves its data.
   focus.register({id:'screen-home',initial:'frame-menu',fallback:'frame-menu',scrollers,nodes:chrome('screen-home',undefined,'home')});focus.activate('screen-home');
   void screens.go('home');
-  options.expose?.({ openDetails: key => { if (!services.catalog.get(key as never)) return false; if (menuOpen) setMenu(false); void screens.go('details', key as never); return true; }, screen: () => screens.screen(), buildAll: () => screens.buildAll(),
+  options.expose?.({ openDetails: key => { if (!services.catalog.get(key as never) || (services.profiles && !services.profiles.allows(key, k => services.catalog.certification(k as never)))) return false; if (menuOpen) setMenu(false); void screens.go('details', key as never); return true; }, screen: () => screens.screen(), buildAll: () => screens.buildAll(),
     // Cast: a one-channel list through the normal player (Back, release barrier, sleep timer, final media gate).
     playUrl: (url, label) => {
-      if (!player || frame.dataset.player === 'open' || !mediaOriginApproved(url, services.mediaApproved)) return false;
+      if (!player || services.profiles?.restricted() || frame.dataset.player === 'open' || !mediaOriginApproved(url, services.mediaApproved)) return false;
       const one = createLiveService({ channels: [{ id: 'cast', name: label, url }], playable: u => mediaOriginApproved(u, services.mediaApproved), origin: 'user', merge: false });
       if (menuOpen) setMenu(false);
       void player.playLive(one, 'cast'); return true;

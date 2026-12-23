@@ -12,7 +12,7 @@ import type { RandomBytes } from '../util/secure-random';
 export type SourceKind = 'm3u' | 'xtream' | 'jellyfin';
 export interface SourceDescriptor { id: string; kind: SourceKind; name: string; display: string; credentialRef: string; enabled: boolean; addedAt: string }
 export type SourceStatus = 'waiting-network' | 'disabled' | 'credential-missing' | 'ready';
-export type AddError = 'NAME' | 'URL_INVALID' | 'HTTPS_REQUIRED' | 'CREDENTIALS_IN_URL' | 'PATH_NOT_ALLOWED' | 'QUERY_NOT_ALLOWED' | 'CREDENTIAL_CHARSET' | 'LIMIT' | 'DUPLICATE';
+export type AddError = 'NAME' | 'URL_INVALID' | 'HTTPS_REQUIRED' | 'CREDENTIALS_IN_URL' | 'PATH_NOT_ALLOWED' | 'QUERY_NOT_ALLOWED' | 'CREDENTIAL_CHARSET' | 'LIMIT' | 'DUPLICATE' | 'RESTRICTED';
 export const SOURCE_LIMIT = 20;
 /** True when the source talks plain HTTP (allowed only for private LAN hosts the owner approved): the UI warns. */
 export function usesPlainHttp(d: Pick<SourceDescriptor, 'display'>): boolean { try { return new URL(d.display).protocol === 'http:'; } catch { return false; } }
