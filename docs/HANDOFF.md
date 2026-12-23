@@ -1,5 +1,15 @@
 # LORI TV — Agent handoff
 
+## STAB local signing — READY_FOR_REVIEW, TV deployment blocked
+
+On baseline 2427fd93 the isolated STAB-5d6e59c copy was signed once with Windows tizen.bat package -t wgt -s LORI_TV_Development (exit 0, no SDB). Earlier unsigned status refers to the preserved stage. Frozen B4 and STAB each matched 1262/1262, rollback 7/7. Artifact outside Git at %TEMP%\lori-stab-cu2t1ew7rfh\out\LORI TV Dev.wgt, SHA-256 0f3cf6aa39b0e50317cd7b69f8d26f68f03541ab3a17eab664e98ccbf5288ec7. LoriDv0001.LORITVDev 0.1.0, config and all runtime bytes unchanged.
+
+Independent offline Temurin 21 check in sibling verify/Check.java verified ZIP CRC, both pinned in-period leaves, RSA-SHA512 signatures over exclusive canonical SignedInfo, SHA512 file references and C14N11 #prop. Author 1263/1263 and distributor 1264/1264 prove both signing key matches. No CA trust or revocation inference. Windows distributor PartialChain is optional. No AIA or CRL distribution points found. Current revocation and DUID evidence remain unavailable.
+
+Keep Smart App Control enabled. Second trusted Windows PC with official SDK needs no private keys. Run sdb version and sdb devices, verify the current TV endpoint before any separately approved connection, confirm model, DUID privately and list registrations. No update over existing Dev with data at risk. IndexedDB per-key storage and separate credential handles provide no verified full export/restore. WGT rollback cannot recover user data. No TV action or push.
+
+Final Docker Node 24.22.2 regression passed strict TS and static TV/Dev/Home builds. 812/812 outside browser (TV 724 including signing separation, catalog API 15, publisher 14, Manager 26, relay 18, Samsung H 15, exit 0). Historical Java fixture assertions 22/22 nested. Browser integration 0/2 exit 1 NO_BROWSER, no nested acceptance. Host Chrome outside approved isolation. Log %TEMP%/lori-98f8-79c031fe/bf60e14729ad4656baa151da236ee0a8.log.
+
 Latest [stabilization, unsigned candidate, recovery steps and first TV session](STABILIZATION-2026-12-23.md), code at 5d6e59c. Local only: nothing signed, installed or pushed. Run tests in a clone: `scripts/test.mjs` replaces `Build/dev`.
 
 Previous record. Latest [B4 isolated benchmark and B6 continuation](B4-BENCHMARK-LOCAL.md) through 0f60ad2 — READY_FOR_REVIEW locally. Full suite 755/755 plus one additional rotation test in 35/35 targeted. Samsung signing and hardware blocked, real Jellyfin pending image approval. B7 local handoff hardening and B8 unsent draft only.

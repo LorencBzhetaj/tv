@@ -17,6 +17,7 @@ import { execFileSync } from 'node:child_process';
 import { tz } from './lib.mjs';
 import os from 'node:os';
 import { parseNetProfile, devNetworkConfig, accessXml } from './net-profile.mjs';
+import { assessDevRelease, fileDigestMatches, leafEvidence, signedLeaves } from './dev-certificate-gates.mjs';
 import { buildDevStage, devStage, devFiles, stageFiles, DEFAULT_CATALOG_DIR, DEV_ID, DEV_CSP, DEV_PRIVILEGES } from './build-dev-stage.mjs';
 
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
@@ -59,19 +60,23 @@ const certB64 = pem => pem.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
  *  file with a matching SHA-512 digest, the distributor signature also covers the author signature,
  *  roles are right, and the author certificate is the registered LORI_TV_Development one.
  *  Cryptographic verification of the chain is done by the TV at install (it rejects bad packages). */
-export function signatureProblems(wgt, sha512, certDir = path.join(os.homedir(), 'SamsungCertificate', 'LORI_TV_Development'), files = devFiles) {
+export function signatureProblems(wgt, sha512, certDir = path.join(os.homedir(), 'SamsungCertificate', 'LORI_TV_Development'), files = devFiles, hashes) {
   const problems = [];
   for (const [sig, role, extra] of [['author-signature.xml', 'role-author', []], ['signature1.xml', 'role-distributor', ['author-signature.xml']]]) {
     if (!sha512[sig]) continue;
     const xml = readEntry(wgt, sig);
     if (!xml.includes(`widgets-digsig#${role}`)) problems.push(`${sig} role`);
-    const refs = new Map([...xml.matchAll(/<Reference URI="([^"#]+)">[\s\S]*?<DigestMethod Algorithm="([^"]+)"[\s\S]*?<DigestValue>([^<]+)<\/DigestValue>/g)]
-      .map(m => [decodeURIComponent(m[1]), { alg: m[2], digest: m[3].replace(/\s+/g, '') }]));
+    const entries = [...xml.matchAll(/<Reference URI="([^"#]+)">[\s\S]*?<DigestMethod Algorithm="([^"]+)"[\s\S]*?<DigestValue>([^<]+)<\/DigestValue>/g)]
+      .map(m => [decodeURIComponent(m[1]), { alg: m[2], digest: m[3].replace(/\s+/g, '') }]);
+    const refs = new Map(entries);
+    if (refs.size !== entries.length) problems.push(sig + ' duplicate digest target');
     for (const name of [...files, ...extra]) {
       const r = refs.get(name);
       if (!r) problems.push(`${sig} does not cover ${name}`);
-      else if (!r.alg.endsWith('#sha512') && !r.alg.endsWith('#sha256')) problems.push(`${sig} weak digest ${name}`);
-      else if (r.alg.endsWith('#sha512') && r.digest !== sha512[name]) problems.push(`${sig} digest mismatch ${name}`);
+      else {
+        if (r.alg.endsWith('#sha256')) hashes ??= wgtHashes(wgt).hashes;
+        if (!fileDigestMatches(r, hashes?.[name], sha512[name])) problems.push(`${sig} digest mismatch or unsupported algorithm ${name}`);
+      }
     }
     for (const name of refs.keys()) if (!files.includes(name) && !extra.includes(name)) problems.push(`${sig} covers unexpected ${name}`);
     if (sig === 'author-signature.xml') {
@@ -121,6 +126,12 @@ export function packageableProfile(text) {
   return profile;
 }
 
+function leafProblems(release) {
+  return ['authorPeriod','distributorPeriod','authorIdentity','distributorIdentity']
+    .filter(name => release.checks[name].status !== 'VALID')
+    .map(name => name + ' ' + release.checks[name].status);
+}
+
 export async function checkDevWgt(wgt, profile = null) {
   const { hashes, sha512 } = wgtHashes(wgt), problems = [];
   const { files } = await stageFiles();
@@ -131,7 +142,10 @@ export async function checkDevWgt(wgt, profile = null) {
     if (name !== 'config.xml' && hashes[name] !== sha(await fs.readFile(path.join(devStage, name)))) problems.push(`changed ${name}`);
   }
   for (const sig of ['author-signature.xml', 'signature1.xml']) if (!hashes[sig]) problems.push(`missing ${sig}`);
-  problems.push(...signatureProblems(wgt, sha512, undefined, files));
+  problems.push(...signatureProblems(wgt, sha512, undefined, files, hashes));
+  // Structural checks cannot attest XMLDSig, current device access or data safety.
+  const release = assessDevRelease(signedLeaves(name => hashes[name] ? readEntry(wgt, name) : ''));
+  problems.push(...leafProblems(release));
   const xml = readEntry(wgt, 'config.xml');
   if (!xml.includes(`id="${DEV_ID}"`) || xml.includes('O12p0Tvvrb')) problems.push('identity');
   problems.push(...networkProblems(xml, profile));
@@ -142,7 +156,7 @@ export async function checkDevWgt(wgt, profile = null) {
     text.push({ name, text: staged && sha(staged) === hashes[name] ? staged.toString('utf8') : readEntry(wgt, name) });
   }
   problems.push(...contentProblems(text, !!profile));
-  return { problems, sha256: sha(await fs.readFile(wgt)), entries: Object.keys(hashes).length };
+  return { problems, release, sha256: sha(await fs.readFile(wgt)), entries: Object.keys(hashes).length };
 }
 
 export const tizenCli = process.env.TIZEN_CLI ?? 'C:\\tizen-studio\\tools\\ide\\bin\\tizen.bat';
@@ -169,6 +183,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   const profile = netProfile ? packageableProfile(netProfile) : null;
   if (profile && sd < 0) throw new Error('A networked package needs its reviewed seed (--seed).');
   if (!wgt) {
+    // Check only the public signing references before building or invoking the SDK.
+    const refs = leafEvidence(role => {
+      try { return readFileSync(path.join(os.homedir(), 'SamsungCertificate', 'LORI_TV_Development', role + '.crt')); }
+      catch { return undefined; }
+    });
+    const failures = leafProblems(assessDevRelease(refs));
+    if (failures.length) throw new Error(failures.join(', '));
     const ti = process.argv.indexOf('--catalog'), tn = process.argv[ti + 1];
     await buildDevStage({ ...(profile ? { netProfile, seed: path.resolve(process.argv[sd + 1]) } : {}), ...(ti > 0 ? { catalogDir: tn && !tn.startsWith('--') ? path.resolve(tn) : DEFAULT_CATALOG_DIR } : {}), ...(process.argv.includes('--allow-user-addons') ? { userAddons: true } : {}), ...(process.argv.includes('--provider-fixtures') ? { providerFixtures: true } : {}) });
     const s = process.argv.indexOf('--signer'), signer = s > 0 ? process.argv[s + 1] : 'cli';
