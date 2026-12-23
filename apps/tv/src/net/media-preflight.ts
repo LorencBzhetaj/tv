@@ -40,7 +40,11 @@ export interface PreflightOptions {
 export const PREFLIGHT_RETRY_MS = 300;
 /** `requireHls`: see check(). `retryDropped`: one retry per check when a connection is dropped (NETWORK), never after a
  *  timeout, an HTTP answer or a refused origin, and never once `cancelled` says Back was pressed. */
-export interface PreflightCheckOptions { requireHls?: boolean; retryDropped?: boolean; cancelled?: () => boolean }
+export interface PreflightCheckOptions { requireHls?: boolean; retryDropped?: boolean; cancelled?: () => boolean;
+  /** Ends every request of this check at once (Back, a newer Play). */
+  signal?: AbortSignal;
+  /** Time the whole check may take: redirects, playlist and variants together. */
+  limitMs?: number }
 
 const URI_ATTR = /URI="([^"]*)"/g;
 const isHlsType = (t: string | null) => !!t && /mpegurl/i.test(t);
@@ -67,6 +71,9 @@ export function playlistUris(text: string, base: string): { uris: string[]; vari
   return { uris, variants };
 }
 
+/** Variant playlists checked at the same time: a server answering slowly costs one wait per group, not one per variant. */
+const VARIANTS_AT_ONCE = 4;
+const monotonic = () => (typeof performance === 'undefined' ? Date.now() : performance.now());
 const fileName = (url: string) => { try { return decodeURIComponent(new URL(url).pathname.split('/').pop() ?? ''); } catch { return null; } };
 
 export function createMediaPreflight(o: PreflightOptions) {
@@ -78,8 +85,10 @@ export function createMediaPreflight(o: PreflightOptions) {
    * HLS address without the .m3u8 extension); anything else is refused without reading its body. 'file': a single file
    * is asked for one byte; a server that answers with a playlist type is asked again for the whole playlist.
    */
-  async function get(url: string, mode: 'hls' | 'probe' | 'file'): Promise<{ res: PreflightResponse; body: string | null } | PreflightReason> {
-    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  async function get(url: string, mode: 'hls' | 'probe' | 'file', limitMs: number, signal?: AbortSignal): Promise<{ res: PreflightResponse; body: string | null } | PreflightReason> {
+    if (signal?.aborted || limitMs <= 0) return 'TIMEOUT';
+    const ctl = new AbortController(), stop = () => ctl.abort(), timer = setTimeout(stop, Math.min(timeoutMs, limitMs));
+    signal?.addEventListener('abort', stop, { once: true });
     try {
       let res = await o.fetch(url, { signal: ctl.signal, headers: mode === 'file' ? { Range: 'bytes=0-0' } : {}, credentials: 'omit', redirect: 'follow', cache: 'no-store' });
       if (!res.ok) return 'HTTP_STATUS';
@@ -92,12 +101,12 @@ export function createMediaPreflight(o: PreflightOptions) {
         if (!isHlsType(res.headers.get('content-type'))) return 'PLAYLIST_INVALID';
       }
       const isHls = mode !== 'file' || typed;
-      if (!isHls) return { res, body: null };
+      if (!isHls) { if (res.status !== 206) ctl.abort(); return { res, body: null }; } // A whole file was sent: only its headers were wanted.
       const len = Number(res.headers.get('content-length') ?? '0');
       if (len > maxChars) return 'PLAYLIST_TOO_LARGE';
       const body = await res.text();
       return body.length > maxChars ? 'PLAYLIST_TOO_LARGE' : { res, body };
-    } catch { return ctl.signal.aborted ? 'TIMEOUT' : 'NETWORK'; } finally { clearTimeout(timer); }
+    } catch { return ctl.signal.aborted ? 'TIMEOUT' : 'NETWORK'; } finally { clearTimeout(timer); signal?.removeEventListener('abort', stop); }
   }
 
   return {
@@ -107,12 +116,13 @@ export function createMediaPreflight(o: PreflightOptions) {
       // video.blender.org drops about 1 connection in 15 (package 2; TV acceptance 2026-12-12, Tears of Steel at 720p).
       // One retry in the whole check, playlists and variants included, so an outage cannot turn into a request loop.
       let retries = opts.retryDropped ? 1 : 0;
+      const until = monotonic() + (opts.limitMs ?? Infinity), left = () => until - monotonic();
       const request = async (url: string, mode: 'hls' | 'probe' | 'file') => {
-        const got = await get(url, mode);
-        if (got !== 'NETWORK' || retries === 0 || opts.cancelled?.()) return got;
+        const got = await get(url, mode, left(), opts.signal);
+        if (got !== 'NETWORK' || retries === 0 || opts.cancelled?.() || left() <= PREFLIGHT_RETRY_MS) return got;
         retries--;
         await new Promise<void>(r => setTimeout(r, PREFLIGHT_RETRY_MS));
-        return opts.cancelled?.() ? got : get(url, mode);
+        return opts.cancelled?.() ? got : get(url, mode, left(), opts.signal);
       };
       const pre = urlOk(entry); if (pre) return { ok: false, reason: pre };
       const first = await request(entry, looksHls(entry) ? 'hls' : opts.requireHls ? 'probe' : 'file');
@@ -134,8 +144,11 @@ export function createMediaPreflight(o: PreflightOptions) {
       const top = playlistUris(first.body, final); if (!top) return { ok: false, reason: 'PLAYLIST_INVALID' };
       const bad = checkList(top.uris); if (bad) return { ok: false, reason: bad };
       if (top.variants.length > maxVariants) return { ok: false, reason: 'CHILD_LIMIT' };
-      for (const v of top.variants) {
-        const got = await request(v, 'hls');
+      const answers = new Map<string, Awaited<ReturnType<typeof request>>>();
+      for (let i = 0; i < top.variants.length; i++) {
+        const v = top.variants[i]!;
+        if (!answers.has(v)) { const group = [...new Set(top.variants.slice(i, i + VARIANTS_AT_ONCE))]; (await Promise.all(group.map(u => request(u, 'hls')))).forEach((a, n) => answers.set(group[n]!, a)); }
+        const got = answers.get(v)!;
         if (typeof got === 'string') return { ok: false, reason: got };
         const vFinal = got.res.url || v;
         const vr = urlOk(vFinal); if (vr) return { ok: false, reason: vr === 'ORIGIN' ? 'REDIRECT_ORIGIN' : vr };
@@ -161,11 +174,11 @@ export function withPreflight<C extends { start(r: { url: string }): Promise<unk
   const start = async (request: Parameters<C['start']>[0]) => {
     const mine = ++starts, at = epoch();
     if (!remote(request.url)) return controller.start(request);
-    const requireHls = (request as { expectHls?: boolean }).expectHls === true;
-    const r = preflight ? await preflight.check(request.url, { requireHls, retryDropped: true, cancelled: () => mine !== starts || at !== epoch() }) : { ok: false as const, reason: 'NETWORK_GATE_CLOSED' as const };
+    const { expectHls, limitMs, signal } = request as { expectHls?: boolean; limitMs?: number; signal?: AbortSignal }, began = monotonic();
+    const r = preflight ? await preflight.check(request.url, { requireHls: expectHls === true, retryDropped: true, cancelled: () => mine !== starts || at !== epoch(), ...(signal ? { signal } : {}), ...(limitMs === undefined ? {} : { limitMs }) }) : { ok: false as const, reason: 'NETWORK_GATE_CLOSED' as const };
     if (mine !== starts || at !== epoch()) return { ok: false, failure: 'CANCELLED', code: 'released-during-preflight' };
     if (!r.ok) return { ok: false, failure: 'OPEN_FAILED', code: `preflight:${r.reason}` };
-    return controller.start({ ...request, url: r.url });
+    return controller.start({ ...request, url: r.url, ...(limitMs === undefined ? {} : { limitMs: Math.max(0, limitMs - (monotonic() - began)) }) });
   };
   return { ...controller, start } as C;
 }

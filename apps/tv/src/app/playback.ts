@@ -2,7 +2,7 @@
 // persistence. DOM-free so it is host-testable with the strict AVPlay mock. Candidates come from discovery
 // (package 3, W1: Lane A, attached user libraries and registered providers, asked at once) or, without it, from
 // the catalog alone. Every candidate still passes the gate and the media check before AVPlay.
-import { createResolver, type ResolveOutcome, type ResolveStatus } from '../resolver/resolver';
+import { createResolver, RESOLVER_BUDGET, type ResolveOutcome, type ResolveStatus } from '../resolver/resolver';
 import { gateCandidate, type GateContext } from '../resolver/gate';
 import { intelligentRank, measureVideo, codecHints, isDecodeFailure, recordCodecOutcome, type Intelligence, type SourceObservation } from '../resolver/intelligence';
 import type { SessionController, SessionEvent } from '../player/session-controller';
@@ -16,6 +16,12 @@ import { withPreflight, createLiveWatchdog, type MediaPreflight, type PreflightR
 /** Formats with Samsung playback evidence from the 09B (MP4) and 10A (HLS) pilots; TS waits for H10. */
 export const PLAYABLE_FORMATS: ReadonlySet<MediaFormat> = new Set<MediaFormat>(['mp4', 'hls']);
 export const PROGRESS_SAVE_MS = 30000;
+/** Once a source is known, how long the other providers may still answer before ranking (a better version often comes a moment later). */
+export const RANK_GRACE_MS = 400;
+/** Longest wait for the last progress write when the player closes; the write itself goes on. */
+export const SAVE_WAIT_MS = 1000;
+/** An end this far before the known length is a broken stream, not a watched title. */
+export const EARLY_END_RATIO = 0.9;
 /** W8 (Competitive-03 §08): a file reporting less than this share of the title's known length is a placeholder, not the film. */
 export const SHORT_MEDIA_RATIO = 0.5;
 
@@ -60,10 +66,17 @@ export function createPlaybackEngine(o: {
   beginDiscovery?: (k: WorkKey) => import('../providers/discovery').DiscoveryRun;
   /** W7: official-app offers shown after every source failed (secondary, never automatic). */
   offers?: (k: WorkKey) => Promise<HandoffOffer[]>;
-  nowMs?: () => number; onStatus?: (s: ResolveStatus) => void; onEvent?: (e: SessionEvent) => void;
+  nowMs?: () => number;
+  /** Monotonic clock for the playback deadline. Default: performance.now, or `nowMs` when a test sets that. */
+  clock?: () => number;
+  onStatus?: (s: ResolveStatus) => void; onEvent?: (e: SessionEvent) => void;
 }) {
   const mediaOrigins = o.mediaOrigins ?? new Set<string>();
   let epoch = 0;
+  const clock = o.clock ?? o.nowMs ?? (() => (typeof performance === 'undefined' ? Date.now() : performance.now()));
+  /** The previous session's Stop+Close. A new session waits for it, so two never share the player. */
+  let cleanup: Promise<'released' | 'stuck'> = Promise.resolve('released');
+  let request: AbortController | null = null;
   const opener = withPreflight(o.controller, o.preflight ?? null, () => epoch);
   const watchdog = o.preflight ? createLiveWatchdog({ preflight: o.preflight, onViolation: r => { void o.controller.release().then(() => o.onPolicyStop?.(r)); } }) : null;
   const remote = (u: string) => { try { const p = new URL(u).protocol; return p !== 'file:' && p !== 'blob:' && p !== 'data:'; } catch { return false; } };
@@ -98,7 +111,9 @@ export function createPlaybackEngine(o: {
       let list: Candidate[];
       try {
         discovery = o.beginDiscovery?.(k);
-        list = discovery ? await discovery.ready : o.discover ? await o.discover(k) : o.catalog.candidates(k);
+        const run = discovery;
+        if (run) { list = await run.ready; if (list.length && mine === epoch && run.within) list = await run.within(RANK_GRACE_MS); }
+        else list = o.discover ? await o.discover(k) : o.catalog.candidates(k);
       } catch { list = o.catalog.candidates(k); }
       // Back during discovery (it waits for providers): nothing may open afterwards.
       if (mine !== epoch) return [];
@@ -126,7 +141,7 @@ export function createPlaybackEngine(o: {
     observe: (c, result) => { void learn(c, result); },
     ...(o.offers ? { offers: (k: string) => o.offers!(k as WorkKey) } : {}),
     verifyStarted: c => shortMedia(o.controller.durationMs?.() ?? 0, expectedMinutes(c.workKey) * 60000, c.kind),
-    controller: opener, health: o.stores.health, now: nowMs, ...(o.isOnline ? { isOnline: o.isOnline } : {}),
+    controller: opener, health: o.stores.health, now: nowMs, clock, ...(o.isOnline ? { isOnline: o.isOnline } : {}),
     onStatus: s => { if (s.type === 'playing' && current) current.sourceId = s.stableSourceId; o.onStatus?.(s); },
   });
 
@@ -157,7 +172,8 @@ export function createPlaybackEngine(o: {
   async function save(ended = false): Promise<void> {
     const c = current;
     if (!c) return;
-    c.ended ||= ended;
+    // A stream that stops far from the known end keeps its place; it is not marked as watched.
+    c.ended ||= ended && !(c.durationMs > 0 && c.positionMs < c.durationMs * EARLY_END_RATIO);
     if (!(c.durationMs > 0)) return;
     const fresh = nextProgress(c.workKey, c.positionMs, c.durationMs, c.ended, iso(), c.sourceId);
     c.savedAt = nowMs();
@@ -188,38 +204,65 @@ export function createPlaybackEngine(o: {
   // Back can arrive while play() is still in its async preparation (stores, learning): stop() bumps the
   // epoch so a cancelled play never starts the player afterwards, and a start that raced past is released.
   const cancelled = (): ResolveOutcome => ({ kind: 'unavailable', message: 'CANCELLED', reasons: [], offers: [] });
+  /** Ends what is running and frees the player. Synchronous up to the native Stop+Close, so no late answer can act. */
+  function halt(): Promise<'released' | 'stuck'> {
+    epoch++;
+    request?.abort(); request = null;
+    discovery?.cancel(); discovery = undefined; first = [];
+    watchdog?.stop();
+    resolver.end();
+    const saving = save();
+    current = null;
+    const before = cleanup;
+    cleanup = before.catch(() => undefined).then(() => o.controller.release()).then(async r => {
+      let id: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([saving, new Promise<void>(done => { id = setTimeout(done, SAVE_WAIT_MS); })]); clearTimeout(id);
+      return r;
+    }).catch(() => 'stuck' as const);
+    return cleanup;
+  }
+  const idle = () => { const s = o.controller.state(); return s === 'idle' || s === 'ended'; };
   return {
-    async play(workKey: WorkKey, startMs: number): Promise<ResolveOutcome> {
+    /** The one deadline of a Play press, on the monotonic clock: discovery, checks, preparation and every fallback fit in it. */
+    deadline: () => clock() + RESOLVER_BUDGET.totalMs,
+    remaining: (until: number) => Math.max(0, until - clock()),
+    async play(workKey: WorkKey, startMs: number, until = clock() + RESOLVER_BUDGET.totalMs): Promise<ResolveOutcome> {
+      // A newer Play replaces the one in progress and waits for the player to be free again.
+      if (request || !idle()) void halt();
       const my = ++epoch;
+      const ctl = request = new AbortController();
+      const freed = await cleanup;
+      if (my !== epoch) return cancelled();
+      if (freed === 'stuck' && !idle()) { request = null; return { kind: 'unavailable', message: 'PLAYER_STUCK', reasons: [], offers: [] }; }
       rankingPrefs = await o.stores.ranking.get(o.profileId()).catch(() => DEFAULT_RANKING);
       if (my !== epoch) return cancelled();
       current = { workKey, profile: o.profileId(), ended: false, sourceId: null, positionMs: startMs, durationMs: 0, savedAt: nowMs() };
-      const outcome = await resolver.resolve({ workKey, kind: 'vod', startPositionMs: startMs > 0 ? startMs : null });
-      if (my !== epoch) { if (outcome.kind === 'playing') { await o.controller.release(); } current = null; resolver.end(); return cancelled(); }
-      if (outcome.kind !== 'playing') { current = null; resolver.end(); }
+      // The parts keep the deadline themselves; this last guard covers a part that never answers at all (a hung store, a platform call).
+      let guard: ReturnType<typeof setTimeout> | undefined;
+      const overdue = new Promise<'overdue'>(resolve => { guard = setTimeout(() => resolve('overdue'), Math.max(0, until - clock()) + 250); });
+      const outcome = await Promise.race([resolver.resolve({ workKey, kind: 'vod', startPositionMs: startMs > 0 ? startMs : null, until }), overdue]);
+      clearTimeout(guard);
+      if (my !== epoch || ctl.signal.aborted) return cancelled();
+      if (outcome === 'overdue') { void halt(); return { kind: 'unavailable', message: 'TIMED_OUT', reasons: [{ stableSourceId: null, name: '', code: 'DEADLINE_GUARD' }], offers: [] }; }
+      if (outcome.kind !== 'playing') { current = null; request = null; discovery?.cancel(); discovery = undefined; resolver.end(); }
       return outcome;
     },
     /** Live channel (M4): same final media gate as VOD; no resolver fallback, no progress. */
-    async playLive(c: { id: string; url: string }): Promise<{ ok: true } | { ok: false; reason: string }> {
+    async playLive(c: { id: string; url: string }, until = clock() + RESOLVER_BUDGET.totalMs): Promise<{ ok: true } | { ok: false; reason: string }> {
       if (!mediaOriginApproved(c.url, mediaOrigins)) return { ok: false, reason: 'MEDIA_ORIGIN_NOT_APPROVED' };
+      if (until - clock() <= 0) return { ok: false, reason: 'TIMED_OUT' };
       current = null;
       watchdog?.stop();
-      const r = await opener.start({ stableSourceId: `live:${c.id}`, url: c.url, kind: 'live', startPositionMs: null });
+      const my = epoch, ctl = request = new AbortController();
+      await cleanup;
+      if (my !== epoch) return { ok: false, reason: 'CANCELLED' };
+      const r = await opener.start({ stableSourceId: `live:${c.id}`, url: c.url, kind: 'live', startPositionMs: null, limitMs: until - clock(), signal: ctl.signal });
+      if (my !== epoch) return { ok: false, reason: 'CANCELLED' };
       if (r.ok && watchdog && remote(c.url)) watchdog.start(c.url);
       return r.ok ? { ok: true } : { ok: false, reason: r.failure };
     },
     /** Release barrier: progress is saved, then the player must reach NONE before the UI leaves. */
-    async stop(): Promise<'released' | 'stuck'> {
-      epoch++;
-      discovery?.cancel();
-      discovery = undefined;
-      first = [];
-      watchdog?.stop();
-      await save();
-      const result = await o.controller.release();
-      if (result === 'released') { current = null; resolver.end(); }
-      return result;
-    },
+    stop: (): Promise<'released' | 'stuck'> => halt(),
     togglePause: () => (o.controller.state() === 'paused' ? o.controller.resume() : o.controller.pause()),
     seekBy: (ms: number) => o.controller.seekBy(ms),
     tracks: () => o.controller.tracks(),

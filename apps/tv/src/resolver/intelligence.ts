@@ -75,6 +75,7 @@ export function labelMismatch(c: Candidate, obs: SourceObservation | undefined):
 
 /** A failure that says the decoder (not the network or the source) could not play it. */
 export function isDecodeFailure(failure: FailureClass, code: string): boolean {
+  if (code === 'still-buffering' || code === 'playback-deadline') return false; // Slow, not undecodable.
   if (failure === 'NO_CLOCK_ADVANCE' || failure === 'FROZEN_FRAME') return true;
   return failure === 'NATIVE_ERROR' && !isNetworkError(code) && /UNSUPPORTED|CODEC|DECOD|NOT_SUPPORTED|FORMAT/i.test(code);
 }

@@ -3,7 +3,7 @@
 // that the controller's recovery ladder could not fix fall back to the next source.
 import { compareDeliveryPaths, type DeliveryDomains } from '../providers/discovery';
 import type { Candidate, HandoffOffer } from '../providers/contracts';
-import type { FailureClass, PlaybackRequest, SessionEvent, StartResult } from '../player/session-controller';
+import { DEADLINE_CODE, type FailureClass, type PlaybackRequest, type SessionEvent, type StartResult } from '../player/session-controller';
 import type { GateResult } from './gate';
 
 export const RESOLVER_BUDGET = Object.freeze({ maxAttempts: 3, totalMs: 45000, midstreamMax: 2, verified: false as const });
@@ -13,7 +13,7 @@ export type ResolveStatus =
   | { type: 'trying'; attempt: number; of: number; name: string }
   | { type: 'playing'; stableSourceId: string; name: string; attempt: number }
   | { type: 'unavailable'; message: UnavailableMessage; reasons: AttemptReason[]; offers: HandoffOffer[] };
-export type UnavailableMessage = 'NO_ELIGIBLE_SOURCE' | 'ALL_SOURCES_FAILED' | 'OFFLINE' | 'PLAYER_STUCK' | 'CANCELLED';
+export type UnavailableMessage = 'NO_ELIGIBLE_SOURCE' | 'ALL_SOURCES_FAILED' | 'OFFLINE' | 'PLAYER_STUCK' | 'CANCELLED' | 'TIMED_OUT';
 export interface AttemptReason { stableSourceId: string | null; name: string; code: string }
 export type ResolveOutcome =
   | { kind: 'playing'; stableSourceId: string; attempt: number; elapsedMs: number }
@@ -35,7 +35,10 @@ export interface ResolverDeps {
   verifyStarted?(candidate: Candidate): string | null;
   health: { success(id: string, at: string): Promise<void>; failure(id: string, failure: string, at: string): Promise<void> };
   offers?(workKey: string): Promise<HandoffOffer[]>;
+  /** Wall clock, for stored dates. */
   now(): number;
+  /** Monotonic clock for the deadline (default: `now`). */
+  clock?(): number;
   isOnline?(): boolean;
   onStatus?(status: ResolveStatus): void;
   /** Every start outcome with its candidate (source learning). Faults here never affect playback. */
@@ -43,6 +46,8 @@ export interface ResolverDeps {
   budget?: { maxAttempts: number; totalMs: number; midstreamMax: number };
 }
 
+/** One attempt may use at most this share of the time left while another one could still follow. */
+export const ATTEMPT_SHARE = 0.5;
 /** The server could not be reached at all. Right after Wi-Fi drops, `isOnline` can still say true (TV soak 2026-12-10). */
 const UNREACHABLE = /^preflight:(NETWORK|TIMEOUT)$/;
 const hostOf = (url: string): string | null => { try { const u = new URL(url); return /^https?:$/.test(u.protocol) ? u.host : null; } catch { return null; } };
@@ -52,7 +57,12 @@ export function createResolver(deps: ResolverDeps) {
   const offline = (c: Candidate) => /^https?:/i.test(c.url) && !!deps.isOnline && !deps.isOnline();
   const status = (s: ResolveStatus) => { try { deps.onStatus?.(s); } catch { /* UI faults never break playback. */ } };
   let session: { workKey: string; kind: 'vod' | 'live'; ranked: Candidate[]; tried: Set<string>; midstream: number; current: Candidate | null } | null = null;
-  let busy = false;
+  const clock = deps.clock ?? deps.now;
+  /** The one run allowed to act. Back and a newer Play move it on; an older run then ends without status, penalty or player call. */
+  let run = 0, active = 0;
+  let stopRun: AbortController | null = null;
+  const begin = () => { stopRun?.abort(); stopRun = new AbortController(); active = ++run; return { id: run, signal: stopRun.signal }; };
+  const finish = (id: number) => { if (active === id) active = 0; };
   const pathFailures = new Map<string, number>();
   function noteFailure(id: string) {
     if (!deps.reviewedPaths?.has(id)) return;
@@ -85,14 +95,19 @@ export function createResolver(deps: ResolverDeps) {
   }
 
   async function offers(workKey: string): Promise<HandoffOffer[]> { try { return (await deps.offers?.(workKey)) ?? []; } catch { return []; } }
-  async function unavailable(workKey: string, message: UnavailableMessage, reasons: AttemptReason[]): Promise<ResolveOutcome> {
+  const cancelled = (reasons: AttemptReason[]): ResolveOutcome => ({ kind: 'unavailable', message: 'CANCELLED', reasons, offers: [] });
+  async function unavailable(workKey: string, message: UnavailableMessage, reasons: AttemptReason[], id = run): Promise<ResolveOutcome> {
     const list = message === 'CANCELLED' ? [] : await offers(workKey);
+    if (id !== run) return cancelled(reasons);
     status({ type: 'unavailable', message, reasons, offers: list });
     return { kind: 'unavailable', message, reasons, offers: list };
   }
 
-  async function attempt(workKey: string, kind: 'vod' | 'live', ranked: Candidate[], startPositionMs: number | null, reasons: AttemptReason[]): Promise<ResolveOutcome> {
-    const started = deps.now();
+  async function attempt(workKey: string, kind: 'vod' | 'live', ranked: Candidate[], startPositionMs: number | null, reasons: AttemptReason[], id: number, signal: AbortSignal, until: number, started: number): Promise<ResolveOutcome> {
+    const left = () => until - clock();
+    let outOfTime = false;
+    /** Servers that did not answer in this run: their other files wait until every other server was asked. */
+    const silent = new Set<string>();
     let attempts = 0;
     let waiting = false;
     const skippedProviders = new Set<string>();
@@ -107,11 +122,15 @@ export function createResolver(deps: ResolverDeps) {
     const owner = session;
     let more = deps.remaining;
     while (true) {
-      if (attempts >= budget.maxAttempts || deps.now() - started >= budget.totalMs) break;
-      if (!pending.length && more && owner) {
+      if (id !== run) return cancelled(reasons);
+      if (attempts >= budget.maxAttempts) break;
+      if (left() <= 0) { outOfTime = true; break; }
+      const nextHost = pending.length ? hostOf(pending[0]!.url) : null;
+      if ((!pending.length || (nextHost !== null && silent.has(nextHost))) && more && owner) {
         const late = await more(workKey).catch(() => []);
+        if (id !== run) return cancelled(reasons);
         more = undefined;
-        if (session !== owner) return { kind: 'unavailable', message: 'CANCELLED', reasons, offers: [] };
+        if (session !== owner) return cancelled(reasons);
         const extra = late.filter(c => deps.gate(c).ok && !owner.tried.has(c.stableSourceId));
         if (extra.length) {
           owner.ranked = deps.rank([...owner.ranked, ...extra]);
@@ -131,6 +150,7 @@ export function createResolver(deps: ResolverDeps) {
       let gated = deps.gate(candidate);
       if (gated.ok && candidate.refresh === 'resolve-again' && deps.refresh) {
         try { candidate = await deps.refresh(candidate); } catch { candidate = null; }
+        if (id !== run) return cancelled(reasons);
         if (!candidate) { reasons.push({ stableSourceId: original.stableSourceId, name: original.name, code: 'RESOLVE_FAILED' }); session?.tried.add(original.stableSourceId); continue; }
         gated = deps.gate(candidate);
       }
@@ -140,77 +160,86 @@ export function createResolver(deps: ResolverDeps) {
       session?.tried.add(candidate.stableSourceId);
       if (session) session.current = candidate;
       const subs = candidate.subtitles.filter(s => s.format === 'srt' || s.format === 'webvtt'), sub = subs[0] ?? null;
-      let result = await deps.controller.start({ stableSourceId: candidate.stableSourceId, url: candidate.url, kind, startPositionMs, ...(candidate.formatProbe ? { expectHls: true } : {}), externalSubtitle: sub ? { url: sub.url, language: sub.language } : null, ...(subs.length > 1 ? { moreSubtitles: subs.slice(1).map(s => ({ url: s.url, language: s.language })) } : {}) });
+      // Another attempt may follow: this one must leave time for it. The last one gets all that is left.
+      const last = attempts >= budget.maxAttempts || (!pending.length && !more);
+      let result = await deps.controller.start({ signal, limitMs: last ? left() : left() * ATTEMPT_SHARE, stableSourceId: candidate.stableSourceId, url: candidate.url, kind, startPositionMs, ...(candidate.formatProbe ? { expectHls: true } : {}), externalSubtitle: sub ? { url: sub.url, language: sub.language } : null, ...(subs.length > 1 ? { moreSubtitles: subs.slice(1).map(s => ({ url: s.url, language: s.language })) } : {}) });
+      if (id !== run) return cancelled(reasons); // Back or a newer Play owns the player now; nothing is learned or stored.
       if (result.ok && deps.verifyStarted && deps.controller.release) {
         let refused: string | null = null;
         try { refused = deps.verifyStarted(candidate); } catch { refused = null; }
         if (refused) {
           const released = await deps.controller.release();
+          if (id !== run) return cancelled(reasons);
           result = released === 'stuck' ? { ok: false, failure: 'RELEASE_FAILED', code: 'release-not-none' } : { ok: false, failure: 'OPEN_FAILED', code: refused };
         }
       }
       try { deps.observe?.(candidate, result); } catch { /* Learning never breaks playback. */ }
       const at = new Date(deps.now()).toISOString();
       if (result.ok) {
-        await penalize(at); // Another server answered, so the silent one was at fault.
+        void penalize(at); // Another server answered, so the silent one was at fault.
         if (deps.reviewedPaths) for (const id of pathFailures.keys()) {
           if (compareDeliveryPaths(id, candidate.stableSourceId, deps.reviewedPaths) === 'shared') pathFailures.delete(id);
         }
-        await deps.health.success(candidate.stableSourceId, at).catch(() => undefined);
+        void deps.health.success(candidate.stableSourceId, at).catch(() => undefined);
         status({ type: 'playing', stableSourceId: candidate.stableSourceId, name: candidate.name, attempt: attempts });
-        return { kind: 'playing', stableSourceId: candidate.stableSourceId, attempt: attempts, elapsedMs: deps.now() - started };
+        return { kind: 'playing', stableSourceId: candidate.stableSourceId, attempt: attempts, elapsedMs: clock() - started };
       }
       const failure: FailureClass = result.failure;
       reasons.push({ stableSourceId: candidate.stableSourceId, name: candidate.name, code: `${failure}${result.code && result.code !== 'unknown' ? ':' + result.code : ''}` });
-      if (failure === 'CANCELLED') return unavailable(workKey, 'CANCELLED', reasons);
+      if (failure === 'CANCELLED') return unavailable(workKey, 'CANCELLED', reasons, id);
       // Network loss is not the source's fault: no health penalty, no walk through the remaining sources.
       if (failure !== 'RELEASE_FAILED' && failure !== 'PLAYER_STUCK' && failure !== 'BUSY' && offline(candidate)) { waiting = true; continue; }
       otherServersFirst(candidate.url);
       noteFailure(candidate.stableSourceId);
       preferAlternatives(pending);
-      if (UNREACHABLE.test(result.code)) { unreachable.push(candidate); continue; }
-      await deps.health.failure(candidate.stableSourceId, failure, at).catch(() => undefined);
-      if (failure === 'RELEASE_FAILED' || failure === 'PLAYER_STUCK' || failure === 'BUSY') return unavailable(workKey, 'PLAYER_STUCK', reasons);
+      if (UNREACHABLE.test(result.code)) { const host = hostOf(candidate.url); if (host) silent.add(host); unreachable.push(candidate); continue; }
+      if (result.code === DEADLINE_CODE) continue; // LORI ended it to keep the deadline: not held against the source.
+      void deps.health.failure(candidate.stableSourceId, failure, at).catch(() => undefined);
+      if (failure === 'RELEASE_FAILED' || failure === 'PLAYER_STUCK' || failure === 'BUSY') return unavailable(workKey, 'PLAYER_STUCK', reasons, id);
       if (candidate.lane === 'user' && /AUTH|401|403|UNAUTHORIZED/i.test(result.code)) skippedProviders.add(candidate.providerId);
     }
     // No server answered: that is an outage, not a list of broken sources. No penalty, and they may be tried again.
     if (unreachable.length && unreachable.length === attempts) { for (const c of unreachable) session?.tried.delete(c.stableSourceId); waiting = true; }
-    if (waiting) return unavailable(workKey, 'OFFLINE', reasons);
-    await penalize(new Date(deps.now()).toISOString());
-    return unavailable(workKey, attempts === 0 && reasons.every(r => r.code.startsWith('INELIGIBLE')) ? 'NO_ELIGIBLE_SOURCE' : 'ALL_SOURCES_FAILED', reasons);
+    if (waiting) return unavailable(workKey, 'OFFLINE', reasons, id);
+    void penalize(new Date(deps.now()).toISOString());
+    if (outOfTime || (attempts > 0 && left() <= 0)) return unavailable(workKey, 'TIMED_OUT', reasons, id);
+    return unavailable(workKey, attempts === 0 && reasons.every(r => r.code.startsWith('INELIGIBLE')) ? 'NO_ELIGIBLE_SOURCE' : 'ALL_SOURCES_FAILED', reasons, id);
   }
 
   // Midstream: the controller emits `failed` only after its own ladder is exhausted.
   deps.controller.onEvent(event => {
-    if (event.type !== 'failed' || !session || busy) return;
+    if (event.type !== 'failed' || !session || active) return;
     if (event.failure === 'RELEASE_FAILED' || event.failure === 'PLAYER_STUCK') { void unavailable(session.workKey, 'PLAYER_STUCK', [{ stableSourceId: session.current?.stableSourceId ?? null, name: session.current?.name ?? '', code: event.failure }]); return; }
     if (session.midstream >= budget.midstreamMax) { void unavailable(session.workKey, 'ALL_SOURCES_FAILED', [{ stableSourceId: session.current?.stableSourceId ?? null, name: session.current?.name ?? '', code: `MIDSTREAM:${event.failure}` }]); return; }
     session.midstream++;
     const s = session;
-    busy = true;
+    const { id, signal } = begin(), started = clock();
     const position = s.kind === 'vod' ? Math.max(0, event.positionMs - 10000) : null;
-    void attempt(s.workKey, s.kind, s.ranked, position, [{ stableSourceId: s.current?.stableSourceId ?? null, name: s.current?.name ?? '', code: `MIDSTREAM:${event.failure}` }])
-      .finally(() => { busy = false; });
+    void attempt(s.workKey, s.kind, s.ranked, position, [{ stableSourceId: s.current?.stableSourceId ?? null, name: s.current?.name ?? '', code: `MIDSTREAM:${event.failure}` }], id, signal, started + budget.totalMs, started)
+      .finally(() => finish(id));
   });
 
   return {
-    async resolve(request: { workKey: string; kind: 'vod' | 'live'; startPositionMs: number | null }): Promise<ResolveOutcome> {
-      if (busy) return { kind: 'unavailable', message: 'CANCELLED', reasons: [{ stableSourceId: null, name: '', code: 'RESOLVER_BUSY' }], offers: [] };
-      busy = true;
+    async resolve(request: { workKey: string; kind: 'vod' | 'live'; startPositionMs: number | null; /** Absolute, on `clock`: a repeated round of the same Play shares the first one's deadline. */ until?: number }): Promise<ResolveOutcome> {
+      const { id, signal } = begin(), started = clock(), until = Math.min(request.until ?? Infinity, started + budget.totalMs);
+      session = null;
       try {
         status({ type: 'starting', workKey: request.workKey });
         let collected: Candidate[] = [];
         try { collected = await deps.collect(request.workKey); } catch { collected = []; }
+        if (id !== run) return cancelled([]);
         const eligible: Candidate[] = [];
         const reasons: AttemptReason[] = [];
         for (const c of collected) { const g = deps.gate(c); if (g.ok) eligible.push(c); else reasons.push({ stableSourceId: c.stableSourceId, name: c.name, code: `INELIGIBLE:${g.reason}` }); }
-        if (!eligible.length && !deps.remaining) return unavailable(request.workKey, 'NO_ELIGIBLE_SOURCE', reasons);
+        if (!eligible.length && !deps.remaining) return unavailable(request.workKey, 'NO_ELIGIBLE_SOURCE', reasons, id);
         const ranked = deps.rank(eligible);
         session = { workKey: request.workKey, kind: request.kind, ranked, tried: new Set(), midstream: 0, current: null };
-        return await attempt(request.workKey, request.kind, ranked, request.startPositionMs, reasons);
-      } finally { busy = false; }
+        return await attempt(request.workKey, request.kind, ranked, request.startPositionMs, reasons, id, signal, until, started);
+      } finally { finish(id); }
     },
-    end(): void { session = null; },
+    /** Ends whatever runs: its requests are aborted and its late answers are ignored. */
+    end(): void { stopRun?.abort(); stopRun = null; run++; active = 0; session = null; },
+    clock,
     session: () => (session ? { workKey: session.workKey, tried: [...session.tried], midstream: session.midstream, current: session.current?.stableSourceId ?? null } : null),
     budget,
   };

@@ -88,23 +88,23 @@ export function createUserAddons(o: {
     const descriptor: ProviderDescriptor = { id: `addon:${a.id}`, lane: 'user', kind: 'addon', contentTypes: types.includes('series') ? (types.includes('movie') ? ['movie', 'episode'] : ['episode']) : ['movie'], capabilities: ['resolve'],
       formats: ['mp4', 'hls'], auth: 'none', idTriggers: ['imdb', 'tmdb', 'provider'], /* asked for any title; answers only when LORI knows its IMDb id */ origins: { api: [a.origin], media: [...o.mediaOrigins].sort(), artwork: [], subtitles: [...o.mediaOrigins].sort() } };
     const label = `${manifest.name} (${new URL(a.origin).host})`;
-    const resolve = async (k: WorkKey): Promise<Candidate[]> => {
+    const resolve = async (k: WorkKey, signal?: AbortSignal): Promise<Candidate[]> => {
       if (!o.controlAllows() || !switchedOn || o.registryBlocks?.(a.origin)) return [];
       const sid = stremioId(k, o.imdbOf); if (!sid || !(await client.supports('stream', sid.type, sid.id))) return [];
       const out: Candidate[] = [];
-      for (const s of await client.streams(sid.type, sid.id)) {
+      for (const s of await client.streams(sid.type, sid.id, signal)) {
         const r = filterStream(s, { addonId: a.id, lane: 'user', workKey: k, kind: 'vod', approvedMediaOrigins: o.mediaOrigins, approvedSubtitleOrigins: o.mediaOrigins, allowPrivateHttp: false });
         if ('accept' in r && r.accept) out.push({ ...r.candidate, name: `${label} · ${r.candidate.name}`.slice(0, 160) });
       }
       // 3B: the add-on's own subtitles resource, only for a title it can play; files outside the approved origins are dropped.
       if (out.length && manifest.resources.some(r => r.name === 'subtitles')) {
-        const extra = addonSubtitles(await client.subtitles(sid.type, sid.id).catch(() => []), o.mediaOrigins);
+        const extra = addonSubtitles(await client.subtitles(sid.type, sid.id, signal).catch(() => []), o.mediaOrigins);
         if (extra.length) for (const c of out) c.subtitles = rankSubtitles([...c.subtitles, ...extra.filter(x => !c.subtitles.some(y => y.url === x.url))].slice(0, 12), o.subtitlePriority?.() ?? []);
       }
       return out;
     };
     unregister(a.id);
-    o.engine.register(descriptor, { resolve: (k) => resolve(k) }, descriptor);
+    o.engine.register(descriptor, { resolve: (k, ctx) => resolve(k, ctx?.signal) }, descriptor);
     registered.set(a.id, manifest); failures.delete(a.id);
     return { ok: true, name: manifest.name };
   }

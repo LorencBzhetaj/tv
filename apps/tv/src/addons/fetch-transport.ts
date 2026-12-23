@@ -6,7 +6,8 @@ export function fetchAddonTransport(fetchImpl: typeof fetch, signal?: AbortSigna
     async get(url, limits) {
       const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), limits.timeoutMs);
       const abort = () => ctl.abort();
-      if (signal?.aborted) abort(); else signal?.addEventListener('abort', abort, { once:true });
+      const signals = [signal, limits.signal].filter((x): x is AbortSignal => !!x);
+      for (const x of signals) if (x.aborted) abort(); else x.addEventListener('abort', abort, { once: true });
       try {
         const r = await fetchImpl(url, { credentials: 'omit', redirect: 'error', cache: 'no-store', signal: ctl.signal });
         if (r.status === 429) throw new Error('ADDON_RATE_LIMITED');
@@ -26,7 +27,7 @@ export function fetchAddonTransport(fetchImpl: typeof fetch, signal?: AbortSigna
         const bytes = new Uint8Array(await r.arrayBuffer());
         if (bytes.length > limits.maxBytes) throw new Error('ADDON_TOO_LARGE');
         return bytes;
-      } finally { clearTimeout(timer); signal?.removeEventListener('abort', abort); abort(); }
+      } finally { clearTimeout(timer); for (const x of signals) x.removeEventListener('abort', abort); abort(); }
     },
   };
 }

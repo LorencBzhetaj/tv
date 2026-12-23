@@ -141,7 +141,7 @@ test('the quality setting on the real films, through the engine and its real sto
   const label = url => { const s = seed.items.find(i => i.title === title).sources.find(x => x.url === url); assert.ok(s, url); return s.quality; };
   const controller = { start: async r => { const q = label(r.url); opens.push(q); if (broken.includes(q)) return { ok: false, failure: 'NATIVE_ERROR', code: 'x' };
       track = [{ type: 'VIDEO', index: 0, extra_info: JSON.stringify({ fourCC: 'H264', Width: '1920', Height: String(size[q][title]), Bit_rate: '3000000' }) }]; return { ok: true, generation: 1 }; },
-    onEvent: () => () => {}, videoTrack: () => track, release: async () => 'released' };
+    onEvent: () => () => {}, state: () => 'idle', videoTrack: () => track, release: async () => 'released' };
   const engine = pb.createPlaybackEngine({ controller, catalog, stores, profileId: () => 'default', mediaOrigins: new Set(seed.mediaOrigins), preflight: { check: async url => ({ ok: true, url, kind: 'file', checkedUris: 1 }) }, nowMs: () => nowMs });
   const play = async cap => {
     await stores.ranking.put('default', { ...(await stores.ranking.get('default')), qualityCap: cap }); opens = [];

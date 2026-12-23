@@ -38,7 +38,8 @@ test('external clip fails the specific episode runtime check and releases the pl
 });
 
 test('external special retains completion across Back and rewatch, scoped to starting profile', async () => {
-  const key = 'e:tmdb:5:0:2', clock = fakeClock(), mock = strictAvPlay(clock, {});
+  // 60 s long, so that the end arrives at the end: an end far before the known length is a broken stream (2026-12-23).
+  const key = 'e:tmdb:5:0:2', clock = fakeClock(), mock = strictAvPlay(clock, { duration: 60000 });
   const stores = createStores(new MemoryStore());
   const policy = await loadTs('src/progress/policy.ts');
   let profile = 'default';
@@ -56,7 +57,7 @@ test('external special retains completion across Back and rewatch, scoped to sta
     await run(clock, mock, 45000);
     assert.equal((await play).kind, 'playing');
     assert.equal((await read()).state, 'started');
-    if (finish) mock.emit('onstreamcompleted');
+    if (finish) { await run(clock, mock, 14000); mock.emit('onstreamcompleted'); }
     profile = 'other';
     const stop = engine.stop();
     await run(clock, mock, 1000);
@@ -135,7 +136,7 @@ test('early opening failure waits for delayed quality-ranked fallback without re
     [desc('fast'), { resolve: async () => [cand('broken', 'fast')] }],
     [desc('slow'), { resolve: () => new Promise(r => { release = r; }) }],
   ]);
-  const discovery = D.createDiscovery({ engine: e, local: () => [] });
+  const discovery = D.createDiscovery({ engine: e, local: () => [], timer: clock }); // one clock for the ranking wait too
   const engine = m.createPlaybackEngine({ controller: player.createSessionController(mock.av, { scheduler: clock }),
     catalog: svc.createCatalogService([]), stores: createStores(new MemoryStore()), profileId: () => 'default',
     nowMs: clock.now, beginDiscovery: discovery.begin,

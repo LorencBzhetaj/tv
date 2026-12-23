@@ -39,7 +39,7 @@ export function createDiscovery(o: {
     const ready = new Promise<Candidate[]>(resolve => { early = resolve; });
     const complete = new Promise<DiscoveryResult>(resolve => { finish = resolve; });
 
-    function publish() {
+    const collect = (): Candidate[] => {
       const seen = new Set<string>(), files = new Set<string>(), candidates: Candidate[] = [];
       // A completed provider may already have queued publish when the owner cancels.
       for (const c of stop.signal.aborted ? [] : groups.flat()) {
@@ -48,6 +48,10 @@ export function createDiscovery(o: {
         if (seen.has(c.stableSourceId) || files.has(file)) continue;
         seen.add(c.stableSourceId); files.add(file); candidates.push(c);
       }
+      return candidates;
+    };
+    function publish() {
+      const candidates = collect();
       if (!sent && (candidates.length || !remaining)) { sent = true; early(candidates); }
       if (!remaining) finish({ candidates, reports: reports.sort((a, b) => a.providerId.localeCompare(b.providerId, 'en')) });
     }
@@ -83,12 +87,17 @@ export function createDiscovery(o: {
       } catch { cancel(); }
     });
     if (!remaining || local.length) void Promise.resolve().then(publish);
-    return { ready, complete, cancel: () => stop.abort() };
+    /** What has been found so far, once every provider answered or `ms` passed: a short wait that lets a better version be ranked first. */
+    const within = (ms: number) => new Promise<Candidate[]>(resolve => {
+      const id = timer.set(() => resolve(collect()), ms);
+      void complete.then(r => { timer.clear(id); resolve(r.candidates); });
+    });
+    return { ready, complete, within, cancel: () => stop.abort() };
   }
   return { begin, discover: (key: WorkKey) => begin(key).complete };
 }
 export type Discovery = ReturnType<typeof createDiscovery>;
-export type DiscoveryRun = ReturnType<Discovery['begin']>;
+export type DiscoveryRun = Omit<ReturnType<Discovery['begin']>, 'within'> & { within?: ReturnType<Discovery['begin']>['within'] };
 
 // Only an independently reviewed, current operator mapping may supply these domains.
 // This reports correlation risk. It never grants eligibility or drops a fallback.

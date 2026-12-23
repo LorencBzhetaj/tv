@@ -43,6 +43,8 @@ export interface PlayerHost {
 
 /** Offline recovery (DEC-24 N8b): at most this many re-resolves per play, each after the network is back and a backoff. */
 export const OFFLINE_RETRIES = 3;
+/** A round is not started with less time than this left. */
+export const RETRY_MIN_MS = 3000;
 /** How long one wait for the network may last before the player gives up and says so. */
 export const OFFLINE_WAIT_MS = 300000;
 const abortableDelay = (ms: number, signal: AbortSignal) => new Promise<void>(resolve => {
@@ -97,22 +99,32 @@ export function createPlayerView(o: {
   /** True once play() has reported a playing title: later 'unavailable' results are midstream. */
   let started = false;
   // Offline recovery: wait for the network (bounded, cancelled by Back), back off, re-resolve; never a tight loop.
-  async function settle(outcome: ResolveOutcome, workKey: WorkKey | null, startMs: number): Promise<void> {
-    for (let retry = 0; workKey && outcome.kind === 'unavailable' && outcome.message === 'OFFLINE' && o.host.network && retry < OFFLINE_RETRIES && open && !closing; retry++) {
+  /** Number of the session on screen. Answers that belong to an older one are dropped. */
+  let session = 0, waitingPlay = 0, closingNow: Promise<boolean> | null = null;
+  async function settle(outcome: ResolveOutcome, workKey: WorkKey | null, startMs: number, until = engine.deadline()): Promise<void> {
+    const mine = session, live = () => mine === session && open && !closing;
+    if (!live() || (outcome.kind === 'unavailable' && outcome.message === 'CANCELLED')) return;
+    for (let retry = 0; workKey && outcome.kind === 'unavailable' && outcome.message === 'OFFLINE' && o.host.network && retry < OFFLINE_RETRIES && live(); retry++) {
+      // The TV itself is offline: the wait is the viewer's, and a new deadline starts when the network is back. Otherwise
+      // the servers did not answer, and further rounds share the deadline of the Play press.
+      const wasOffline = !o.host.network.isOnline();
+      if (!wasOffline && engine.remaining(until) < RETRY_MIN_MS) break;
       say('waitingNetwork'); o.focus.focus('player-close');
       const ctl = new AbortController(); offlineWait = ctl;
       const back = await waitForOnline(o.host.network, { timeoutMs: OFFLINE_WAIT_MS, signal: ctl.signal });
       if (back === 'online') await abortableDelay(backoffDelayMs(retry, { baseMs: 2000, maxMs: 15000 }), ctl.signal);
       if (offlineWait === ctl) offlineWait = null;
-      if (back !== 'online' || ctl.signal.aborted || !open || closing) break;
+      if (!live()) return;
+      if (back !== 'online' || ctl.signal.aborted) break;
+      if (wasOffline) until = engine.deadline(); else if (engine.remaining(until) < RETRY_MIN_MS) break;
       say('preparing');
-      outcome = await engine.play(workKey, startMs);
+      outcome = await engine.play(workKey, startMs, until);
     }
-    if (!open || closing) return;
+    if (!live() || (outcome.kind === 'unavailable' && outcome.message === 'CANCELLED')) return;
     started = outcome.kind === 'playing';
     if (outcome.kind === 'unavailable') {
-      handoffOffer = (outcome.message === 'ALL_SOURCES_FAILED' || outcome.message === 'NO_ELIGIBLE_SOURCE') && o.services.handoff ? outcome.offers[0] ?? null : null;
-      say(outcome.message === 'NO_ELIGIBLE_SOURCE' ? (o.services.providers?.locked ? 'providersLocked' : 'noSource') : outcome.message === 'OFFLINE' ? 'offline' : outcome.message === 'PLAYER_STUCK' ? 'playerStuck' : 'allFailed'); o.focus.focus('player-close');
+      handoffOffer = (outcome.message === 'ALL_SOURCES_FAILED' || outcome.message === 'TIMED_OUT' || outcome.message === 'NO_ELIGIBLE_SOURCE') && o.services.handoff ? outcome.offers[0] ?? null : null;
+      say(outcome.message === 'NO_ELIGIBLE_SOURCE' ? (o.services.providers?.locked ? 'providersLocked' : 'noSource') : outcome.message === 'OFFLINE' ? 'offline' : outcome.message === 'PLAYER_STUCK' ? 'playerStuck' : outcome.message === 'TIMED_OUT' ? 'playTimedOut' : 'allFailed'); o.focus.focus('player-close');
     }
     labels();
   }
@@ -158,6 +170,7 @@ export function createPlayerView(o: {
       if (e.type === 'position' && e.durationMs > 0) { time.textContent = `${clock(e.ms)} / ${clock(e.durationMs)}`; fill.style.width = `${Math.min(100, (e.ms / e.durationMs) * 100)}%`; }
       if (e.type === 'state') labels();
       if (e.type === 'recovering' && !closing) say('recovering');
+      if (e.type === 'buffering' && !live && !closing) say(e.active ? 'healthBuffering' : null);
       if (e.type === 'recovered' && !closing) say(null);
       if (e.type === 'failed' && !closing) say('playbackFailed', e.failure);
       if (e.type === 'subtitle') showCaption(text === 'off' ? '' : e.text, e.durationMs);
@@ -214,20 +227,21 @@ export function createPlayerView(o: {
     const l = live; if (!l || !open || closing) return;
     const c = l.service.get(id); if (!c) return;
     l.channelId = id; lastLive = id; audio = 0; text = 'off'; language = null; showCaption('', 0); health.reset(); say('preparing'); labels();
+    const until = engine.deadline();
     if (engine.state() !== 'idle' && engine.state() !== 'ended') { const r = await engine.stop(); if (r !== 'released') { say('playerStuck'); return; } }
     if (!open || closing || live !== l) return;
     // Quality variants in fallback order (declared quality within the profile's cap, playable only).
     const variants = l.service.variants(id, l.cap);
     if (!variants.length) { say('channelUnavailable'); labels(); return; }
     const out = await playWithFallback(variants, {
-      play: v => engine.playLive(v),
+      play: v => engine.playLive(v, until),
       release: async () => (engine.state() === 'idle' || engine.state() === 'ended' ? 'released' : engine.stop()),
       current: () => open && !closing && live === l && l.channelId === id,
       onTry: (n, of) => { l.variant = n - 1; say('trying', n, of); },
     });
     if (out.kind === 'cancelled') return;
     if (out.kind === 'stuck') say('playerStuck');
-    else if (out.kind === 'failed') say(out.reason === 'MEDIA_ORIGIN_NOT_APPROVED' ? 'channelUnavailable' : 'allFailed');
+    else if (out.kind === 'failed') say(out.reason === 'MEDIA_ORIGIN_NOT_APPROVED' ? 'channelUnavailable' : out.reason === 'TIMED_OUT' ? 'playTimedOut' : 'allFailed');
     else say(null);
     labels();
   }
@@ -248,10 +262,13 @@ export function createPlayerView(o: {
   // (progress saved first) rather than left running in the background; Continue Watching resumes it.
   document.addEventListener('visibilitychange', () => { if (document.hidden && open) void close(); });
 
-  async function close(): Promise<boolean> {
-    if (!open) return false;
-    if (closing) return true;
-    closing = true; started = false; offlineWait?.abort(); offlineWait = null; say('stopping');
+  function close(): Promise<boolean> {
+    if (!open) return Promise.resolve(false);
+    return closingNow ??= shut().finally(() => { closingNow = null; });
+  }
+  /** Back is acknowledged at once: from here on no answer of this session reaches the screen; the player is freed behind it. */
+  async function shut(): Promise<boolean> {
+    closing = true; session++; started = false; offlineWait?.abort(); offlineWait = null; say('stopping');
     const result = await engine.stop();
     closing = false;
     if (result !== 'released') { say('playerStuck'); return true; }
@@ -268,15 +285,19 @@ export function createPlayerView(o: {
     async play(entry: CatalogEntry, workKey: WorkKey, startMs: number): Promise<void> {
       // Parental control at the last step before playback, whoever asked for it.
       if (o.services.profiles && !o.services.profiles.allows(entry.workKey, k => o.services.catalog.certification(k as WorkKey))) return refuse();
+      if (closingNow) { const asked = ++waitingPlay; await closingNow; if (asked !== waitingPlay) return; }
       if (open) return;
+      const mine = ++session, until = engine.deadline();
       handoffOffer = null; open = true; current = entry; audio = 0; text = 'off'; language = null; time.textContent = ''; fill.style.width = '0%';
       overlay.hidden = false; o.covering(true); say('preparing'); labels();
       if (!o.focus.push('player')) { open = false; overlay.hidden = true; o.covering(false); return; }
       started = false;
-      await settle(await engine.play(workKey, startMs), workKey, startMs);
+      const outcome = await engine.play(workKey, startMs, until);
+      if (mine === session) await settle(outcome, workKey, startMs, until);
     },
     /** Live TV: open the overlay on a channel; CH± zaps within the service's channel list, or only within `ring` (Multi-Watch pinned channels). */
     async playLive(service: LiveService, channelId: string, ring?: readonly string[] | null): Promise<void> {
+      if (closingNow) { const asked = ++waitingPlay; await closingNow; if (asked !== waitingPlay) return; }
       if (open) return;
       if (o.services.profiles?.restricted()) return refuse();
       const c = service.get(channelId); if (!c?.playable) return;
@@ -289,6 +310,8 @@ export function createPlayerView(o: {
       if (!o.focus.push('player')) { open = false; overlay.hidden = true; o.covering(false); live.zapper.dispose(); live = null; return; }
       await live.zapper.watch(channelId);
     },
+    /** Resolves when no close is in progress (a new Play waits for it by itself). */
+    settled: () => closingNow ?? Promise.resolve(true),
     liveChannel: () => live?.channelId ?? null,
     lastLiveChannel: () => lastLive,
     /** Back while the overlay is up: always consumed; closes after release. */

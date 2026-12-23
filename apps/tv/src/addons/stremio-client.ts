@@ -3,7 +3,7 @@
 // The transport is injected (on the TV: a bounded fetch; in tests: fixtures).
 import { parseBoundedJson } from '../content/validation.js';
 
-export interface AddonTransport { get(url: string, limits: { maxBytes: number; timeoutMs: number }): Promise<Uint8Array> }
+export interface AddonTransport { get(url: string, limits: { maxBytes: number; timeoutMs: number; signal?: AbortSignal }): Promise<Uint8Array> }
 export const ADDON_LIMITS = Object.freeze({ maxBytes: 2097152, timeoutMs: 10000, concurrency: 4, metas: 500, streams: 100, videos: 2000, catalogs: 50 });
 
 export interface AddonResource { name: string; types: string[] | null; idPrefixes: string[] | null }
@@ -81,10 +81,10 @@ export function createAddonClient(options: { manifestUrl: string; transport: Add
   let active = 0;
   const queue: Array<() => void> = [];
   let cached: AddonManifest | null = null;
-  async function getJson(url: string): Promise<unknown> {
+  async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
     if (active >= ADDON_LIMITS.concurrency) await new Promise<void>(resolve => queue.push(resolve));
     active++;
-    try { return parseBoundedJson(await options.transport.get(url, { maxBytes: ADDON_LIMITS.maxBytes, timeoutMs: ADDON_LIMITS.timeoutMs }), ADDON_LIMITS.maxBytes); }
+    try { return parseBoundedJson(await options.transport.get(url, { maxBytes: ADDON_LIMITS.maxBytes, timeoutMs: ADDON_LIMITS.timeoutMs, ...(signal ? { signal } : {}) }), ADDON_LIMITS.maxBytes); }
     finally { active--; queue.shift()?.(); }
   }
   const client = {
@@ -132,14 +132,14 @@ export function createAddonClient(options: { manifestUrl: string; transport: Add
       return out.slice(0, ADDON_LIMITS.metas);
     },
     /** Subtitles resource (W6): raw entries, bounded; callers keep only approved origins and known languages. */
-    async subtitles(type: string, videoId: string): Promise<Array<{ url: string; lang: string }>> {
-      const body = await getJson(routeUrl(base, 'subtitles', type, videoId));
+    async subtitles(type: string, videoId: string, signal?: AbortSignal): Promise<Array<{ url: string; lang: string }>> {
+      const body = await getJson(routeUrl(base, 'subtitles', type, videoId), signal);
       return (plain(body) && Array.isArray(body.subtitles) ? body.subtitles : []).slice(0, 32).filter(plain)
         .flatMap(x => (typeof x.url === 'string' && typeof x.lang === 'string' ? [{ url: x.url.slice(0, 2048), lang: x.lang.slice(0, 16) }] : []));
     },
     /** Raw stream objects, bounded; callers must pass them through `filterStream`. */
-    async streams(type: string, videoId: string): Promise<unknown[]> {
-      const body = await getJson(routeUrl(base, 'stream', type, videoId));
+    async streams(type: string, videoId: string, signal?: AbortSignal): Promise<unknown[]> {
+      const body = await getJson(routeUrl(base, 'stream', type, videoId), signal);
       return plain(body) && Array.isArray(body.streams) ? body.streams.slice(0, ADDON_LIMITS.streams) : [];
     },
   };

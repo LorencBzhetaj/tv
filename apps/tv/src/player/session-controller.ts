@@ -15,7 +15,8 @@ export const REOPEN_BACKOFF_MAX_MS = 16000;
 
 export interface Scheduler { now(): number; set(fn: () => void, ms: number): number; clear(id: number): void }
 export const realScheduler: Scheduler = {
-  now: () => Date.now(),
+  // Monotonic: a clock correction (the TV sets its time after start-up) must not end or extend a wait.
+  now: () => (typeof performance === 'undefined' ? Date.now() : performance.now()),
   set: (fn, ms) => setTimeout(fn, ms) as unknown as number,
   clear: id => clearTimeout(id),
 };
@@ -32,7 +33,13 @@ export interface PlaybackRequest {
   moreSubtitles?: Array<{ url: string; language: string }>;
   /** Package 3, W6: an address without a media extension; the media check accepts it only as a checked HLS playlist. */
   expectHls?: boolean;
+  /** Time this start may take, media check included; every wait inside is shortened to fit. Absent: the policy limits alone. */
+  limitMs?: number;
+  /** Aborted by Back or by a newer Play: a media check in progress ends at once. */
+  signal?: AbortSignal;
 }
+/** Code of a start that ended because its share of the playback deadline was used up: not evidence against the source. */
+export const DEADLINE_CODE = 'playback-deadline';
 
 /** AVPlay wants a plain path for external subtitles: only packaged file URIs qualify. */
 export function subtitlePath(url: string): string | null {
@@ -50,6 +57,8 @@ export type SessionEvent =
   | { type: 'recovered'; generation: number }
   | { type: 'failed'; failure: FailureClass; code: string; positionMs: number; generation: number }
   | { type: 'ended'; generation: number }
+  /** The player waits for data although the session is up (`active` false: data is flowing again). */
+  | { type: 'buffering'; active: boolean; generation: number }
   /** S1 H11: in-stream subtitles arrive as text events; the app renders them (plain text only). */
   | { type: 'subtitle'; text: string; durationMs: number; generation: number };
 export interface GenerationLogEntry { generation: number; event: 'open' | 'native-none' | 'release-stuck' }
@@ -97,7 +106,7 @@ export function createSessionController(port: AvPlayPort, options: {
   let lastChangeAt = 0;
   let verifying: { done: Waiter<'ok' | FailureClass>; code: string } | null = null;
   let recovering = false;
-  let networkLost = false;
+  let networkLost = false, reopenOnResume = false, positionAtLoss = 0;
   let reopenTimes: number[] = [];
   let vodReopensUsed = 0;
   let recoveryAttempt = 0;
@@ -156,6 +165,7 @@ export function createSessionController(port: AvPlayPort, options: {
         // Buffering after a seek LORI asked for is expected, not a stall (TV acceptance 2026-12-12: three ±10 s presses
         // with normal buffering handed the film to another version).
         if (state === 'playing' && current && bufferingSince === null && clock.now() > seekGraceUntil) bufferingSince = clock.now();
+        if (state === 'playing') emit({ type: 'buffering', active: true, generation: gen });
         if (state === 'playing' && current) {
           const limit = current.kind === 'live' ? policy.bufferingLiveMs : policy.bufferingVodMs;
           if (bufferingTimer !== null) clock.clear(bufferingTimer);
@@ -164,6 +174,7 @@ export function createSessionController(port: AvPlayPort, options: {
       },
       onbufferingcomplete: () => {
         if (gen !== generation) return;
+        if (buffering && state === 'playing') emit({ type: 'buffering', active: false, generation: gen });
         buffering = false;
         lastChangeAt = clock.now();
         if (bufferingTimer !== null) { clock.clear(bufferingTimer); bufferingTimer = null; }
@@ -218,10 +229,12 @@ export function createSessionController(port: AvPlayPort, options: {
     }
   }
 
+  const cancelledStart: StartResult = { ok: false, failure: 'CANCELLED', code: 'released' };
   async function failWith(failure: FailureClass, code: string): Promise<StartResult> {
     clearTimers();
     verifying = null;
-    const released = await releaseNative();
+    const gen = generation, released = await releaseNative();
+    if (gen !== generation) return cancelledStart; // release() ran meanwhile and owns the state now.
     if (released === 'stuck') { setState('stuck'); return { ok: false, failure: 'RELEASE_FAILED', code: 'release-not-none' }; }
     setState('idle');
     return { ok: false, failure, code };
@@ -236,11 +249,16 @@ export function createSessionController(port: AvPlayPort, options: {
     // A failed file is forgotten, so choosing that language again retries it.
     void options.loadSidecar(url).then(c => { if (c) entry.cues = c; else sidecars.delete(url); }, () => { sidecars.delete(url); });
   };
-  async function openAndVerify(request: PlaybackRequest, positionMs: number | null): Promise<StartResult> {
+  async function openAndVerify(request: PlaybackRequest, positionMs: number | null, limitMs = Infinity): Promise<StartResult> {
+    const until = clock.now() + limitMs, before = generation;
+    /** A policy limit shortened to what is left of this start; `cut` tells which of the two ended the wait. */
+    const within = (ms: number) => { const left = Math.max(0, until - clock.now()); return { ms: Math.min(ms, left), cut: left < ms }; };
     if (options.allowUrl && !options.allowUrl(request.url)) return { ok: false, failure: 'OPEN_FAILED', code: 'url-not-approved' };
     let native = 'UNKNOWN';
     try { native = port.getState(); } catch { /* Handled below. */ }
     if (native !== 'NONE' && await releaseNative() === 'stuck') { setState('stuck'); return { ok: false, failure: 'PLAYER_STUCK', code: 'not-none-before-open' }; }
+    if (before !== generation) return cancelledStart;
+    if (within(1).cut) return { ok: false, failure: 'PREPARE_TIMEOUT', code: DEADLINE_CODE };
     const gen = ++generation;
     logGeneration({ generation: gen, event: 'open' });
     buffering = false; bufferingSince = null; firstTime = null; lastTime = 0; lastChangeAt = clock.now();
@@ -263,8 +281,9 @@ export function createSessionController(port: AvPlayPort, options: {
     }
     setState('preparing');
     let prepareError = 'unknown';
+    const prepareLimit = within(policy.startupMs);
     const preparation = wait<'ready' | 'error' | 'timeout'>(resolve => {
-      const timer = later(() => resolve('timeout'), policy.startupMs);
+      const timer = later(() => resolve('timeout'), prepareLimit.ms);
       const native = new Promise<void>(settle => {
         try {
           port.prepareAsync(() => { clock.clear(timer); settle(); resolve('ready'); },
@@ -275,11 +294,11 @@ export function createSessionController(port: AvPlayPort, options: {
     });
     const prepared = await preparation;
     if (prepared === 'cancelled' || gen !== generation) return { ok: false, failure: 'CANCELLED', code: 'released' };
-    if (prepared === 'timeout') return failWith('PREPARE_TIMEOUT', 'startup-deadline');
+    if (prepared === 'timeout') return failWith('PREPARE_TIMEOUT', prepareLimit.cut ? DEADLINE_CODE : 'startup-deadline');
     if (prepared === 'error') return failWith('NATIVE_ERROR', prepareError);
     if (request.kind === 'vod' && positionMs !== null && positionMs > 0) {
       const sought = await wait<boolean>(resolve => {
-        const timer = later(() => resolve(false), policy.startupMs);
+        const timer = later(() => resolve(false), within(policy.startupMs).ms);
         try { port.seekTo(positionMs, () => { clock.clear(timer); resolve(true); }, () => { clock.clear(timer); resolve(false); }); }
         catch { clock.clear(timer); resolve(false); }
       });
@@ -287,9 +306,10 @@ export function createSessionController(port: AvPlayPort, options: {
     }
     try { port.play(); } catch (error) { return failWith('NATIVE_ERROR', avPlayErrorCode(error)); }
     setState('starting');
+    const verifyLimit = within(policy.verifyDeadlineMs);
     const verdict = await wait<'ok' | FailureClass>(resolve => {
       verifying = { done: resolve, code: 'unknown' };
-      later(() => { if (verifying) { verifying = null; resolve('NO_CLOCK_ADVANCE'); } }, policy.verifyDeadlineMs);
+      later(() => { if (verifying) { verifying = null; resolve('NO_CLOCK_ADVANCE'); } }, verifyLimit.ms);
       const poll = () => {
         if (gen !== generation || !verifying) return;
         try { onTime(gen, port.getCurrentTime()); } catch { /* Callback path still works. */ }
@@ -298,7 +318,8 @@ export function createSessionController(port: AvPlayPort, options: {
       later(poll, 250);
     });
     if (verdict === 'cancelled' || gen !== generation) return { ok: false, failure: 'CANCELLED', code: 'released' };
-    if (verdict !== 'ok') return failWith(verdict, verdict === 'NATIVE_ERROR' ? 'native-error-during-start' : 'clock-did-not-advance');
+    // Still waiting for data is a slow server, not a decoder that cannot play the file: the code keeps the two apart.
+    if (verdict !== 'ok') return failWith(verdict, verdict === 'NATIVE_ERROR' ? 'native-error-during-start' : verifyLimit.cut ? DEADLINE_CODE : buffering ? 'still-buffering' : 'clock-did-not-advance');
     setState('playing');
     watchdog(gen);
     return { ok: true, generation: gen };
@@ -335,13 +356,14 @@ export function createSessionController(port: AvPlayPort, options: {
   /** `nextVersion`: the source itself keeps failing (repeated stalls), so no same-source reopen: hand over at once. */
   async function midstream(gen: number, reason: FailureClass, code: string, force = false, nextVersion = false): Promise<void> {
     if (gen !== generation || recovering || !current) return;
-    recovering = true;
-    const request = current;
+    recovering = true; reopenOnResume = false;
+    const request = current, wasPaused = state === 'paused';
     const positionMs = request.kind === 'vod' ? lastTime : 0;
     clearTimers();
     verifying = null;
     if (nextVersion || !budgetAllows(force)) {
       const released = await releaseNative();
+      if (gen !== generation) return; // Closed meanwhile: the old session reports nothing any more.
       recovering = false;
       setState(released === 'stuck' ? 'stuck' : 'idle');
       emit({ type: 'failed', failure: released === 'stuck' ? 'RELEASE_FAILED' : reason, code, positionMs, generation: gen });
@@ -351,39 +373,44 @@ export function createSessionController(port: AvPlayPort, options: {
     setState('recovering');
     emit({ type: 'recovering', reason, attempt: recoveryAttempt, generation: gen });
     const released = await releaseNative();
+    if (gen !== generation) return;
     if (released === 'stuck') {
       recovering = false; setState('stuck');
       emit({ type: 'failed', failure: 'RELEASE_FAILED', code: 'release-not-none', positionMs, generation: gen });
       return;
     }
     await sleep(backoffDelayMs(recoveryAttempt - 1, { baseMs: policy.reopenDelayMs, maxMs: REOPEN_BACKOFF_MAX_MS, ...(options.random ? { random: options.random } : {}) }));
-    if (gen !== generation) { recovering = false; return; }
+    if (gen !== generation) return;
     const result = await openAndVerify(request, request.kind === 'vod' ? Math.max(0, positionMs - 10000) : null);
+    if (!result.ok && result.failure === 'CANCELLED') return;
     recovering = false;
-    if (result.ok) emit({ type: 'recovered', generation: result.generation });
-    else if (result.failure !== 'CANCELLED') emit({ type: 'failed', failure: result.failure, code: result.code, positionMs, generation });
+    if (result.ok) {
+      if (wasPaused) { try { port.pause(); setState('paused'); } catch { /* It plays; the button says so. */ } } // A paused film stays paused.
+      emit({ type: 'recovered', generation: result.generation });
+    }
+    else emit({ type: 'failed', failure: result.failure, code: result.code, positionMs, generation });
   }
 
   async function release(): Promise<'released' | 'stuck'> {
-    if (state === 'stuck') return 'stuck';
-    generation++;
+    // 'stuck' is asked again: Back repeats the bounded Stop+Close, and a player that let go in the meantime is usable.
+    const mine = ++generation;
     clearTimers();
-    verifying = null; rectOverride = null;
+    verifying = null; rectOverride = null; recovering = false; reopenOnResume = false;
     cancelWaiters();
     setState('releasing');
     const result = await releaseNative();
+    if (mine !== generation) return result; // A second release took over and reports the state.
     current = null;
-    recovering = false;
     setState(result === 'released' ? 'idle' : 'stuck');
     return result;
   }
 
   return {
     async start(request: PlaybackRequest): Promise<StartResult> {
-      if (state === 'stuck') return { ok: false, failure: 'PLAYER_STUCK', code: 'stuck' };
+      if (state === 'stuck' && port.getState() !== 'NONE') return { ok: false, failure: 'PLAYER_STUCK', code: 'stuck' };
       if (state !== 'idle' && state !== 'ended') return { ok: false, failure: 'BUSY', code: state };
-      current = request; stallTimes = []; reopenTimes = []; vodReopensUsed = 0; jumpsUndone = 0; recoveryAttempt = 0; networkBudget.reset(); externalOn = false; chosen = 0;
-      return openAndVerify(request, request.startPositionMs);
+      current = request; networkLost = false; stallTimes = []; reopenTimes = []; vodReopensUsed = 0; jumpsUndone = 0; recoveryAttempt = 0; networkBudget.reset(); externalOn = false; chosen = 0;
+      return openAndVerify(request, request.startPositionMs, request.limitMs);
     },
     release,
     pause(): boolean {
@@ -394,6 +421,8 @@ export function createSessionController(port: AvPlayPort, options: {
     },
     resume(): boolean {
       if (state !== 'paused') return false;
+      // The connection changed while paused: it is opened again now that the viewer asks for it, not before.
+      if (reopenOnResume) { reopenOnResume = false; lastTime = positionAtLoss; setState('playing'); void midstream(generation, 'STALL', 'network-change', true); return true; }
       try { port.play(); } catch { return false; }
       lastChangeAt = clock.now();
       setState('playing');
@@ -453,7 +482,8 @@ export function createSessionController(port: AvPlayPort, options: {
     /** R3: a network change reopens without consuming the reopen budget. */
     notifyNetwork(online: boolean): void {
       if (!online) { networkLost = true; return; }
-      if (networkLost && (state === 'playing' || state === 'paused')) { networkLost = false; void midstream(generation, 'STALL', 'network-change', true); }
+      if (networkLost && state === 'paused') { networkLost = false; reopenOnResume = true; positionAtLoss = lastTime; return; }
+      if (networkLost && state === 'playing') { networkLost = false; void midstream(generation, 'STALL', 'network-change', true); }
       networkLost = false;
     },
     onEvent(listener: (event: SessionEvent) => void): () => void { listeners.add(listener); return () => listeners.delete(listener); },
