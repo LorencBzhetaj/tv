@@ -1,5 +1,13 @@
 # LORI TV — Agent handoff
 
+## STAB hardware-tested baseline — READY_FOR_REVIEW
+
+Owner reports successful physical operation on Samsung UE50M70HAUXXH, Tizen 10.0. This supersedes the earlier awaiting-feedback note. SDK launch confirmed. Individual HW-01–14 observations including 30-minute stability still need explicit evidence. Browser integration remains BLOCKED. P0-01 resolved with LORITVDev.wgt. Standardize future WGT transfer names on the application suffix without spaces, preserving signed bytes and IDs. See [release hash, hardware matrix and Model A Hybrid gap analysis](STAB-HARDWARE-HYBRID.md).
+
+## STAB recovery — INSTALLED_AWAITING_MANUAL_VALIDATION
+
+Samsung UE50M70HAUXXH Tizen 10.0. install-permit exit 0. Installing with spaces failed even after permit and after clean removal. Short package ID removal failed. Full LoriDv0001.LORITVDev removal succeeded, absence confirmed. SDK getTVInstallCmd formats the remote path without quotes. Using a byte-identical copy named LORITVDev.wgt resolved P0-01. Platform reported install completed, exit 0, 27.426 s SDK, 31.308 s wall. Before/after LORI registrations identical including all three pilots. STAB-5d6e59c package 0.1.0, no live version readback. Launch exit 0, PID 14805, 5.886 s CLI wall, not render latency. HW-01 visual confirmation pending. HW-02 to HW-14 NOT_EXECUTED. Evidence under %USERPROFILE%/lori-evidence/STAB-permit-1798072441272. No rollback or resigning.
+
 ## STAB-5d6e59c physical attempt 2026-12-24 — DEPLOYMENT_FAILED / READY_FOR_REVIEW
 
 Owner authorized normal Dev replacement and potential Dev-only data loss, superseding the prior data-risk hold. Preflight PASS. Samsung UE50M70HAUXXH Tizen 10.0 online, approved WGT SHA-256 0f3cf6aa39b0e50317cd7b69f8d26f68f03541ab3a17eab664e98ccbf5288ec7, LoriDv0001.LORITVDev 0.1.0, seven rollback files present. One tizen.bat install -s 192.168.0.5:26101 -n "LORI TV Dev.wgt" -- <permanent release directory> attempt. Transfer PASS. Installation FAIL (P0), exit 1, SDK 8.628 s, wall 12.780 s. "Failed to install Tizen application." Platform log blank, log_enable disabled, local cli.log only records InstallCLI invocation. No evidence identifying the specific cause. Revocation remains unverified.
