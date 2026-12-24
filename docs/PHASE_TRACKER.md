@@ -1,5 +1,19 @@
 # LORI TV — Phase tracker
 
+## STAB-5d6e59c physical attempt 2026-12-24 — DEPLOYMENT_FAILED / READY_FOR_REVIEW
+
+Owner authorized normal Dev replacement and potential Dev-only data loss, superseding the prior data-risk hold. Preflight PASS. Samsung UE50M70HAUXXH Tizen 10.0 online, approved WGT SHA-256 0f3cf6aa39b0e50317cd7b69f8d26f68f03541ab3a17eab664e98ccbf5288ec7, LoriDv0001.LORITVDev 0.1.0, seven rollback files present. One tizen.bat install -s 192.168.0.5:26101 -n "LORI TV Dev.wgt" -- <permanent release directory> attempt. Transfer PASS. Installation FAIL (P0), exit 1, SDK 8.628 s, wall 12.780 s. "Failed to install Tizen application." Platform log blank, log_enable disabled, local cli.log only records InstallCLI invocation. No evidence identifying the specific cause. Revocation remains unverified.
+
+Before/after applist identical for Dev, AVPlay 09B, AVPlay Test and HLS 10A. Production ID not visible in either inventory. Installed version, data and build UNAVAILABLE. No manual uninstall, retry, rollback or launch. HW-01 through HW-14 NOT_EXECUTED. All runtime metrics UNAVAILABLE. Browser integration remains BLOCKED. No confirmed P1-P3 findings. Evidence outside Git under %USERPROFILE%/lori-evidence/STAB-1798071189297. Next obtain installer diagnostics or version evidence before any retry. For rollback identify the prior build first, recheck its matching rollback hash and obtain separate approval. No guaranteed data restoration.
+
+## STAB physical preflight — READY_FOR_REVIEW, installation BLOCKED
+
+Existing SDB session, no reconnect. Host 192.168.0.15, TV 192.168.0.5:26101, UE50M70HAUXXH online (device). SDB capability reported TV profile, platform and platform build 10.0, armv7/32, secure protocol enabled, appcmd_support disabled. Firmware revision not independently read. Actual SDB is under %USERPROFILE%\.tizen-extension-platform\server\sdktools\data\tools. Private shell 0 getduid result matched TestDevice and the distributor SAN URN:tizen:deviceid in signature1.xml exactly. Same pinned leaf as local profile. No identifiers retained. Revocation remains UNVERIFIED.
+
+shell 0 applist returned LORI TV Dev / LoriDv0001.LORITVDev without a version. Incoming WGT 0.1.0 SHA-256 0f3cf6aa39b0e50317cd7b69f8d26f68f03541ab3a17eab664e98ccbf5288ec7. Rollback 7/7 hashes match, no user-data restore guarantee. Samsung https://developer.samsung.com/smarttv/develop/faq/data-and-file-handling.html documents removal and local Web storage loss for Studio test updates. No verified non-removing SDK update or full backup. Do not install over existing Dev. No uninstall, launch, settings change or package write.
+
+After separate approval on a safe target verify launch/Home, UI, remote focus and Back, authorized AVPlay pause/resume/replay, profile isolation and parental restrictions, persistence after reopen and repeated playback/navigation stability. No STAB hardware acceptance claimed.
+
 ## STAB local signing — READY_FOR_REVIEW, TV deployment blocked
 
 On baseline 2427fd93 the isolated STAB-5d6e59c copy was signed once with Windows tizen.bat package -t wgt -s LORI_TV_Development (exit 0, no SDB). Earlier unsigned status refers to the preserved stage. Frozen B4 and STAB each matched 1262/1262, rollback 7/7. Artifact outside Git at %TEMP%\lori-stab-cu2t1ew7rfh\out\LORI TV Dev.wgt, SHA-256 0f3cf6aa39b0e50317cd7b69f8d26f68f03541ab3a17eab664e98ccbf5288ec7. LoriDv0001.LORITVDev 0.1.0, config and all runtime bytes unchanged.
