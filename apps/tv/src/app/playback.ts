@@ -59,6 +59,8 @@ export function createPlaybackEngine(o: {
   isOnline?: () => boolean;
   /** Lane B (the user's own sources): state per source id. Absent: every user source is refused. */
   userSource?: GateContext['userSource']; credentialAvailable?: GateContext['credentialAvailable'];
+  /** Asks the user's source, at Play time, how a candidate can be played (B6a). Absent: candidates are used as they are. */
+  resolveSource?: (c: Candidate, x: { signal: AbortSignal; audioIndex?: number | undefined }) => Promise<Candidate>;
   /** W6 kill switch (signed control and the owner's switch). Absent: every user add-on candidate is refused. */
   userAddonsAllowed?: () => boolean;
   /** W1: every source at once, within a time limit. Absent: the catalog's candidates only. */
@@ -84,6 +86,11 @@ export function createPlaybackEngine(o: {
   const iso = () => new Date(nowMs()).toISOString();
   let current: { workKey: WorkKey; profile: string; ended: boolean; sourceId: string | null; positionMs: number; durationMs: number; savedAt: number } | null = null;
   let writes = Promise.resolve();
+  /** The stream the user's server prepared for the title on screen; freed when it is no longer played. */
+  let prepared: Candidate | null = null;
+  const free = () => { const p = prepared; prepared = null; try { p?.release?.(); } catch { /* The server ends it by itself. */ } };
+  /** Another audio track picked for a converted stream: the same file is asked for again with it. */
+  let audioWish: { key: WorkKey; source: string; index: number } | null = null;
   const gateCtx: GateContext = {
     laneA: id => o.catalog.laneA(id), userSource: o.userSource ?? (() => null), credentialAvailable: o.credentialAvailable ?? (() => false),
     get userAddonsAllowed() { return o.userAddonsAllowed?.() ?? false; },
@@ -136,8 +143,16 @@ export function createPlaybackEngine(o: {
       const r = intelligentRank(list, { prefs: { ...DEFAULT_RANKING, qualityCap: rankingPrefs.qualityCap },
         health: healthCache, nowMs: nowMs(), preferredAudio: [], individualEvidence: new Set(), providerPriority: new Map() }, intel);
       lastAliases = r.aliases;
-      return r.ranked;
+      const wished = r.ranked.find(c => c.workKey === audioWish?.key && c.stableSourceId === audioWish.source);
+      return wished ? [wished, ...r.ranked.filter(c => c !== wished)] : r.ranked;
     },
+    ...(o.resolveSource ? { refresh: async (c: Candidate, x: { signal: AbortSignal }) => {
+      const mine = epoch;
+      free();
+      const got = await o.resolveSource!(c, { signal: x.signal, audioIndex: audioWish?.key === c.workKey && audioWish.source === c.stableSourceId ? audioWish.index : undefined });
+      if (mine !== epoch || x.signal.aborted) { got.release?.(); return null; }
+      return prepared = got;
+    } } : {}),
     observe: (c, result) => { void learn(c, result); },
     ...(o.offers ? { offers: (k: string) => o.offers!(k as WorkKey) } : {}),
     verifyStarted: c => shortMedia(o.controller.durationMs?.() ?? 0, expectedMinutes(c.workKey) * 60000, c.kind),
@@ -211,10 +226,12 @@ export function createPlaybackEngine(o: {
     discovery?.cancel(); discovery = undefined; first = [];
     watchdog?.stop();
     resolver.end();
+    const stream = prepared; prepared = null;
     const saving = save();
     current = null;
     const before = cleanup;
     cleanup = before.catch(() => undefined).then(() => o.controller.release()).then(async r => {
+      try { stream?.release?.(); } catch { /* The server ends it by itself. */ }
       let id: ReturnType<typeof setTimeout> | undefined;
       await Promise.race([saving, new Promise<void>(done => { id = setTimeout(done, SAVE_WAIT_MS); })]); clearTimeout(id);
       return r;
@@ -228,7 +245,8 @@ export function createPlaybackEngine(o: {
     remaining: (until: number) => Math.max(0, until - clock()),
     async play(workKey: WorkKey, startMs: number, until = clock() + RESOLVER_BUDGET.totalMs): Promise<ResolveOutcome> {
       // A newer Play replaces the one in progress and waits for the player to be free again.
-      if (request || !idle()) void halt();
+      if (request || !idle() || prepared) void halt();
+      if (audioWish?.key !== workKey) audioWish = null;
       const my = ++epoch;
       const ctl = request = new AbortController();
       const freed = await cleanup;
@@ -244,7 +262,7 @@ export function createPlaybackEngine(o: {
       clearTimeout(guard);
       if (my !== epoch || ctl.signal.aborted) return cancelled();
       if (outcome === 'overdue') { void halt(); return { kind: 'unavailable', message: 'TIMED_OUT', reasons: [{ stableSourceId: null, name: '', code: 'DEADLINE_GUARD' }], offers: [] }; }
-      if (outcome.kind !== 'playing') { current = null; request = null; discovery?.cancel(); discovery = undefined; resolver.end(); }
+      if (outcome.kind !== 'playing') { current = null; request = null; free(); discovery?.cancel(); discovery = undefined; resolver.end(); }
       return outcome;
     },
     /** Live channel (M4): same final media gate as VOD; no resolver fallback, no progress. */
@@ -262,11 +280,18 @@ export function createPlaybackEngine(o: {
       return r.ok ? { ok: true } : { ok: false, reason: r.failure };
     },
     /** Release barrier: progress is saved, then the player must reach NONE before the UI leaves. */
-    stop: (): Promise<'released' | 'stuck'> => halt(),
+    stop: (): Promise<'released' | 'stuck'> => { audioWish = null; return halt(); },
     togglePause: () => (o.controller.state() === 'paused' ? o.controller.resume() : o.controller.pause()),
     seekBy: (ms: number) => o.controller.seekBy(ms),
-    tracks: () => o.controller.tracks(),
-    selectAudio: (i: number) => o.controller.selectAudio(i),
+    tracks: () => { const t = o.controller.tracks(), a = prepared?.audioChoices; return a && a.length > 1 ? { ...t, audio: a } : t; },
+    /** 'restart': this stream has no other track inside. The choice is kept, and playing the title again uses it. */
+    selectAudio(i: number): boolean | 'restart' {
+      const p = prepared;
+      if (!p?.audioChoices || p.audioChoices.length < 2) return o.controller.selectAudio(i);
+      if (!p.audioChoices.some(a => a.index === i)) return false;
+      if (p.audioChoices[0]!.index === i) return true;
+      audioWish = { key: p.workKey, source: p.stableSourceId, index: i }; return 'restart';
+    },
     selectSubtitle: (i: number | 'off') => o.controller.selectSubtitle(i),
     state: () => o.controller.state(),
     playing: () => current?.workKey ?? null,

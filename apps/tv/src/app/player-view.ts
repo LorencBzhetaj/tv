@@ -42,6 +42,8 @@ export interface PlayerHost {
   /** Package 3: gate state of the owner's connected sources (absent: every user source is refused). */
   userSource?: GateContext['userSource']; credentialAvailable?: GateContext['credentialAvailable'];
   userAddonsAllowed?: () => boolean;
+  /** B6a: the owner's source says, at Play time, how its file can be played. */
+  resolveSource?: (c: Candidate, x: { signal: AbortSignal; audioIndex?: number | undefined }) => Promise<Candidate>;
   /** Samsung's screensaver switch (player/screen-saver.ts); absent on a PC. */
   screenSaver?: ScreenSaverPort | null;
 }
@@ -179,6 +181,7 @@ export function createPlayerView(o: {
     ...(o.host.discover ? { discover: o.host.discover } : {}),
     ...(o.host.beginDiscovery ? { beginDiscovery: o.host.beginDiscovery } : {}),
     ...(o.host.userSource ? { userSource: (id: string) => o.host.userSource!(id) } : {}), ...(o.host.credentialAvailable ? { credentialAvailable: (r: string) => o.host.credentialAvailable!(r) } : {}),
+    ...(o.host.resolveSource ? { resolveSource: o.host.resolveSource } : {}),
     ...(o.host.userAddonsAllowed ? { userAddonsAllowed: () => o.host.userAddonsAllowed!() } : {}),
     offers: async k => {
       const e = o.services.catalog.get(k), wtw = watchFor(o.services.catalog.extras(k));
@@ -277,7 +280,11 @@ export function createPlayerView(o: {
   });
   b['player-back10'].addEventListener('click', () => engine.seekBy(-10000));
   b['player-forward10'].addEventListener('click', () => engine.seekBy(10000));
-  b['player-audio'].addEventListener('click', () => { const n = engine.tracks().audio.length; if (n > 1) { audio = (audio + 1) % n; engine.selectAudio(engine.tracks().audio[audio]!.index); labels(); } });
+  b['player-audio'].addEventListener('click', () => { const n = engine.tracks().audio.length; if (n > 1) {
+    const next = (audio + 1) % n, r = engine.selectAudio(engine.tracks().audio[next]!.index);
+    // A stream converted by the server is made again with that track, from the same place; its first track is the one that plays.
+    if (r === 'restart' && asked) { void begin(asked, Math.max(0, engine.positionMs())); return; }
+    audio = next; labels(); } });
   b['player-subtitles'].addEventListener('click', () => {
     const list = engine.tracks().text; text = text === 'off' ? (list.length ? 0 : 'off') : text + 1 < list.length ? text + 1 : 'off';
     engine.selectSubtitle(text === 'off' ? 'off' : list[text]!.index); language = text === 'off' ? null : list[text]!.label; if (text === 'off') showCaption('', 0); labels();

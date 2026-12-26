@@ -141,7 +141,7 @@ export function intelligentRank(candidates: readonly Candidate[], base: RankingI
   // A label that overstates quality is reported, not punished: the measured height already ranks it where it belongs.
   const kept = new Map<string, string>(), aliases = new Map<string, string[]>(), ranked: Candidate[] = [];
   for (const c of ordered) {
-    const key = upstreamKey(c.url);
+    const key = c.upstream ?? upstreamKey(c.url);
     const head = key ? kept.get(key) : undefined;
     if (head) { aliases.set(head, [...(aliases.get(head) ?? []), c.stableSourceId]); continue; }
     if (key) kept.set(key, c.stableSourceId);

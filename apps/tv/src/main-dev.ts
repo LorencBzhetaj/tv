@@ -251,12 +251,13 @@ async function start(): Promise<void> {
   const sourceOrigins = new Set([...APPROVED_API_ORIGINS, ...(fixtures?.origins ?? [])]);
   const sourcesOn = (__LORI_NETWORKED__ && APPROVED_API_ORIGINS.size > 0) || !!fixtures;
   const connector = sourcesOn ? createSourceConnector({ registry: sourceRegistry, credentials, kv, http: sourceHttp, catalog,
-    buildOrigins: sourceOrigins, registryBlocks, mediaOrigins: APPROVED_MEDIA_ORIGINS, allowPrivateHttp: () => false, nowMs: () => Date.now(), randomId: () => secureHex(16), onLive: feeds => { services.live = liveWith(feeds); } }) : null;
+    buildOrigins: sourceOrigins, registryBlocks, mediaOrigins: APPROVED_MEDIA_ORIGINS, allowPrivateHttp: () => false, nowMs: () => Date.now(), randomId: () => secureHex(16), onLive: feeds => { services.live = liveWith(feeds); }, subtitlePriority: () => subtitleOrder }) : null;
   // W6: user add-ons, registered in the provider engine; off unless the signed control and the owner's switch allow them.
   const addons = sourcesOn ? createUserAddons({ kv, credentials, engine: providerEngine, transport: addonTransport,
     buildOrigins: sourceOrigins, registryBlocks, mediaOrigins: APPROVED_MEDIA_ORIGINS, controlAllows: () => catalog.userAddonsAllowed, imdbOf: k => catalog.imdbOf(k), now: () => new Date().toISOString(), subtitlePriority: () => subtitleOrder }) : null;
   player.userSource = id => connector?.userSource(id) ?? addons?.userSource(id) ?? null;
   player.credentialAvailable = ref => connector?.credentialAvailable(ref) ?? false;
+  if (connector) player.resolveSource = (c, x) => connector.resolve(c, x);
   player.userAddonsAllowed = () => addons?.allowed() ?? false;
   const services: AppServices = { build: 'dev', online: __LORI_NETWORKED__, live, lineup: { status: lineup.status, sequence: lineup.sequence, channels: lineup.status === 'applied' ? lineup.channels.length : 0, scheme: lineup.scheme }, sports: () => sportsFixture(Date.now()), sources, profiles, apps, handoff, restart: () => window.location.reload(), catalog, feed: combineFeeds(packagedFeed, remoteFeed), imageOrigin: __LORI_CATALOG_SERVICE__?.origin ?? null, providers, stores: createStores(kv), recent: createRecentSearches(kv), persistent: saved.state === 'persistent' && saved.writable, mediaApproved,
     titleLinks,
@@ -279,7 +280,11 @@ async function start(): Promise<void> {
   bootStatus.dataset.state = 'ready';
   if (remoteFeed) { const read = () => remoteFeed.start().catch(() => undefined); void read().then(async () => { await ownTitles().then(k => remoteFeed.restore(k)).catch(() => undefined); refreshRows.run = () => { void read(); }; }); }
   catalogClient?.startPolling({ set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as number) });
-  if (connector) void connector.connectAll().catch(() => undefined);
+  if (connector) {
+    const connectSources = () => { void connector.connectAll().catch(() => undefined); };
+    connectSources();
+    window.addEventListener('online', connectSources);
+  }
   if (addons) void addons.sync().catch(() => undefined);
 }
 void start().catch(error => { const s = document.getElementById('boot-status'); if (s) { s.textContent = `LORI TV Dev failed to start: ${String((error as Error)?.message ?? error)}`; s.className = ''; } });

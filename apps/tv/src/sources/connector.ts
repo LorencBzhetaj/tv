@@ -9,7 +9,8 @@
 import type { CredentialStore } from '../storage/credentials';
 import type { KeyValueStore } from '../storage/kv';
 import type { SourceDescriptor, SourceRegistry } from './source-registry';
-import { LibraryFailure, type LibraryChannel, type LibraryHttp, type UserLibrary } from './user-library';
+import { rankSubtitles } from '../player/subtitle-priority';
+import { LibraryFailure, type LibraryChannel, type LibraryHttp, type ResolveOptions, type UserLibrary } from './user-library';
 import type { CatalogPart } from '../app/catalog-service';
 import type { Candidate } from '../providers/contracts';
 import type { WorkKey } from '../identity/work-key';
@@ -22,6 +23,10 @@ import { createJellyfinLibrary, jellyfinQuickConnect } from './jellyfin-library'
 export type ConnectStatus = 'disabled' | 'credential-missing' | 'not-in-build' | 'needs-approval' | 'needs-sign-in' | 'ready' | 'connected' | 'failed' | 'blocked-by-registry';
 /** Jellyfin Quick Connect: poll every 5 s for at most 5 minutes (the code on screen expires on the server too). */
 export const QUICK_CONNECT = Object.freeze({ pollMs: 5000, maxMs: 300000 });
+/** How long signing out waits for the server; the login is already gone from the TV by then. */
+export const SIGN_OUT_WAIT_MS = 5000;
+/** Sources connected at the same time at start-up: one silent server must not hold up the others. */
+const CONNECT_AT_ONCE = 3;
 interface JellyfinSecret { origin: string; token?: string; userId?: string; deviceId?: string }
 const jellyfinSecret = (s: string): JellyfinSecret | null => { try { const v = JSON.parse(s) as JellyfinSecret; return typeof v.origin === 'string' ? v : null; } catch { return null; } };
 export interface SourceSummary { movies: number; series: number; channels: number; guide: boolean }
@@ -40,7 +45,7 @@ export function createSourceConnector(o: {
   registryBlocks?: (origin: string) => boolean;
   /** Media origins of this package (the final AVPlay check uses the same list); a connected source plays only inside it. */
   mediaOrigins?: ReadonlySet<string>;
-  allowPrivateHttp: () => boolean; nowMs: () => number;
+  allowPrivateHttp: () => boolean; subtitlePriority?: () => readonly string[]; nowMs: () => number;
   /** Device id for a new Jellyfin sign-in (random, per source); and the waits between Quick Connect polls. */
   randomId?: () => string; sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
   /** Live channels and guides of every connected source, after each change. */
@@ -50,6 +55,7 @@ export function createSourceConnector(o: {
 }) {
   const connected = new Map<string, { library: UserLibrary; summary: SourceSummary; feed: LiveFeed; credentialRef: string; origin: string | null }>();
   const failures = new Map<string, string>();
+  let connecting: Promise<Record<string, string>> | null = null;
   const approvals = async () => new Set((await o.kv.get<string[]>(APPROVALS).catch(() => undefined)) ?? []);
   const approvalKey = (d: SourceDescriptor, origin: string) => `${d.id} ${origin}`;
   const defaults: Record<string, (d: SourceDescriptor, secret: string) => UserLibrary | null> = {
@@ -57,7 +63,7 @@ export function createSourceConnector(o: {
     jellyfin: (d, secret) => {
       const v = jellyfinSecret(secret);
       if (!v?.token || !v.userId || !v.deviceId || v.origin !== originOf(d)) return null;
-      return createJellyfinLibrary({ sourceId: d.id, name: d.name, credentialRef: d.credentialRef, origin: v.origin, client: { deviceId: v.deviceId, version: '1' }, session: { token: v.token, userId: v.userId }, http: o.http });
+      return createJellyfinLibrary({ sourceId: d.id, name: d.name, credentialRef: d.credentialRef, origin: v.origin, client: { deviceId: v.deviceId, version: '1' }, session: { token: v.token, userId: v.userId }, http: o.http, conversions: true });
     },
     xtream: (d, secret) => {
       let v: { origin?: unknown; username?: unknown; password?: unknown };
@@ -113,6 +119,7 @@ export function createSourceConnector(o: {
       const set = await approvals(); set.add(approvalKey(d, origin)); await o.kv.put(APPROVALS, [...set]); return true;
     },
     async revoke(id: string): Promise<void> {
+      await this.signOut(id).catch(() => false); // Removal goes on; the registry deletes the login as well.
       this.disconnect(id);
       const set = await approvals(); for (const k of [...set]) if (k.startsWith(`${id} `)) set.delete(k); await o.kv.put(APPROVALS, [...set]);
     },
@@ -132,11 +139,34 @@ export function createSourceConnector(o: {
       } catch (e) { failures.set(r.d.id, reasonOf(e)); return { ok: false, reason: reasonOf(e) }; }
     },
     disconnect(id: string): void { if (connected.delete(id)) { o.catalog.detachUser(id); pushLive(); } failures.delete(id); },
-    /** Start-up: every enabled, approved source of this build, one after another (bounded by SOURCE_LIMIT). */
-    async connectAll(): Promise<Record<string, string>> {
-      const out: Record<string, string> = {};
-      for (const d of await o.registry.list()) { const st = await status(d); if (st === 'ready' || st === 'failed') { const r = await this.connect(d.id); out[d.id] = r.ok ? 'connected' : r.reason; } else out[d.id] = st; }
-      return out;
+    /** Start-up, and again when the network returns: every enabled, approved source that is not connected yet, a few at a time. */
+    connectAll(): Promise<Record<string, string>> {
+      return connecting ??= (async () => {
+        const out: Record<string, string> = {}, queue = await o.registry.list();
+        const next = async (): Promise<void> => {
+          for (let d = queue.shift(); d; d = queue.shift()) {
+            const st = await status(d);
+            // A login the server refused is not tried again by itself: the owner signs in once more.
+            if (st !== 'ready' && !(st === 'failed' && failures.get(d.id) !== 'UNAUTHORIZED')) { out[d.id] = st; continue; }
+            const r = await this.connect(d.id); out[d.id] = r.ok ? 'connected' : r.reason;
+          }
+        };
+        await Promise.all(Array.from({ length: CONNECT_AT_ONCE }, next));
+        return out;
+      })().finally(() => { connecting = null; });
+    },
+    /** Play time: the source says how this candidate can be played now. A refused login disconnects the source. */
+    async resolve(c: Candidate, x: ResolveOptions = {}): Promise<Candidate> {
+      const library = connected.get(c.providerId)?.library;
+      if (!library?.resolve) return c;
+      try {
+        const got = await library.resolve(c, x);
+        // The player takes a limited number of subtitle files: the owner's languages come first.
+        return { ...got, subtitles: rankSubtitles(got.subtitles, o.subtitlePriority?.() ?? []) };
+      } catch (e) {
+        if (reasonOf(e) === 'UNAUTHORIZED' && connected.get(c.providerId)?.library === library) { this.disconnect(c.providerId); failures.set(c.providerId, 'UNAUTHORIZED'); }
+        throw e;
+      }
     },
     /** Series episodes from the source that owns them, when the owner opens the series. */
     async episodes(id: string, series: WorkKey): Promise<void> {
@@ -169,10 +199,24 @@ export function createSourceConnector(o: {
       })();
       return { code: begun.code, done };
     },
-    /** Jellyfin sign-out: the token is deleted from the credential store; the server stays listed. */
-    async signOut(id: string): Promise<void> {
-      const d = await find(id); if (!d || d.kind !== 'jellyfin') return;
-      this.disconnect(id); await o.registry.setSecret(id, JSON.stringify({ origin: originOf(d) }));
+    /**
+     * Jellyfin sign-out: the login is deleted from this TV first, then the server ends the session. The server stays
+     * listed. Returns false when the server did not confirm: the login may still work until the owner removes the
+     * device in Jellyfin.
+     */
+    async signOut(id: string): Promise<boolean> {
+      const d = await find(id); if (!d || d.kind !== 'jellyfin') return true;
+      const secret = await o.credentials.get(d.credentialRef).catch(() => null);
+      this.disconnect(id);
+      const forget = async () => { await o.registry.setSecret(id, JSON.stringify({ origin: originOf(d) })); };
+      const v = secret ? jellyfinSecret(secret) : null, origin = originOf(d);
+      if (!v?.token || !v.userId || !v.deviceId || v.origin !== origin || !origin) { await forget(); return true; }
+      const library = createJellyfinLibrary({ sourceId: d.id, name: d.name, credentialRef: d.credentialRef, origin, client: { deviceId: v.deviceId, version: '1' }, session: { token: v.token, userId: v.userId }, http: o.http });
+      // Only a server this package lists and the owner allowed is contacted, also to say goodbye.
+      if (!o.buildOrigins.has(origin) || o.registryBlocks?.(origin) || !(await approvals()).has(approvalKey(d, origin))) { await forget(); return false; }
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), SIGN_OUT_WAIT_MS);
+      let forgotten = false;
+      try { await library.signOut(async () => { await forget(); forgotten = true; }, ctl.signal); return true; } catch (e) { if (!forgotten) throw e; return false; } finally { clearTimeout(timer); }
     },
     /** Guide time offset for one source, in minutes (applied on the next connect). */
     async setGuideOffset(id: string, minutes: number): Promise<void> { await o.kv.put(`${OFFSETS}/${id}`, Number.isInteger(minutes) ? Math.max(-840, Math.min(840, minutes)) : 0); },

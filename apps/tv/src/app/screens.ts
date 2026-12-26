@@ -599,7 +599,7 @@ export function createScreens(f: ScreenFrame, s: AppServices) {
         const signedIn = cs !== 'needs-sign-in';
         const sb = btn(`src-${i}-signin`, t(signedIn ? 'srcSignOut' : 'srcSignIn'));
         sb.addEventListener('click', async () => {
-          if (signedIn) { await cx.signOut(x.id); f.status(t('srcSignedOut')); await render(sb.id, true); return; }
+          if (signedIn) { const ended = await cx.signOut(x.id); f.status(t(ended ? 'srcSignedOut' : 'srcSignedOutLocal')); await render(sb.id, true); return; }
           signInAbort?.abort(); const ctl = new AbortController(); signInAbort = ctl;
           const r = await cx.jellyfinSignIn(x.id, ctl.signal);
           if ('error' in r) { f.status(format(f.locale(), 'srcTestFail', r.error)); return; }

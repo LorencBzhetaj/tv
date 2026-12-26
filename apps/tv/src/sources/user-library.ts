@@ -9,13 +9,17 @@ import { movieKey, seriesKey, episodeKey, providerWorkKey, type WorkKey } from '
 import type { GuideResult } from '../live/xmltv';
 
 export const USER_LIBRARY_LIMITS = Object.freeze({ responseBytes: 16 * 1024 * 1024, movies: 5000, series: 2000, channels: 5000, episodes: 2000 });
-export interface HttpRequest { method?: 'GET' | 'POST'; headers?: Record<string, string>; body?: string; signal?: AbortSignal }
+export interface HttpRequest { method?: 'GET' | 'POST' | 'DELETE'; headers?: Record<string, string>; body?: string; signal?: AbortSignal }
 /** Injected transport: bounded, no cookies, redirects refused (a redirect could carry the credential elsewhere). */
 export type LibraryHttp = (url: string, init?: HttpRequest) => Promise<{ status: number; text: string }>;
-export type LibraryError = 'RATE_LIMITED' | 'NETWORK' | 'HTTP_STATUS' | 'UNAUTHORIZED' | 'INVALID_RESPONSE' | 'TOO_LARGE';
+export type LibraryError = 'RATE_LIMITED' | 'NETWORK' | 'HTTP_STATUS' | 'UNAUTHORIZED' | 'INVALID_RESPONSE' | 'TOO_LARGE' | 'NOT_ALLOWED' | 'NO_COMPATIBLE_STREAM';
 export class LibraryFailure extends Error { constructor(readonly reason: LibraryError) { super(reason); } }
 export interface LibraryChannel { id: string; name: string; group: string | null; tvgId: string | null; logo: string | null }
+/** `audioIndex`: the audio track the viewer picked for this file. */
+export interface ResolveOptions { signal?: AbortSignal; audioIndex?: number | undefined }
 export interface UserLibrary {
+  /** Asks the server, at Play time, how this candidate can be played now. Absent: the candidate is used as it is. */
+  resolve?(candidate: Candidate, o?: ResolveOptions): Promise<Candidate>;
   load(signal?: AbortSignal): Promise<{ part: CatalogPart; channels: LibraryChannel[] }>;
   /** Episodes of one series, loaded when the user opens it (providers have no bulk list). */
   episodes(series: WorkKey, signal?: AbortSignal): Promise<NonNullable<CatalogPart['episodes']>>;

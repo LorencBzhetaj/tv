@@ -1,10 +1,14 @@
 # LORI TV — Agent handoff
 
+## B6a Jellyfin client, 2026-12-26 — DONE ON THE PC, READY_FOR_REVIEW
+
+The Jellyfin client now negotiates direct or server-made playback, audio, text subtitles, sign-out on the server and automatic fallback. 837 of 837 tests pass against a **simulated** server; no real server and no TV was used. Details, limits and the home-network proposal (not applied): [B6A-JELLYFIN-2026-12-26](B6A-JELLYFIN-2026-12-26.md). **B6b is NOT STARTED**: it needs a real server chosen by the owner.
+
 ## Return to product development, 2026-12-26
 
-Technical recovery is closed: STAB-5d6e59c is installed and SDB works. Development resumes in Package 3B, between B5 (done on the PC) and **B6, the first real provider**. Status matrix, remaining roadmap and first task: [PRODUCT-GAP-ANALYSIS-2026-12-26](PRODUCT-GAP-ANALYSIS-2026-12-26.md). Analysis only; **B6a is proposed and NOT STARTED**, waiting for the owner.
+Technical recovery is closed: STAB-5d6e59c is installed and SDB works. Development resumes in Package 3B, between B5 (done on the PC) and **B6, the first real provider**. Status matrix, remaining roadmap and first task: [PRODUCT-GAP-ANALYSIS-2026-12-26](PRODUCT-GAP-ANALYSIS-2026-12-26.md). The owner approved B6a the same day; see above.
 
-**SDB decision (owner, 2026-12-26):** use only `C:\tizen-studio\tools\sdb.exe`, version 4.2.25. Do not use the extension copy, version 4.2.36: Smart App Control blocks it, and Windows protection stays on. `tools/tv-regression/launch.sh` still defaults to the blocked copy, so set `LORI_SDB` to the approved path first.
+**SDB decision (owner, 2026-12-26):** use only `C:\tizen-studio\tools\sdb.exe`, version 4.2.25. Do not use the extension copy, version 4.2.36: Smart App Control blocks it, and Windows protection stays on. `tools/tv-regression` scripts now use `LORI_SDB`, then Tizen Studio, and the extension copy only when nothing else exists.
 
 Browser integration stays **BLOCKED**. HW-01 to HW-14 stay **UNVERIFIED** individually.
 

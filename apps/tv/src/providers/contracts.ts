@@ -25,6 +25,14 @@ export interface Candidate {
   refresh: 'static' | 'resolve-again'; credentialRef: string | null; countryWhitelist: string[] | null;
   /** The address has no media extension: it plays only if the media check confirms a valid HLS playlist (W6). */
   formatProbe?: boolean;
+  /** What tells two files apart when their addresses share one path; default: the address without its query. */
+  upstream?: string;
+  /** The server repackages or converts this file: tried after an equal file that plays as it is. */
+  converted?: boolean;
+  /** A converted stream carries one audio track, the first here. Another one needs a new stream from the server. */
+  audioChoices?: Array<{ index: number; label: string }>;
+  /** Frees what the server started for this stream. Never throws. */
+  release?: () => void;
   /** Lane A only: the catalog PlaybackSource id that `sourceDecision` evaluates. */
   catalogSourceId: string | null;
 }

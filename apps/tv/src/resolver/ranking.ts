@@ -36,6 +36,7 @@ export function rankCandidates(candidates: readonly Candidate[], i: RankingInput
     overCap,
     c => -quality(c),
     audio,
+    c => (c.converted ? 1 : 0),
     c => FORMAT[c.format] ?? 9,
     c => recentFailures(i.health.get(c.stableSourceId), i.nowMs),
     lane,

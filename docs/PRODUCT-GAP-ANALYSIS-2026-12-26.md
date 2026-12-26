@@ -173,6 +173,8 @@ Steps 5 and 6 can swap, depending on which owner decision comes first.
 
 ## 5. First implementation task: B6a
 
+**Update, same day:** done on the PC. See [B6A-JELLYFIN-2026-12-26](B6A-JELLYFIN-2026-12-26.md). The matrix above shows the state before it.
+
 **Why this one.** It is the next task in the approved plan, needs no approval for signing, installation, network or cost, and removes the reasons why a typical library would fail. It does not make Jellyfin a requirement: it is the first real provider for the same automatic engine, and the work on repackaged streams and library subtitles serves later providers.
 
 | Change | File |

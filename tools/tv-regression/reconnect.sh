@@ -2,7 +2,7 @@
 # reconnect.sh : after an SDB drop, re-forward the running app's inspector (port saved by launch.sh) without relaunching.
 set -e
 : "${LORI_TV:?set LORI_TV=<tv-ip>:<sdb-port>}"
-SDB="${LORI_SDB:-$HOME/.tizen-extension-platform/server/sdktools/data/tools/sdb.exe}"; PORT="${LORI_INSPECT_PORT:-9301}"
+. "$(dirname "$0")/sdb-path.sh"; SDB="$(lori_sdb)" || exit 1; PORT="${LORI_INSPECT_PORT:-9301}"
 cd "$(dirname "$0")"
 P=$(cat .inspector-remote-port)
 "$SDB" connect "$LORI_TV" < /dev/null >/dev/null 2>&1 || true

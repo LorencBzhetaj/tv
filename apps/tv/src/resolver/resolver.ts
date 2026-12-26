@@ -26,7 +26,8 @@ export interface ResolverDeps {
   remaining?(workKey: string): Promise<Candidate[]>;
   gate(candidate: Candidate): GateResult;
   rank(candidates: Candidate[]): Candidate[];
-  refresh?(candidate: Candidate): Promise<Candidate | null>;
+  /** Asks the source how to play this now. It may throw a failure with a short `reason`; the resolver ends it on time. */
+  refresh?(candidate: Candidate, o: { signal: AbortSignal }): Promise<Candidate | null>;
   controller: { start(r: PlaybackRequest): Promise<StartResult>; onEvent(l: (e: SessionEvent) => void): () => void; release?(): Promise<'released' | 'stuck'> };
   /**
    * Checked right after a verified start (W8): a reason code refuses this source although it plays, for example a
@@ -48,6 +49,8 @@ export interface ResolverDeps {
 
 /** One attempt may use at most this share of the time left while another one could still follow. */
 export const ATTEMPT_SHARE = 0.5;
+/** Longest wait for a source to say how its file can be played. */
+export const REFRESH_LIMIT_MS = 10000;
 /** The server could not be reached at all. Right after Wi-Fi drops, `isOnline` can still say true (TV soak 2026-12-10). */
 const UNREACHABLE = /^preflight:(NETWORK|TIMEOUT)$/;
 const hostOf = (url: string): string | null => { try { const u = new URL(url); return /^https?:$/.test(u.protocol) ? u.host : null; } catch { return null; } };
@@ -92,6 +95,19 @@ export function createResolver(deps: ResolverDeps) {
       const ordered = [...slots].sort((a, b) => risk[a]! - risk[b]!).map(i => queue[i]!);
       slots.forEach((i, j) => { queue[i] = ordered[j]!; });
     }
+  }
+
+  /** `refresh` within its time, with the reason when it fails. Its request is aborted when the time is up. */
+  async function refreshed(c: Candidate, signal: AbortSignal, ms: number): Promise<{ candidate: Candidate } | { code: string }> {
+    const ctl = new AbortController(), stop = () => ctl.abort();
+    if (signal.aborted) stop(); else signal.addEventListener('abort', stop, { once: true });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<'late'>(r => { timer = setTimeout(() => { r('late'); stop(); }, ms); });
+    try {
+      const got = await Promise.race([deps.refresh!(c, { signal: ctl.signal }), late]);
+      return got === 'late' ? { code: 'TIMEOUT' } : got ? { candidate: got } : { code: '' };
+    } catch (e) { const r = (e as { reason?: unknown } | null)?.reason; return { code: typeof r === 'string' && /^[A-Z_]{1,40}$/.test(r) ? r : '' }; }
+    finally { clearTimeout(timer); signal.removeEventListener('abort', stop); }
   }
 
   async function offers(workKey: string): Promise<HandoffOffer[]> { try { return (await deps.offers?.(workKey)) ?? []; } catch { return []; } }
@@ -149,11 +165,20 @@ export function createResolver(deps: ResolverDeps) {
       let candidate: Candidate | null = original;
       let gated = deps.gate(candidate);
       if (gated.ok && candidate.refresh === 'resolve-again' && deps.refresh) {
-        try { candidate = await deps.refresh(candidate); } catch { candidate = null; }
-        if (id !== run) return cancelled(reasons);
-        if (!candidate) { reasons.push({ stableSourceId: original.stableSourceId, name: original.name, code: 'RESOLVE_FAILED' }); session?.tried.add(original.stableSourceId); continue; }
-        gated = deps.gate(candidate);
+        const got = await refreshed(candidate, signal, Math.min(REFRESH_LIMIT_MS, pending.length || more ? left() * ATTEMPT_SHARE : left()));
+        if (id !== run) { if ('candidate' in got) got.candidate.release?.(); return cancelled(reasons); }
+        candidate = 'candidate' in got ? got.candidate : null;
+        if (!('candidate' in got)) {
+          reasons.push({ stableSourceId: original.stableSourceId, name: original.name, code: got.code ? `RESOLVE_FAILED:${got.code}` : 'RESOLVE_FAILED' });
+          session?.tried.add(original.stableSourceId);
+          if (got.code === 'UNAUTHORIZED') skippedProviders.add(original.providerId);
+          // The server itself did not answer: handled like a media address that cannot be reached.
+          if (got.code === 'NETWORK' || got.code === 'TIMEOUT') { attempts++; if (offline(original)) { waiting = true; continue; } otherServersFirst(original.url); const host = hostOf(original.url); if (host) silent.add(host); unreachable.push(original); }
+          continue;
+        }
+        gated = deps.gate(candidate!);
       }
+      if (!candidate) continue;
       if (!gated.ok) { reasons.push({ stableSourceId: original.stableSourceId, name: original.name, code: `INELIGIBLE:${gated.reason}` }); session?.tried.add(original.stableSourceId); continue; }
       attempts++;
       if (attempts > 1 || startPositionMs !== null && session?.midstream) status({ type: 'trying', attempt: attempts, of: Math.min(budget.maxAttempts, total), name: candidate.name });
@@ -162,7 +187,7 @@ export function createResolver(deps: ResolverDeps) {
       const subs = candidate.subtitles.filter(s => s.format === 'srt' || s.format === 'webvtt'), sub = subs[0] ?? null;
       // Another attempt may follow: this one must leave time for it. The last one gets all that is left.
       const last = attempts >= budget.maxAttempts || (!pending.length && !more);
-      let result = await deps.controller.start({ signal, limitMs: last ? left() : left() * ATTEMPT_SHARE, stableSourceId: candidate.stableSourceId, url: candidate.url, kind, startPositionMs, ...(candidate.formatProbe ? { expectHls: true } : {}), externalSubtitle: sub ? { url: sub.url, language: sub.language } : null, ...(subs.length > 1 ? { moreSubtitles: subs.slice(1).map(s => ({ url: s.url, language: s.language })) } : {}) });
+      let result = await deps.controller.start({ signal, limitMs: last ? left() : left() * ATTEMPT_SHARE, stableSourceId: candidate.stableSourceId, url: candidate.url, kind, startPositionMs, ...(candidate.formatProbe ? { expectHls: true } : {}), ...(candidate.converted ? { longPlaylist: true } : {}), externalSubtitle: sub ? { url: sub.url, language: sub.language } : null, ...(subs.length > 1 ? { moreSubtitles: subs.slice(1).map(s => ({ url: s.url, language: s.language })) } : {}) });
       if (id !== run) return cancelled(reasons); // Back or a newer Play owns the player now; nothing is learned or stored.
       if (result.ok && deps.verifyStarted && deps.controller.release) {
         let refused: string | null = null;
