@@ -1,5 +1,13 @@
 # LORI TV — Phase tracker
 
+## Return to product development, 2026-12-26
+
+Technical recovery is closed: STAB-5d6e59c is installed and SDB works. Development resumes in Package 3B, between B5 (done on the PC) and **B6, the first real provider**. Status matrix, remaining roadmap and first task: [PRODUCT-GAP-ANALYSIS-2026-12-26](PRODUCT-GAP-ANALYSIS-2026-12-26.md). Analysis only; **B6a is proposed and NOT STARTED**, waiting for the owner.
+
+**SDB decision (owner, 2026-12-26):** use only `C:\tizen-studio\tools\sdb.exe`, version 4.2.25. Do not use the extension copy, version 4.2.36: Smart App Control blocks it, and Windows protection stays on. `tools/tv-regression/launch.sh` still defaults to the blocked copy, so set `LORI_SDB` to the approved path first.
+
+Browser integration stays **BLOCKED**. HW-01 to HW-14 stay **UNVERIFIED** individually.
+
 ## STAB hardware-tested baseline — READY_FOR_REVIEW
 
 Owner reports successful physical operation on Samsung UE50M70HAUXXH, Tizen 10.0. This supersedes the earlier awaiting-feedback note. SDK launch confirmed. Individual HW-01–14 observations including 30-minute stability still need explicit evidence. Browser integration remains BLOCKED. P0-01 resolved with LORITVDev.wgt. Standardize future WGT transfer names on the application suffix without spaces, preserving signed bytes and IDs. See [release hash, hardware matrix and Model A Hybrid gap analysis](STAB-HARDWARE-HYBRID.md).

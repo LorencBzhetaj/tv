@@ -1,5 +1,7 @@
 # LORI TV — Execution Roadmap v3.5
 
+Latest: [product gap analysis and remaining order, 2026-12-26](PRODUCT-GAP-ANALYSIS-2026-12-26.md). It continues Package 3B at B6 and adds no phase. The entries below are earlier records.
+
 Latest [B4 isolated benchmark and B6 continuation](B4-BENCHMARK-LOCAL.md) through 0f60ad2 — READY_FOR_REVIEW locally. Full suite 755/755 plus one additional rotation test in 35/35 targeted. Samsung signing and hardware blocked, real Jellyfin pending image approval. B7 local handoff hardening and B8 unsent draft only.
 
 Previous record. Latest [B6 protocol evidence](B6-LOCAL-PROTOCOL.md) through 45fbe4e — local READY_FOR_REVIEW, 748/748 PC. B4 BLOCKED by SDB application control, independent trust, device authorization and data-safe update gates. Preserve outFinal/dev. No TV or external provider activation.
